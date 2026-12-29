@@ -16,7 +16,7 @@ validateManifest(info)
 const context: AutomationContext = { settings: {}, apiKey: { get: () => undefined, set() {}, remove() {} } }
 
 test("기본 수량은 d6 두 개이며 각 주사위마다 한 번만 뽑는다", (t) => {
-  assert.equal(manifest.name, "주사위 굴리기")
+  assert.equal(manifest.name, "Cutz 주사위 굴리기")
   assert.equal(manifest.description, "다이스 롤")
   assert.equal(manifest.quantityPicker.initial, "d6")
   assert.deepEqual(manifest.inputFields, [
@@ -101,6 +101,6 @@ test("설치한 단축어와 Manager 실행, 취소, 기본 메뉴 전환, 자�
   const result = await runInNewContext(`${mock}
     async function runInline(){${bundle}}
     ${scenario}
-    diceScenario()`, { decodeBase64: (text: string) => Buffer.from(text, "base64") })
+    diceScenario(${JSON.stringify(manifest.devICloudURL)})`, { decodeBase64: (text: string) => Buffer.from(text, "base64") })
   assert.equal(result, "OK")
 })

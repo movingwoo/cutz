@@ -1,6 +1,7 @@
 {
   "id": "roll-dice",
-  "name": "주사위 굴리기",
+  "name": "Cutz 주사위 굴리기",
+  "devICloudURL": "https://www.icloud.com/shortcuts/d78e8e6a0e114c4fadd2f27d1ed08c2c",
   "description": "다이스 롤",
   "version": "0.1.0",
   "minManager": "0.1.0",

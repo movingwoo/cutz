@@ -21,7 +21,10 @@ export function moduleUpdate(p: Platform, registry: Registry, item: ModuleInfo, 
   if (registry.revision <= current.revision) return false
   if (item.sha256 !== current.sha256) return true
   try {
-    return JSON.stringify(item) !== JSON.stringify(metadata(p, current, item.id))
+    // 단축어 링크만 바뀌면 설치된 JS와 설정은 그대로 사용한다.
+    const { iCloudURL: currentURL, ...installed } = metadata(p, current, item.id)
+    const { iCloudURL: nextURL, ...available } = item
+    return JSON.stringify(available) !== JSON.stringify(installed)
   } catch {
     return false
   }

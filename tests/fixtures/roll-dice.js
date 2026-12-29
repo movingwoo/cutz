@@ -1,17 +1,16 @@
 // Scriptable 모의 환경에서 설치, 사전 호출, 선택 취소, 결과 전송 실패를 검사한다.
-async function diceScenario() {
+async function diceScenario(url) {
   const check = verifyCondition
-  const id = "roll-dice", name = "주사위 굴리기"
+  const id = "roll-dice", name = "Cutz 주사위 굴리기"
   const request = { schema: 1, op: "run", id, input: { d20: 1, d6: 2 } }
-  globalThis.Safari = { open() { throw Error("외부 링크") } }
-  globalThis.Pasteboard = { copyString: value => check(value === id, "주사위 ID") }
-  globalThis.DocumentPicker = { exportData: async (_, file) => {
-    check(file === name + ".shortcut", "주사위 이름")
-    return [file]
-  } }
+  const links = [], saved = [], copied = []
+  globalThis.Safari = { open: link => links.push(link) }
+  globalThis.Pasteboard = { copyString: value => copied.push(value) }
+  globalThis.DocumentPicker = { exportData: async (_, file) => { saved.push(file); return [file] } }
   await call(undefined, "둘러보기", name, "받기")
   check((await call(request)).error.code === "NOT_INSTALLED", "설치 승인 전")
   await call(undefined, "내 단축어", name, "추가 확인")
+  check(url && links.join() === url && !saved.length && !copied.length, "주사위 전용 링크 한 번")
   let draws = 0, opened = 0, shown = 0, mode = "cancel"
   Math.random = () => [2 / 6, 4 / 6, .999][draws++ % 3]
   const equation = "3 + 5 + 20 = 28"

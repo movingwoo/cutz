@@ -2,7 +2,7 @@
 // 화면의 클릭과 레이아웃은 tests/webkit.cjs에서 따로 검사한다.
 async function dashboardScenario(fixture) {
   const saved = []
-  const actions = ["get", "confirm", "edit", "sync", "inspect"]
+  const actions = ["get", "confirm", "sync", "inspect"]
   const responses = []
   const opened = []
   const name = "Cutz Manager"
@@ -31,7 +31,7 @@ async function dashboardScenario(fixture) {
       if (key === "name") verifyCondition(value === "Cutz 목록 확인", "도구 이름")
       else if (key === "input") verifyCondition(value === "text", "입력 유형")
       else
-        verifyCondition(key === "text" && value.includes("입력 시험") === fixture && value.includes(name), "동적 이름 대조")
+        verifyCondition(key === "text" && value.includes("입력 시험") === fixture && value.includes(name) && value.includes("Cutz 목록 확인".normalize("NFD")), "동적 이름 대조")
     }
     async open() {
       return { result: ("Cutz 목록 확인\r\n" + name).normalize("NFD") }
@@ -53,7 +53,7 @@ async function dashboardScenario(fixture) {
         const item = payload.model.items.find((i) => i.id === id)
         const action = actions.shift()
         if (action === "confirm") verifyCondition(item.pending && !item.current, "추가 확인 대기")
-        if (action === "edit") verifyCondition(!item.pending && item.current === "0.0.1", "추가 기록")
+        if (action === "sync") verifyCondition(!item.pending && item.current === "0.0.1", "추가 기록")
         if (action === "inspect") synced = item.found === true
         if (action) return { action, id }
         close()
@@ -69,7 +69,7 @@ async function dashboardScenario(fixture) {
   await call(undefined)
   args.queryParameters = {}
   verifyCondition(saved.join() === name + ".shortcut", "현재 Manager 서명 파일")
-  verifyCondition(opened[0] === "shortcuts://open-shortcut?name=" + encodeURIComponent(name), "편집")
+  verifyCondition(!opened.length, "확인 후 단축어 앱을 다시 열지 않음")
   verifyCondition(
     synced && responses.includes("설치 상태 점검") && !responses.includes("작업을 완료하지 못했습니다"),
     "기기 이름 대조와 점검"

@@ -101,7 +101,6 @@ const paths={
  back:"m15 5-7 7 7 7",forward:"m9 5 7 7-7 7",play:"M6 3v18l14-9z",
  down:"M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4",
  check:"M21 12a9 9 0 1 1-5-8M8 11l4 4 9-10",
- edit:"m4 16 12-12 4 4-12 12-5 1zM14 6l4 4",
  trash:"M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"
 }
 const app=document.querySelector("#app"), nav=document.querySelector("nav"), overlay=document.querySelector("#overlay"), busy=document.querySelector("#busy")
@@ -147,10 +146,11 @@ function label(item){
 }
 function registered(i){return !!(i.current||i.pending||i.found||i.linked)}
 function primary(i){
- if(i.kind==="module")return i.linked?["실행","manual"]:["설치","module"]
  if(i.pending)return ["추가 확인","confirm"]
- if(i.fileUpdate)return ["갱신","get"]
+ if(i.fileUpdate||i.moduleUpdate)return ["업데이트","update"]
+ if(i.kind==="module")return i.linked?["실행","manual"]:["설치","module"]
  if(i.found===false)return ["다시 받기","get"]
+ if(i.found&&!i.current)return ["기존 단축어 연결","confirm"]
  if(i.current||i.found){
    if(i.kind==="linked"&&!i.linked)return ["연결","module"]
    return ["실행","run"]
@@ -164,8 +164,7 @@ function entry(i){
  const [title,action]=primary(i)
  row.append(tile(i),main,button(title,()=>fire(action,i.id),"action"))
  card.append(row,el("p","",i.description))
- let status=label(i)
- if(i.moduleUpdate)status+=" · 모듈 업데이트"
+ const status=label(i)
  if(status)card.append(el("small",i.pending||i.found===false?"status":"muted",status))
  return card
 }
@@ -191,27 +190,29 @@ function showDetail(i){
  if(i.kind!=="module"){
    root.append(el("h2","","Apple 단축어"))
    const box=el("div","box")
-   if(i.template&&!i.preconfigured)add(box,"모듈 ID 복사 · "+i.id,"copyID","grid")
-   if(action!=="get")add(box,i.preconfigured?"단축어 추가 화면 열기":i.cloud?"iCloud에서 받기":"단축어 파일 받기","get","down")
-   if(action!=="confirm"&&(!i.current||i.found===false||i.fileUpdate))add(box,"추가됨","confirm","check")
+   const added=(i.current||i.found)&&i.found!==false
+   if(action!=="update"&&(i.moduleUpdate||i.fileUpdate))add(box,"업데이트","update","down")
+   if(added&&action!=="run"&&(i.kind==="standalone"||i.linked))add(box,"단축어 실행","run","play")
    if(i.pending)add(box,"추가 대기 취소","cancelPending","back")
-   if(action!=="edit")add(box,"단축어 앱에서 편집","edit","edit")
-   if(i.previous)add(box,"이전 파일 받기 · "+i.previous,"previous","history")
-   if(i.found!=null||i.current)add(box,"추가 상태 초기화","forget","trash",true)
-   root.append(box)
+   else{
+     if(!added&&!i.fileUpdate&&action!=="get")add(box,i.current?"다시 받기":"받기","get","down")
+     if(!i.current&&action!=="confirm")add(box,"기존 단축어 연결","confirm","check")
+     if(i.found!=null||i.current)add(box,"추가 상태 초기화","forget","trash",true)
+   }
+   if(box.childElementCount)root.append(box)
    const note=i.kind==="standalone"?"추가 후에는 Scriptable 없이 실행됩니다.":"Scriptable에 저장한 ‘"+(data.dev?"Cutz Core":"Cutz")+"’를 엽니다."
    root.append(el("p","note",note+" 단축어 자체는 단축어 앱에서 길게 눌러 삭제하세요."))
-   if(i.template&&!i.linked)root.append(el("p","note",i.preconfigured
+   if(i.template&&!i.linked&&!added)root.append(el("p","note",i.preconfigured
      ?"iCloud에서 단축어를 추가한 뒤 여기서 ‘추가 확인’을 누르세요. 이름과 ID는 설정되어 있습니다."
      :"최초 한 번, 가져오기 질문에 ID를 붙여넣고 ‘"+i.name+"’으로 추가하세요. 추가 확인 후 모듈을 설치합니다."))
    if(i.battery)root.append(el("p","note","Scriptable 알림을 허용하세요. 잠금 중에도 쓰려면 개인용 자동화에서 배터리 잔량을 사전으로 전달하세요."))
  }
- if((i.kind==="linked"||i.kind==="module")&&(!i.template||i.linked)){
+ if((i.kind==="linked"||i.kind==="module")&&(i.linked||(!i.template&&action!=="module"))){
    root.append(el("h2","","Cutz 모듈 · "+(i.linked||"미설치")))
    const box=el("div","box")
-   if(!i.linked||i.moduleUpdate)add(box,i.linked?"업데이트 · "+i.available:"모듈만 설치","module","down")
+   if(!i.linked&&action!=="module")add(box,"모듈만 설치","module","down")
    if(i.linked){
-     add(box,"Manager에서 실행","manual","play")
+     if(action!=="manual")add(box,"Manager에서 실행","manual","play")
      if(i.settings)add(box,"설정 변경","settings","settings")
      if(i.restore)add(box,"이전 버전 복원 · "+i.restore,"restore","history")
      add(box,"재설치","reinstall","refresh")
@@ -235,7 +236,7 @@ function draw(){
  detail=null
  const title=el("div","title")
  title.append(el("h1","","Cutz Manager"))
- if(tab==="updates"||tab==="explore")title.append(button("새로고침",()=>fire(tab==="explore"&&data.moduleFeed?"refreshModules":"refresh"),"circle","refresh"))
+ if((tab==="updates"&&!data.githubUpdates)||tab==="explore")title.append(button("새로고침",()=>fire(tab==="explore"&&data.moduleFeed?"refreshModules":"refresh"),"circle","refresh"))
  app.append(title)
  if(data.unavailable)app.append(button("목록을 다시 불러오세요",()=>fire("refresh"),"action wide"))
  if(tab==="mine"){
@@ -266,8 +267,7 @@ function draw(){
    if(!updates.length&&!data.update)app.append(empty("확인된 업데이트가 없습니다",data.githubUpdates?"GitHub에서 Manager와 설치한 모듈을 확인하세요.":"새로고침으로 배포 목록을 확인하세요."))
    for(const i of updates){
      const box=el("div","box")
-     if(i.fileUpdate)box.append(line(i.name+" 단축어 · "+i.fileVersion,()=>fire("get",i.id),"down"))
-     if(i.moduleUpdate)box.append(line(i.name+" 모듈 · "+i.available,()=>fire("module",i.id),"down"))
+     box.append(line(i.name+" 업데이트",()=>fire("update",i.id),"down"))
      app.append(box)
    }
  }else{

@@ -1,13 +1,13 @@
 import { build } from "esbuild"
 import { createHash, createPublicKey, generateKeyPairSync, sign, verify, type KeyObject } from "node:crypto"
 import { readFile, writeFile, mkdir, readdir, access } from "node:fs/promises"
-import { join, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { runInNewContext } from "node:vm"
 import type { ModuleInfo, Registry } from "../src/core/contracts.ts"
 import { compatible, compare, isId, validCloudLink, validateManifest, validateModule, validateRegistry, version } from "../src/core/validation.ts"
 import { verifyFile } from "../src/core/crypto.ts"
 import { verifier } from "../src/bootstrap/signature.ts"
-import { signedFiles } from "./shortcuts.ts"
+import { signedFiles, validateModuleName } from "./shortcuts.ts"
 
 export const readJSON = async (path: string) => JSON.parse(await readFile(path, "utf8"))
 export const json = (value: unknown) => JSON.stringify(value, null, 2) + "\n"
@@ -22,7 +22,7 @@ export function temporaryKey() {
   return generateKeyPairSync("ed25519").privateKey
 }
 
-async function bundle(entry: string, member: "main" | "run") {
+async function bundle(entry: string, member: "main" | "run", manifest?: object) {
   const result = await build({
     // Scriptable에는 점검 스크립트와 같은 일반 객체를 넘긴다. 번들 내부 선언은 파일 안에 가둔다.
     stdin: {
@@ -31,6 +31,17 @@ async function bundle(entry: string, member: "main" | "run") {
       sourcefile: "scriptable.cjs",
     },
     outfile: "bundle.js",
+    // 단축어 링크는 서명한 목록에만 둔다. 링크를 바꿔도 모듈 JS는 바뀌지 않는다.
+    plugins: manifest ? [{
+      name: "module-manifest",
+      setup(builder) {
+        builder.onLoad({ filter: /[/\\]manifest\.json$/ }, ({ path }) => {
+          if (path === resolve(dirname(entry), "manifest.json"))
+            return { contents: JSON.stringify(manifest), loader: "json" }
+          return undefined
+        })
+      },
+    }] : [],
     bundle: true,
     write: false,
     platform: "neutral",
@@ -84,8 +95,10 @@ export async function compileModule(
     throw Error("모듈의 개발용 링크와 배포용 링크를 구분하세요.")
   validateManifest(manifest)
   if (manifest.id !== id) throw Error(`모듈 ID 확인 필요 · ${id}`)
+  // 배포할 소스에서만 이름을 검사해 이전 설치 기록과 호환성 시험 자료를 계속 읽을 수 있게 한다.
+  if (resolve(dir) === resolve(defaultModuleRoot, id)) validateModuleName(manifest.name)
   await Promise.all(["README.md", "index.test.ts"].map((f) => access(join(dir, f))))
-  const code = await bundle(join(dir, "index.ts"), "run")
+  const code = await bundle(join(dir, "index.ts"), "run", manifest)
   const version = options.version ?? manifest.version
   const config = await readJSON("release.json")
   const changes = "changes" in manifest ? manifest.changes : config.changes[id] ?? manifest.description

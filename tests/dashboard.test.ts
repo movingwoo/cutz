@@ -69,7 +69,7 @@ test("WebView 준비 실패와 응답 지연 시 빈 화면을 열지 않고 같
       check(!loaded && !shown && events.includes("Cutz Manager"),"첫 설치 시 WebView 생략")
       check(sheets[0].labels.join()==="둘러보기,내 단축어,업데이트,설정","첫 화면 네 메뉴")
       check(sheets[1].labels.length===3 && !sheets[1].labels.some(x=>x.startsWith("Cutz")),"둘러보기에 모듈만 표시")
-      check(sheets[2].labels.includes("추가됨"),"기존 단축어 확인 문구")
+      check(sheets[2].labels.join()==="받기,기존 단축어 연결","처음에만 기존 단축어 연결")
       const path=[...files.keys()].find(k=>k.endsWith("/state.json"))
       const state=()=>JSON.parse(files.get(path).toRawString())
       const ref=state().manager.current.installId
@@ -120,8 +120,10 @@ test("WebView 준비 실패와 응답 지연 시 빈 화면을 열지 않고 같
       await call(undefined,"둘러보기","입력 시험",-1,-1,"설정","설치 상태 점검")
       args.queryParameters={}
       runInline=basic
-      await call(undefined,"내 단축어","입력 시험","모듈 ID 복사")
-      check(copied.length===2 && loaded===count && shown===6,"강제 기본 메뉴에서 WebView 생략")
+      await call(undefined,"내 단축어","입력 시험","단축어 실행")
+      const detail=sheets.filter(s=>s.title==="입력 시험").at(-1).labels
+      check(!detail.some(s=>/갱신|편집|ID 복사|이전 파일|추가됨|기존 단축어 연결|받기/.test(s)),"불필요한 버튼 제거")
+      check(copied.length===1 && loaded===count && shown===6,"강제 기본 메뉴에서 WebView 생략")
       check(state().manager.current.installId===ref && state().modules["test-text"],"기존 Manager와 모듈 유지")
       check(events.filter(e=>e.startsWith("Cutz 시작하기 ")).length===1,"설치 반복 없음")
     })()`,

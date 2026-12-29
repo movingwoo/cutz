@@ -22,5 +22,5 @@ export async function reinstall(p: ManagerServices, state: InstallState, id: str
   const registry = choice === 0 ? registryForRef(p, id, old) : await refresh(p, true)
   const fresh = currentState(p)
   ensure(fresh.modules[id]?.current.installId === old.installId, "BUSY")
-  await approveModule(p, fresh, registry, findItem(registry, id), true)
+  await approveModule(p, fresh, registry, findItem(registry, id), "repair")
 }

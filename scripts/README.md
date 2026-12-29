@@ -9,7 +9,7 @@
 `my-module`은 명령 형식을 보여 주는 예시 ID다. 실제 작업할 모듈의 ID로 바꾼다. 모듈이 없는 상태에서도 기본 설치본을 만들 수 있다.
 
 1. 처음에는 `npm run package:dev`로 기본 설치본을 준비한다. Scriptable에 저장한 코드와 같은 빌드의 `dist/dev/CutzDev/`와 `.cutz/dev-private.pem`이 기준이다. 키는 Mac에만 둔다.
-2. 새 모듈은 `npm run create -- my-module`로 만든다. `src/automations/<id>/`의 manifest에 고유한 표시 이름과 입력 형식을 지정하고 실행 코드, 테스트, 사용법을 작성한다. ID는 단축어에 저장되므로 유지한다. 동일 ID의 기능 변경은 JS로 갱신한다.
+2. 새 모듈은 `npm run create -- my-module`로 만든다. 생성 도구는 `manifest.json`의 표시 이름과 README 제목에 `Cutz ` 접두사를 붙인다. 기능 이름을 정할 때도 `Cutz 주사위 굴리기`처럼 접두사를 한 번만 쓴다. 빌드와 단축어 서명 전에 이름을 검사한다. `src/automations/<id>/`에 입력 형식과 실행 코드, 테스트, 사용법을 작성한다. ID는 단축어에 저장되므로 유지한다. 동일 ID의 기능 변경은 JS로 갱신한다.
 3. `npm run modules:dev -- my-module`는 `dist/dev/CutzModules/`에 해당 모듈의 JS와 `registry.json`, `registry.sig`만 쓴다. 기존 설치본이 읽는 통합 목록을 유지하고 다른 모듈 정보는 직전 서명본에서 가져온다. ID를 생략한 `npm run modules:dev`는 전체 모듈을 빌드한다. 개발 버전은 `0.0.1`로 유지한다.
 4. [개발 모듈 가져오기](../README.md#모듈만-업데이트하기)로 기기에서 갱신한다. `CUTZ_SYNC_DIR="/path/to/Scriptable" npm run modules:dev -- my-module`로 선택한 파일만 복사할 수 있다. 처음 동기화할 때는 기존 변경분도 포함된 `CutzModules/` 전체를 복사한다. 활성화는 Manager에서 승인한다. 기본 설치본과 다른 키, Manager 변경, Apple 파일 변경, 이전 목록과 손상된 JS는 거부한다.
 
@@ -33,14 +33,14 @@ GitHub 연동 시작 코드와 `moduleFeed: 1`이 표시된 Manager용 Release�
    - `published/modules/my-module.sig`
    - `published/assets/my-module-<버전>.js`
 
-5. Manager의 **업데이트**에서 **모듈 새로고침**을 누른다. 승인 전 기존 JS가 실행되는지 확인하고 해당 항목의 **모듈 업데이트**를 선택한다. 새 모듈은 **둘러보기**에서 추가한다.
+5. Manager의 **업데이트**에서 **모듈 새로고침**을 누른다. 승인 전 기존 JS가 실행되는지 확인하고 해당 항목의 **업데이트**를 선택한다. 새 모듈은 **둘러보기**에서 추가한다.
 
 설명과 서명이 그대로면 파일을 다시 받지 않는다. [GitHub Contents API](https://docs.github.com/en/rest/repos/contents#get-repository-content)의 디렉터리 제한 때문에 이 형식은 모듈 499개까지 지원한다. 기존 모듈의 설명을 삭제하면 기기에서 불완전한 목록으로 처리한다.
 
 ## Apple 단축어 만들기
 
-1. `scripts/shortcuts.ts`에는 `Cutz Manager`, 공통 `Cutz 모듈` 실행기, 선택 도구 `Cutz 목록 확인`만 정의한다. 모듈별 파일과 동작은 추가할 필요가 없다.
-2. 실행기는 [가져오기 질문](https://support.apple.com/ko-kr/guide/shortcuts/apdf330fd3a0/ios)으로 모듈 ID를 받아 첫 텍스트 동작에 저장한다. 개발용 URL은 `Cutz Core`, 배포용 URL은 `Cutz`를 연다. 실행기 자체가 바뀐 경우에만 서명 절차를 진행한다.
+1. `scripts/shortcuts.ts`에서 공통 동작을 정의한다. 새 모듈은 [모듈별 iCloud 링크](#모듈별-icloud-링크) 절차로 이름과 ID를 넣고 개별 서명한다. JS만 수정하면 기존 서명본과 링크를 유지한다.
+2. 다음 두 명령은 Manager, 목록 확인 도구와 호환용 공통 실행기를 위한 것이다. 이 단축어들의 동작이 바뀐 경우에만 해당 환경의 명령을 사용한다.
 3. 전송할 내용을 점검한다. `shortcuts sign --mode anyone`은 Apple에 검증할 단축어 사본을 보낸다. 개인 데이터, 비밀 값과 키를 포함하지 않는다. [단축어 파일 공유](https://support.apple.com/ko-kr/guide/shortcuts/apdf01f8c054/ios) 승인을 받은 Mac에서 아래 명령을 실행한다.
 
    ```sh
@@ -53,10 +53,11 @@ GitHub 연동 시작 코드와 `moduleFeed: 1`이 표시된 Manager용 Release�
 
 ### 모듈별 iCloud 링크
 
-1. 해당 환경의 공통 실행기를 단축어 앱에 추가한다. 첫 텍스트를 모듈 ID로 지정하고 단축어 이름은 manifest의 `name`과 일치시킨다. 공개용 사본의 **설정**에서 가져오기 질문을 제거한다. 질문을 남기면 [공유할 때 해당 값이 지워진다](https://support.apple.com/ko-kr/guide/shortcuts-mac/apdf330fd3a0/mac).
+1. Apple에 보낼 사본을 확인하고 전송 승인을 받은 뒤, 개발판은 `npm run shortcuts:sign -- --module my-module`, 정식판은 `npm run shortcuts:sign -- --module my-module --release`를 실행한다. 실제 모듈 ID를 사용한다. 이름, ID, 실행 경로와 단축어 동작이 그대로면 재서명하지 않는다. `shortcuts/signed/{dev,release}/modules/`에 해당 모듈의 `.shortcut`과 `index.json`을 함께 보관한다.
+   해당 환경의 서명본을 Mac 단축어 앱에 추가한다. 개발판은 **Cutz Core**, 정식판은 **Cutz**를 연다. 가져오기 질문은 없다.
 2. [iCloud 링크 복사](https://support.apple.com/ko-kr/guide/shortcuts-mac/apdf01f8c054/mac)로 공유한 단축어의 이름, ID, 실행 URL과 질문이 없는지 확인한다. 공개 링크에는 누구나 볼 수 있는 실행기만 담는다. 링크는 `https://www.icloud.com/shortcuts/` 뒤에 32자리 16진수 식별자가 오는 형식이다.
 3. 모듈의 `manifest.json`에 개발용 **Cutz Core** 링크는 `devICloudURL`, 배포용 **Cutz** 링크는 `iCloudURL`로 지정한다. 대상 환경의 링크만 모듈 설명의 `iCloudURL`로 서명한다. 정식으로 공개한 모듈의 링크를 변경할 때도 모듈 버전을 올린다. JS만 변경할 때 링크는 그대로 둔다.
-4. 모듈별 링크가 있으면 **받기**로 바로 연다. 없으면 `release.json`의 공통 실행기 링크 또는 서명한 파일을 사용하며 ID와 이름을 직접 입력한다. 공통 단축어도 동일한 두 링크 필드를 사용한다. 스크립트가 iCloud 공유 링크를 자동 생성하지는 않는다.
+4. **받기**로 각 모듈의 단축어가 열리는지 확인한다. 개발용 ZIP에는 전용 링크를 등록한 모듈의 서명본도 이름별로 들어간다. 전용 링크가 없는 기존 모듈은 공통 실행기를 쓰므로 가져오기 질문에 ID를 붙여넣는다. 빌드와 CI는 Apple 서명이나 링크 생성을 요청하지 않는다.
 
 테스트 기간에는 `env -u CUTZ_SYNC_DIR npm run package:dev -- --install`로 [설치 파일](../install/README.md)을 갱신하고 소스와 함께 `main`에 반영한다. 일반 개발 빌드와 CI는 `install/`을 변경하지 않는다. 테스트 설치본은 서명한 개발 목록을 포함하며 정식 배포와 분리된다.
 

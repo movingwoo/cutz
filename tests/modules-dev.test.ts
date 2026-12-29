@@ -186,7 +186,7 @@ test("개발 모듈은 동일한 기본 설치의 JS만 교체하고 새 모듈�
       verifyCondition(screens.at(-1).items.find(i=>i.id===id).moduleUpdate,"모듈 변경 감지")
       verifyCondition(!screens.at(-1).items.find(i=>i.id===id).fileUpdate,"단축어 교체 없음")
       verifyCondition((await call(textRequest)).data.text.includes("하나"),"승인 전 기존 동작")
-      await manage("module")
+      await manage("update")
       verifyCondition((await call(textRequest)).data.text==="새 모듈 결과","교체한 JS 실행")
       verifyCondition(state().manager.current.installId===before.manager.current.installId,"Manager 설치 유지")
       verifyCondition(JSON.stringify(state().shortcuts)===JSON.stringify(before.shortcuts) && saved.length===1,"단축어 설치 유지")

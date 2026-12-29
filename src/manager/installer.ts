@@ -5,7 +5,7 @@ import { describeInstall, checkCompatibility, install } from "../core/installati
 import { metadata, moduleUpdate } from "../core/registry.ts"
 import { readSettings, writeSettings } from "../core/settings.ts"
 import { currentState, transaction } from "../core/state.ts"
-import { validCloudLink, validFields } from "../core/validation.ts"
+import { validFields } from "../core/validation.ts"
 import { form } from "./ui/forms.ts"
 
 export async function approveModule(
@@ -13,14 +13,15 @@ export async function approveModule(
   state: InstallState,
   registry: Registry,
   item: ModuleInfo,
-  repair = false
+  mode: "install" | "repair" | "withShortcut" = "install"
 ) {
   const { id, name, settingsFields } = item
   checkCompatibility(p, state, item)
   const old = state.modules[id]?.current
   const same = old?.version === item.version && !moduleUpdate(p, registry, item, old)
   const action = same ? "재설치" : old ? "업데이트" : "설치"
-  if (!(await p.ui.confirm(name, describeInstall(p, state, item), action))) return
+  const notice = mode === "withShortcut" ? "\n\n모듈을 업데이트한 뒤 Apple 단축어 교체를 안내합니다." : ""
+  if (!(await p.ui.confirm(name, describeInstall(p, state, item) + notice, action))) return false
   const settingsId = old?.settingsId ?? state.retainedSettings[id]
   let values: Dictionary = {}
   if (settingsId) {
@@ -40,17 +41,10 @@ export async function approveModule(
     if (!input) return
     values = input
   }
-  await install(p, { registry, id, generation: state.generation, settings: values, repair })
-  if (!old && p.shortcuts && validCloudLink(item.iCloudURL)) {
-    const choice = await p.ui.choose(
-      "모듈 설치 완료",
-      `${name} · ${item.version}\n단축어 앱에 아직 추가하지 않았다면 iCloud 링크를 여세요.`,
-      ["확인", "단축어 추가 화면 열기"]
-    )
-    if (choice === 1) p.shortcuts.open(item.iCloudURL)
-    return
-  }
+  await install(p, { registry, id, generation: state.generation, settings: values, repair: mode === "repair" })
+  if (mode === "withShortcut") return true
   await p.ui.show(`${action} 완료`, `${name} · ${item.version}`)
+  return true
 }
 
 export async function discover(p: ManagerServices) {

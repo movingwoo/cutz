@@ -17,12 +17,13 @@ try {
   `)
   execFileSync("swift", ["tests/fixtures/javascriptcore.swift", file], { stdio: "inherit" })
   const registry = JSON.parse(await readFile("dist/dev/CutzDev/v0.0.1/registry.json", "utf8"))
-  if (registry.modules.some((m: { id: string }) => m.id === "roll-dice")) {
+  const dice = registry.modules.find((m: { id: string }) => m.id === "roll-dice")
+  if (dice) {
     await writeFile(file, `${mocks}
       async function runInline(){ ${await readFile("dist/dev/standalone.js", "utf8")} }
       ${await readFile("tests/fixtures/roll-dice.js", "utf8")}
       let verdict="PENDING"
-      diceScenario().then(v=>verdict=v,e=>verdict=String(e)+"\\n"+e.stack)
+      diceScenario(${JSON.stringify(dice.iCloudURL)}).then(v=>verdict=v,e=>verdict=String(e)+"\\n"+e.stack)
     `)
     execFileSync("swift", ["tests/fixtures/javascriptcore.swift", file], { stdio: "inherit" })
   }

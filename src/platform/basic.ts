@@ -16,26 +16,23 @@ async function pick(ui: Dialogs, title: string, message: string, options: Choice
 function itemActions(item: Item): Choice[] {
   const actions: Choice[] = []
   const added = (item.current || item.found) && item.found !== false
+  if (item.pending) actions.push(["추가 확인", "confirm"])
+  if (item.moduleUpdate || item.fileUpdate) actions.push(["업데이트", "update"])
   if (item.kind !== "module") {
-    if (item.pending) actions.push(["추가 확인", "confirm"])
     if (added && item.kind === "helper") actions.push(["이름 확인", "sync"])
-    if (added && item.kind === "linked" && !item.linked) actions.push(["연결", "module"])
+    if (added && item.current && item.kind === "linked" && !item.linked && !item.pending) actions.push(["연결", "module"])
     if (added && (item.kind === "standalone" || (item.kind === "linked" && item.linked)))
       actions.push(["단축어 실행", "run"])
-    const retry = item.preconfigured ? "단축어 추가 화면 열기" : "다시 받기"
-    actions.push([item.fileUpdate ? "갱신" : added || item.pending ? retry : "받기", "get"])
-    if (item.template && !item.preconfigured) actions.push(["모듈 ID 복사 · " + item.id, "copyID"])
-    if (!item.pending && (!item.current || !added || item.fileUpdate))
-      actions.push(["추가됨", "confirm"])
     if (item.pending) actions.push(["추가 대기 취소", "cancelPending"])
-    actions.push(["단축어 앱에서 편집", "edit"])
-    if (item.previous) actions.push(["이전 파일 받기", "previous"])
-    if (item.found != null || item.current) actions.push(["추가 상태 초기화", "forget"])
+    else {
+      if (!added && !item.fileUpdate) actions.push([item.current ? "다시 받기" : "받기", "get"])
+      if (!item.current) actions.push(["기존 단축어 연결", "confirm"])
+      if (item.found != null || item.current) actions.push(["추가 상태 초기화", "forget"])
+    }
   }
   if (item.available && !item.linked && !item.template && !(added && item.kind === "linked"))
     actions.push(["모듈만 설치", "module"])
   if (item.linked) {
-    if (item.moduleUpdate) actions.push(["모듈 업데이트", "module"])
     actions.push(["Manager에서 실행", "manual"])
     if (item.settings) actions.push(["설정 변경", "settings"])
     if (item.restore) actions.push(["이전 버전 복원", "restore"])
@@ -47,7 +44,7 @@ function itemActions(item: Item): Choice[] {
 async function detail(ui: Dialogs, item: Item) {
   const options = itemActions(item)
   if (!options.length) {
-    await ui.show(String(item.name), "업데이트에서 새로고침하세요.")
+    await ui.show(String(item.name), "업데이트에서 최신 목록을 확인하세요.")
     return
   }
   const choice = await pick(ui, String(item.name), String(item.description), options)
@@ -85,10 +82,9 @@ export async function basicCommand(ui: Dialogs, model: unknown, toolsOnly = fals
         if (model.moduleFeed) choices.push(["모듈 새로고침", "refreshModules"])
         if (model.update) choices.push(["Manager 업데이트", "managerUpdate"])
         for (const i of items) {
-          if (i.fileUpdate) choices.push([i.name + " 단축어 갱신", "get", String(i.id)])
-          if (i.moduleUpdate) choices.push([i.name + " 모듈 업데이트", "module", String(i.id)])
+          if (i.fileUpdate || i.moduleUpdate) choices.push([i.name + " 업데이트", "update", String(i.id)])
         }
-        choices.push(["새로고침", "refresh"])
+        if (!model.githubUpdates) choices.push(["새로고침", "refresh"])
       } else {
         choices.push(["설치 상태 점검", "inspect"], ["Manager 복구", "recover"])
       }
@@ -97,7 +93,7 @@ export async function basicCommand(ui: Dialogs, model: unknown, toolsOnly = fals
       continue
     }
     const list = tab === 1 ? mine : items
-    const message = model.unavailable ? "업데이트에서 새로고침하세요." : ""
+    const message = model.unavailable ? "업데이트에서 최신 목록을 확인하세요." : ""
     if (!list.length) {
       await ui.show(title, message || (tab === 0 ? "등록된 모듈이 없습니다." : "추가한 단축어가 없습니다."))
       continue

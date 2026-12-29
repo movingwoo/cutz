@@ -32,6 +32,8 @@ for (const file of [registry.manager, ...registry.modules, ...registry.shortcuts
   verifyFile(bytes, file)
   if ("kind" in file) files["Cutz-Dev/Shortcuts/" + file.name + ".shortcut"] = bytes
 }
+const individual = registry.modules.filter(item => item.iCloudURL)
+for (const item of individual) await read("Shortcuts/" + item.name + ".shortcut")
 
 const current = digest(files["Cutz-Dev/" + base + "registry.json"])
 const core = key && previous && packageCore(
@@ -51,7 +53,7 @@ try {
     if (!unpacked[path] || !bytes.equals(unpacked[path])) throw Error("압축 파일 검증 실패 · " + path)
   }
   await rename(zip, "dist/Cutz-Dev.zip")
-  console.log(`dist/Cutz-Dev.zip · 단축어 ${registry.shortcuts.length}개`)
+  console.log(`dist/Cutz-Dev.zip · 단축어 ${registry.shortcuts.length + individual.length}개`)
   // 평소 개발 빌드와 CI는 GitHub에 올리는 테스트 설치본을 변경하지 않는다.
   if (key && core) {
     const bytes = files["Cutz-Dev/standalone.js"]

@@ -216,7 +216,9 @@ export function shortcuts(platform: { ui: Dialogs }, mode: MenuMode = "web"): Sh
       try {
         const callback = new CallbackURL("shortcuts://x-callback-url/run-shortcut")
         callback.addParameter("name", name)
-        const pattern = names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")
+        // Mac에서 공유한 한글 이름은 자모가 분리된 형태로 저장될 수도 있다.
+        const variants = new Set(names.flatMap(n => [n.normalize("NFC"), n.normalize("NFD")]))
+        const pattern = [...variants].map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")
         callback.addParameter("input", "text")
         callback.addParameter("text", pattern)
         const result = await callback.open()

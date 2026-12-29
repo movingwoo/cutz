@@ -19,11 +19,11 @@ iPhone과 iPad용 개발판 `0.0.1`입니다. 처음 설치할 때 인터넷 연
 
 ### 주사위가 안 보이거나 소라고둥이 열리지 않을 때
 
-1. **Cutz Manager** 단축어를 실행하고 **Manager 업데이트**를 승인합니다. 다시 열고 **둘러보기**에서 **주사위 굴리기**를 확인하세요. 목록이 그대로라면 **업데이트**에서 **GitHub 업데이트 확인**을 누릅니다.
+1. **Cutz Manager** 단축어를 실행하고 **Manager 업데이트**를 승인합니다. 다시 열고 **둘러보기**에서 **Cutz 주사위 굴리기**를 확인하세요. 목록이 그대로라면 **업데이트**에서 **GitHub 업데이트 확인**을 누릅니다.
 2. **내 단축어**에서 **Cutz 마법의 소라고둥**을 열고 **Manager에서 실행**을 누릅니다. 질문창이 열리면 설치된 모듈을 그대로 쓸 수 있습니다.
-3. Scriptable에 **Cutz Core**만 있고 기존 단축어가 **Cutz Test**를 열면 **갱신** 또는 **다시 받기**로 새 파일을 저장합니다. 파일 앱에서 열어 가져오기 질문에 `magic-conch`를 붙여넣고 같은 모듈의 단축어를 교체합니다. Manager로 돌아와 **추가 확인**을 누르세요.
+3. 기존 소라고둥이 **Cutz Test**를 열면 항목의 **업데이트**를 누르세요. iCloud에서 **Cutz 마법의 소라고둥**을 추가한 뒤 Manager로 돌아와 **추가 확인**을 누르세요. 기존 파일을 받아 둔 상태라면 **추가 대기 취소** 후 진행하세요.
 
-직접 편집하려면 소라고둥 단축어의 첫 텍스트를 `magic-conch`로 두고 마지막 URL의 `Cutz%20Test`를 `Cutz%20Core`로 변경하세요. Safari에서 `scriptable:///run/Cutz%20Core?cutz=magic-conch`로 직접 시험할 수 있습니다. 모듈 재설치는 단축어 앱에 저장한 URL을 바꾸지 않습니다.
+모듈을 재설치해도 단축어 앱의 실행 대상은 그대로입니다. 모듈이 설치됐다면 Safari에서 `scriptable:///run/Cutz%20Core?cutz=magic-conch`로 바로 시험할 수 있습니다.
 
 ## GitHub에서 업데이트하기
 
@@ -35,27 +35,27 @@ iPhone과 iPad용 개발판 `0.0.1`입니다. 처음 설치할 때 인터넷 연
 
 **복원** · **내 단축어**의 모듈 상세 화면에서 **이전 버전 복원**을 선택하세요. Manager는 **설정**의 **Manager 복구**에서 **직전 버전 복원**을 선택합니다. 복원할 파일이 있을 때만 표시됩니다.
 
-Manager와 모듈의 JS는 사용자 승인 후 갱신됩니다. Apple 단축어 자체의 동작이 변경되면 새 단축어 파일을 추가하세요. [개발용 업데이트 파일 준비](../scripts/GITHUB-UPDATES.md)
+한 항목의 **업데이트**로 모듈과 단축어 변경을 함께 처리합니다. JS만 바뀌면 기존 단축어가 유지됩니다. iCloud가 열리면 새 단축어를 추가하고 Manager에서 **추가 확인**을 누르세요. [개발용 업데이트 파일 준비](../scripts/GITHUB-UPDATES.md)
 
 복구나 재설치에서 **최신 배포본에서 설치**를 선택하면 GitHub 목록을 다시 확인합니다. 오프라인에서는 **같은 버전 재설치**로 기기에 있는 원본을 사용할 수 있습니다.
 
-## 주사위 굴리기 추가하기
+## Cutz 주사위 굴리기 추가하기
 
 주사위 개수만 묻는다면 **Cutz Manager** 단축어로 Core를 갱신하고 **GitHub 업데이트 확인**에서 Manager 업데이트를 승인한 뒤 다시 엽니다.
 
-1. **둘러보기**에서 **주사위 굴리기**를 열고 **받기**, **파일 저장 · ID 복사**를 누릅니다.
-2. 파일 앱에서 **주사위 굴리기.shortcut**을 열어 가져오기 질문에 `roll-dice`를 붙여넣고 **주사위 굴리기**로 추가합니다. 같은 이름의 원본 단축어가 있으면 먼저 다른 이름으로 보관하세요.
-3. **내 단축어**에서 **주사위 굴리기**를 열고 **추가 확인**, **추가됨**, **설치**를 차례로 누릅니다.
+1. **둘러보기**에서 **Cutz 주사위 굴리기**를 열고 **받기**를 누릅니다.
+2. iCloud에서 [Cutz 주사위 굴리기](https://www.icloud.com/shortcuts/d78e8e6a0e114c4fadd2f27d1ed08c2c)를 추가합니다. 이름과 ID가 설정되어 있습니다.
+3. Manager의 **내 단축어**에서 **Cutz 주사위 굴리기**를 열고 **추가 확인**을 누른 뒤 모듈 설치를 승인합니다.
 4. 단축어를 실행합니다. 기본 d6 2개에 d20의 **+**를 한 번 누르고 **굴리기**를 누르면 세 주사위의 눈과 합계를 보여 줍니다. [다른 종류 선택과 자동화 호출](../src/automations/roll-dice/README.md)
 
 ## 소라고둥 추가하기
 
 1. Manager의 **둘러보기**에서 **Cutz 마법의 소라고둥**을 선택하고 **받기**를 누릅니다.
-2. **파일 저장 · ID 복사**를 누르고 파일 앱에서 **Cutz 마법의 소라고둥.shortcut**을 엽니다. 가져오기 질문에 `magic-conch`를 붙여넣고 **Cutz 마법의 소라고둥**으로 추가합니다.
-3. Manager의 **내 단축어**에서 **Cutz 마법의 소라고둥**을 열어 **추가 확인**, **추가됨**, **설치**를 차례로 누릅니다.
+2. iCloud에서 [Cutz 마법의 소라고둥](https://www.icloud.com/shortcuts/9994e7b9dae048aab46b9b0b49540639)을 추가합니다. 이름과 ID가 설정되어 있습니다.
+3. Manager의 **내 단축어**에서 **Cutz 마법의 소라고둥**을 열고 **추가 확인**을 누른 뒤 모듈 설치를 승인합니다.
 4. 단축어 앱에서 **Cutz 마법의 소라고둥**을 실행합니다. 질문을 적고 **실행**을 누르면 결과가 표시됩니다. 설치 후에는 오프라인에서도 동작합니다.
 
-**이미 추가했다면** 1단계에서 **추가됨**을 선택해 모듈 설치를 승인합니다. 추가 대기 중이라면 3단계부터 진행합니다. 기존 **마법의 소라고둥**은 별도 단축어입니다.
+**이미 추가했다면** 두 모듈 모두 **둘러보기**에서 해당 항목의 **기존 단축어 연결**을 선택하세요. 추가 대기 중이라면 3단계부터 진행합니다. 기존 **마법의 소라고둥**과 **주사위 굴리기**는 별도 단축어입니다.
 
 **추가 상태 초기화**는 Manager에 저장한 단축어 추가 정보만 지웁니다. 단축어 앱의 항목과 설치한 모듈, 설정은 유지됩니다.
 
@@ -71,12 +71,12 @@ Manager와 모듈의 JS는 사용자 승인 후 갱신됩니다. Apple 단축어
 const local = FileManager.local()
 const fm = local.isFileStoredIniCloud(module.filename) ? FileManager.iCloud() : local
 const path = fm.joinPath(fm.documentsDirectory(), "Cutz Core.js")
-const blob = "14663f66d12c97a3649cfca59be1379c82e8c63d"
+const blob = "c6dd1e7f83c2ac80c59915edfba16a2f578004c0"
 const req = new Request("https://api.github.com/repos/movingwoo/cutz/git/blobs/" + blob)
 req.headers = { Accept: "application/vnd.github.raw+json" }
 req.onRedirect = () => null
 const data = await req.load()
-if (req.response.statusCode !== 200 || data.getBytes().length !== 728242)
+if (req.response.statusCode !== 200 || data.getBytes().length !== 729127)
   throw Error("Cutz Core를 받지 못했습니다.")
 if (fm.fileExists(path)) throw Error("Cutz Core가 이미 있습니다.")
 fm.write(path, data)

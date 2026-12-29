@@ -127,7 +127,7 @@ test("GitHub에서 서명된 개발판을 확인하고 개별 승인, 모두 업
       return corrupt ? Data.fromString("bad") : Data.fromBase64String(remote[name])
     }
     ;(async()=>{
-      await call(undefined,"둘러보기","입력 시험","추가됨","둘러보기","설정 시험","추가됨")
+      await call(undefined,"둘러보기","입력 시험","기존 단축어 연결","둘러보기","설정 시험","기존 단축어 연결")
       const old=state()
       check(!requests.length && old.modules[id] && old.modules["test-value"],"offline initial install")
       const valid=manifest
@@ -172,7 +172,7 @@ test("GitHub에서 서명된 개발판을 확인하고 개별 승인, 모두 업
       check(events.some(e=>e.includes("모두 최신")),"no repeat")
       offline=true
       requests.length=0
-      await call(undefined,"둘러보기","기본 시험","추가됨")
+      await call(undefined,"둘러보기","기본 시험","기존 단축어 연결")
       check(state().modules["test-basic"] && !requests.length,"local asset still available")
       await call(undefined,"내 단축어","입력 시험","이전 버전 복원")
       await call(undefined,"설정","Manager 복구","직전 버전 복원")
@@ -240,7 +240,7 @@ test("이전 테스트판에서 첫 Manager 업데이트를 취소하거나 실�
       return broken?Data.fromString("broken"):Data.fromBase64String(js)
     }
     ;(async()=>{
-      await call(undefined,"둘러보기","입력 시험","추가됨")
+      await call(undefined,"둘러보기","입력 시험","기존 단축어 연결")
       const before=state()
       runInline=next
       await call(undefined,"기존 Manager 열기")
@@ -314,7 +314,7 @@ test("Core 교체 후 저장된 목록을 갱신하고 다시 받기에는 새 �
       return Data.fromBase64String(remote)
     }
     ;(async()=>{
-      await call(undefined,"둘러보기","입력 시험","추가됨")
+      await call(undefined,"둘러보기","입력 시험","기존 단축어 연결")
       const before=state()
       runInline=latest
       check((await call(textRequest)).ok && JSON.stringify(state())===JSON.stringify(before),"자동화가 목록을 바꾸지 않음")
@@ -336,7 +336,7 @@ test("Core 교체 후 저장된 목록을 갱신하고 다시 받기에는 새 �
       check(lists.some(items=>items.includes("기본 시험")),"Core 교체 후 새 모듈 표시")
       check(!requests && JSON.stringify(state().modules)===JSON.stringify(before.modules),"설치 이력과 오프라인 유지")
       check(JSON.stringify(state().shortcuts)===JSON.stringify(before.shortcuts),"승인 전 추가 기록 보존")
-      await call(undefined,"내 단축어","입력 시험","갱신")
+      await call(undefined,"내 단축어","입력 시험","업데이트")
       check(saved.length===1&&saved[0].join()===expected.join()&&copied[0]==="test-text","새 실행기 저장")
       await call(undefined,"내 단축어","입력 시험","추가 확인")
       check(state().shortcuts["test-text"].current.sha256==="${digest(current)}","갱신 확인")

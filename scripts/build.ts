@@ -3,6 +3,7 @@ import { cp, mkdir, readFile, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { writeDevUpdates } from "./dev-updates.ts"
+import { signedModuleFile } from "./shortcuts.ts"
 import { DEV_VERSION, embedded, inline, json, makeRelease, publicBase64, temporaryKey } from "./pipeline.ts"
 
 async function developmentKey() {
@@ -26,6 +27,10 @@ export async function writeDev(base: string, key: KeyObject, moduleRoot?: string
   await mkdir(join(base, "Shortcuts"), { recursive: true })
   for (const file of current.shortcuts ?? []) {
     await cp(join(target, file.asset), join(base, "Shortcuts", file.name + ".shortcut"))
+  }
+  for (const item of current.modules) {
+    if (!moduleRoot && item.iCloudURL)
+      await writeFile(join(base, "Shortcuts", item.name + ".shortcut"), await signedModuleFile(item, true))
   }
   const registry = await readFile(join(target, "registry.json"))
   if (updateBases) {

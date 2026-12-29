@@ -146,7 +146,7 @@ test("GitHub 모듈 새로고침은 Release를 건드리지 않고 변경한 설
       await call(undefined,"둘러보기","입력 시험","받기")
       check(opened.length===1 && opened[0]==="${shortcutURL}" && !copied.length && !saved.length,"서명된 모듈 링크")
       check(!state().modules["test-text"] && state().shortcuts["test-text"].pending,"추가 승인 대기")
-      await call(undefined,"내 단축어","입력 시험","추가 확인","확인",
+      await call(undefined,"내 단축어","입력 시험","추가 확인",
         "둘러보기","설정 시험","받기","내 단축어","설정 시험","추가 확인")
       const before=state()
       check(before.modules["test-text"] && before.modules["test-value"],"두 모듈 설치")
@@ -162,11 +162,11 @@ test("GitHub 모듈 새로고침은 Release를 건드리지 않고 변경한 설
       check((await call(textRequest)).data.text.includes("하나"),"승인 전 오프라인 실행")
       requests.length=0
       corrupt=true
-      await call(undefined,"업데이트","입력 시험 모듈 업데이트")
+      await call(undefined,"업데이트","입력 시험 업데이트")
       check(JSON.stringify(before.modules)===JSON.stringify(state().modules),"손상 JS 거부")
       corrupt=false
       requests.length=0
-      await call(undefined,"업데이트","입력 시험 모듈 업데이트")
+      await call(undefined,"업데이트","입력 시험 업데이트")
       check(requests.length===1 && requests[0]==="${contents}assets/${next.asset}","단일 JS 다운로드")
       check((await call(textRequest)).data.text==="변경한 JS","승인한 모듈 실행")
       const updated=state()

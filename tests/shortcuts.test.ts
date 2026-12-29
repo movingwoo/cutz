@@ -1,15 +1,18 @@
 import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
 import { test } from "node:test"
-import { mkdtemp, readFile, rm } from "node:fs/promises"
-import { join } from "node:path"
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises"
+import { join, resolve } from "node:path"
 import { tmpdir } from "node:os"
 import { runInNewContext } from "node:vm"
 import { writeTestDev } from "./fixtures/modules.ts"
-import { signedFiles, workflow } from "../scripts/shortcuts.ts"
+import { moduleWorkflow, signedFiles, signedModuleFile, workflow } from "../scripts/shortcuts.ts"
+import { compileModule } from "../scripts/pipeline.ts"
 import { refresh } from "../src/core/catalog.ts"
 import { prune } from "../src/core/state.ts"
 import { validateRegistry } from "../src/core/validation.ts"
 import { perform } from "../src/manager/ui/dashboard.ts"
+import { basicCommand } from "../src/platform/basic.ts"
 import type { Registry, Shortcuts } from "../src/core/contracts.ts"
 import { device, fixtures, key, textID, valueID } from "./support.ts"
 
@@ -17,6 +20,48 @@ const sample = await fixtures()
 const files = await signedFiles(true)
 const launcher = "cutz-manager"
 const helper = "cutz-inventory"
+
+test("새 모듈의 표시 이름과 안내에는 Cutz 접두사를 한 번만 붙이고 ID는 그대로 둔다", async t => {
+  const cwd = await mkdtemp(join(tmpdir(), "cutz-create-"))
+  t.after(() => rm(cwd, { recursive: true, force: true }))
+  const root = join(cwd, "src/automations")
+  await mkdir(root, { recursive: true })
+  execFileSync(process.execPath, [resolve("scripts/create.ts"), textID], { cwd })
+  const dir = join(root, textID)
+  const manifest = JSON.parse(await readFile(join(dir, "manifest.json"), "utf8"))
+  assert.equal(manifest.id, textID)
+  assert.equal(manifest.name, "Cutz " + textID)
+  assert.ok((await readFile(join(dir, "README.md"), "utf8")).startsWith("# " + manifest.name + "\n"))
+  assert.equal(moduleWorkflow(manifest, true).WFWorkflowName, manifest.name)
+  for (const name of ["입력 시험", "Cutz ", "Cutz  입력 시험", "Cutz Cutz", "Cutz Cutz 입력 시험"])
+    assert.throws(() => moduleWorkflow({ id: textID, name }, true), /Cutz/)
+})
+
+test("모듈별 Apple 서명본은 ID와 이름이 고정되고 가져오기 질문 없이 해당 환경의 스크립트만 연다", async () => {
+  const urls = new Set<string>()
+  for (const id of ["magic-conch", "roll-dice"]) {
+    const { item, code } = await compileModule(id, { development: true })
+    assert.match(item.name, /^Cutz /)
+    assert.ok(item.iCloudURL && !urls.has(item.iCloudURL))
+    urls.add(item.iCloudURL)
+    assert.doesNotMatch(Buffer.from(code).toString(), /icloud\.com\/shortcuts/)
+    assert.equal((await signedModuleFile(item, true)).subarray(0, 4).toString(), "AEA1")
+    await assert.rejects(signedModuleFile({ ...item, name: item.name + " 변경" }, true), /서명 파일/)
+    for (const dev of [true, false]) {
+      const file = moduleWorkflow(item, dev)
+      assert.equal(file.WFWorkflowName, item.name)
+      assert.deepEqual(file.WFWorkflowImportQuestions, [])
+      const actions = JSON.parse(JSON.stringify(file.WFWorkflowActions))
+      assert.deepEqual(actions.map((a: { WFWorkflowActionIdentifier: string }) => a.WFWorkflowActionIdentifier),
+        ["is.workflow.actions.gettext", "is.workflow.actions.text.match", "is.workflow.actions.openurl"])
+      assert.equal(actions[0].WFWorkflowActionParameters.WFTextActionText, id)
+      assert.equal(actions[2].WFWorkflowActionParameters.WFInput.Value.string,
+        "scriptable:///run/" + (dev ? "Cutz%20Core" : "Cutz") + "?cutz=\uFFFC")
+    }
+  }
+  assert.throws(() => moduleWorkflow({ id: "../manager", name: "Cutz 검사" }, true))
+  assert.throws(() => moduleWorkflow({ id: "test", name: "Cutz ../검사" }, true))
+})
 
 function attach(d: ReturnType<typeof device>, registry: Registry, version: string) {
   registry.shortcuts = files.map(({ def, data, sha256 }) => {
@@ -118,13 +163,10 @@ test("관리용 실행기는 JS 모듈 설치 없이 받고 직접 확인해야 
   await act("confirm")
   assert.equal(status()?.current?.version, "0.0.1")
   assert.equal(status()?.pending, undefined)
-  await act("edit")
+  await assert.rejects(act("edit"), { code: "INVALID_INPUT" })
   await assert.rejects(act("run"), { code: "VERIFY_FAILED" })
   await act("forget")
-  assert.deepEqual(
-    opened,
-    ["open"].map((op) => "shortcuts://" + op + "-shortcut?name=" + encodeURIComponent("Cutz Manager"))
-  )
+  assert.deepEqual(opened, [])
   assert.equal(status(), undefined)
 })
 
@@ -144,8 +186,8 @@ test("공통 서명본을 다른 이름으로 각각 저장하고 추가 확인 
   d.confirmations.push(false)
   await act("confirm", textID)
   assert.ok(!d.state().modules[textID])
-  await act("copyID", textID)
-  assert.equal(ids.at(-1), textID)
+  await assert.rejects(act("copyID", textID), { code: "INVALID_INPUT" })
+  assert.deepEqual(ids, [textID, valueID])
   await act("confirm", textID)
   assert.ok(d.state().modules[textID])
   assert.ok(status(valueID)?.pending && !status(valueID)?.current)
@@ -184,10 +226,9 @@ test("모듈별 링크는 ID나 파일을 건네지 않고 추가 확인과 설�
   await act("confirm", textID)
   assert.ok(status(textID)?.current && !d.state().modules[textID])
   assert.doesNotMatch(d.dialogs.slice(before).join(" "), /ID를|붙여넣|가져오기 질문/)
-  d.choices.push(1)
   await act("module", textID)
-  assert.match(d.dialogs.at(-1)!, /단축어 추가 화면 열기/)
-  assert.deepEqual(opened, [link, link])
+  assert.doesNotMatch(d.dialogs.at(-1)!, /단축어 추가 화면 열기/)
+  assert.deepEqual(opened, [link])
   assert.ok(status(textID)?.current && !status(textID)?.pending)
   assert.ok((await d.run()).ok)
   await act("get", valueID)
@@ -254,7 +295,7 @@ test("기기 이름 대조는 파일 확인과 독립적이며 다른 이름을 
   assert.ok(!JSON.stringify(d.dialogs).includes("비공개 항목"))
 })
 
-test("갱신 대기 취소와 이전 파일 복원은 확인된 버전과 서명 목록을 유지한다", async () => {
+test("업데이트 대기 취소는 확인된 버전을 유지하고 이전 파일을 다시 요청할 수 없다", async () => {
   const { act, status, d, p } = await setup()
   await act("confirm")
   d.feed.data = structuredClone(sample.second)
@@ -269,12 +310,11 @@ test("갱신 대기 취소와 이전 파일 복원은 확인된 버전과 서명
   assert.equal(status()?.current?.version, "0.0.2")
   assert.equal(status()?.previous?.version, "0.0.1")
   prune(p)
-  await act("previous")
-  assert.equal(status()?.pending?.version, "0.0.1")
+  await assert.rejects(act("previous"), { code: "INVALID_INPUT" })
+  await assert.rejects(act("confirm"), { code: "INVALID_INPUT" })
+  assert.equal(status()?.pending, undefined)
   assert.equal(status()?.current?.version, "0.0.2")
-  await act("confirm")
-  assert.equal(status()?.current?.version, "0.0.1")
-  assert.equal(status()?.previous?.version, "0.0.2")
+  assert.equal(status()?.previous?.version, "0.0.1")
   d.feed.data.revision++
   d.feed.data.shortcuts!.find((s) => s.id === launcher)!.sha256 = "b".repeat(64)
   await assert.rejects(refresh(p), { code: "VERIFY_FAILED" })
@@ -354,4 +394,144 @@ test("실제 개발 번들의 URL은 해당 기능만 호출하고 사전 호출
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+test("기본 메뉴의 상세 화면과 업데이트 목록은 같은 명령을 한 번만 표시한다", async () => {
+  const { p } = await setup()
+  const item = { id: textID, kind: "linked", name: "입력 시험", linked: "0.0.1", current: "0.0.1" }
+  for (const [moduleUpdate, fileUpdate] of [[true, false], [false, true], [true, true]]) {
+    const model = { githubUpdates: true, items: [{ ...item, moduleUpdate, fileUpdate }] }
+    for (const tab of ["내 단축어", "업데이트"]) {
+      const steps = tab === "내 단축어" ? [tab, "입력 시험 · 설치됨", "업데이트"] : [tab, "입력 시험 업데이트"]
+      const command = await basicCommand({
+        ...p.ui,
+        async choose(_title, _message, labels) {
+          const label = steps.shift()!
+          assert.equal(labels.filter(x => x === label).length, 1)
+          assert.doesNotMatch(labels.join(), /갱신|다시 받기|추가됨|모듈 업데이트|이전 파일|편집|ID 복사|새로고침/)
+          return labels.indexOf(label)
+        },
+      }, model)
+      assert.deepEqual(command, { action: "update", id: textID })
+    }
+  }
+})
+
+test("파일과 모듈이 함께 바뀌어도 업데이트는 한 항목이며 확인 대기 중에는 파일을 다시 받지 않는다", async () => {
+  const { act, status, d, saved, ids } = await setup()
+  await act("confirm", textID)
+  const before = d.state()
+  d.feed.data = structuredClone(sample.second)
+  attach(d, d.feed.data, "0.0.2")
+  d.choices.push(1)
+  await act("updates")
+  const choices = d.dialogs.find(dialog => dialog.includes("모두 업데이트"))!
+  assert.equal(choices.match(/입력 시험/g)?.length, 1)
+  assert.match(choices, /모두 업데이트 · 2개/)
+  assert.notEqual(d.state().modules[textID].current.installId, before.modules[textID].current.installId)
+  assert.equal(status(textID)?.current?.version, "0.0.1")
+  assert.equal(status(textID)?.pending?.version, "0.0.2")
+  assert.deepEqual(ids, [textID])
+  assert.deepEqual(saved, ["입력 시험.shortcut"])
+  await assert.rejects(act("update", textID), { code: "INVALID_INPUT" })
+  await assert.rejects(act("get", textID), { code: "INVALID_INPUT" })
+  assert.equal(saved.length, 1)
+  await act("confirm", textID)
+  assert.equal(status(textID)?.current?.version, "0.0.2")
+  assert.equal(status(textID)?.pending, undefined)
+})
+
+test("단축어만 바뀌면 모듈을 재설치하지 않고 취소와 승인 결과를 구분한다", async () => {
+  const { act, status, d, saved } = await setup()
+  await act("confirm", textID)
+  const before = d.state().modules[textID]
+  d.feed.data.revision++
+  attach(d, d.feed.data, "0.0.2")
+  d.confirmations.push(false)
+  d.choices.push(0)
+  await act("updates")
+  assert.match(d.dialogs.join("\n"), /입력 시험 업데이트/)
+  assert.equal(status(textID)?.pending, undefined)
+  assert.deepEqual(saved, [])
+  await assert.rejects(act("confirm", textID), { code: "INVALID_INPUT" })
+  await act("update", textID)
+  assert.equal(status(textID)?.pending?.version, "0.0.2")
+  const count = saved.length
+  await act("updates")
+  assert.match(d.dialogs.at(-1)!, /추가 확인/)
+  assert.equal(saved.length, count)
+  await act("cancelPending", textID)
+  await act("update", textID)
+  await act("confirm", textID)
+  assert.deepEqual(d.state().modules[textID], before)
+  assert.equal(status(textID)?.current?.version, "0.0.2")
+  await act("updates")
+  assert.match(d.dialogs.at(-1)!, /모두 최신/)
+})
+
+test("전용 링크가 바뀌면 그 단축어만 한 번 열고 같은 링크의 새 JS는 추가 확인 없이 설치한다", async () => {
+  const prefix = "https://www.icloud.com/shortcuts/"
+  const first = prefix + "1".repeat(32)
+  const next = prefix + "2".repeat(32)
+  const { d, p, act, opened, saved, ids, status } = await setup(undefined, first)
+  await act("confirm", textID)
+  const before = d.state().modules[textID]
+  d.feed.data.revision++
+  d.feed.data.modules.find(m => m.id === textID)!.iCloudURL = next
+  await refresh(p)
+  await act("update", textID)
+  assert.deepEqual(opened, [next])
+  assert.ok(status(textID)?.pending)
+  await assert.rejects(act("update", textID), { code: "INVALID_INPUT" })
+  await act("confirm", textID)
+  assert.deepEqual(d.state().modules[textID], before)
+  await assert.rejects(act("update", textID), { code: "INVALID_INPUT" })
+  d.feed.data = structuredClone(sample.second)
+  d.feed.data.revision += 2
+  attach(d, d.feed.data, "0.0.2")
+  d.feed.data.modules.find(m => m.id === textID)!.iCloudURL = next
+  await refresh(p)
+  await act("update", textID)
+  assert.notEqual(d.state().modules[textID].current.installId, before.current.installId)
+  assert.equal(status(textID)?.pending, undefined)
+  assert.deepEqual(opened, [next])
+  assert.deepEqual(saved, [])
+  assert.deepEqual(ids, [])
+})
+
+test("같은 이름의 공통 실행기도 전용 단축어로 한 번만 전환한다", async () => {
+  const { d, act, opened, saved, ids, status } = await setup()
+  await act("confirm", textID)
+  const before = d.state().modules[textID]
+  const url = "https://www.icloud.com/shortcuts/" + "4".repeat(32)
+  d.feed.data.revision++
+  d.feed.data.modules.find(m => m.id === textID)!.iCloudURL = url
+  d.choices.push(0)
+  await act("updates")
+  assert.deepEqual(opened, [url])
+  assert.deepEqual(saved, [])
+  assert.deepEqual(ids, [])
+  await act("confirm", textID)
+  assert.ok(status(textID)?.previous)
+  await act("updates")
+  assert.match(d.dialogs.at(-1)!, /모두 최신/)
+  assert.deepEqual(d.state().modules[textID], before)
+  assert.deepEqual(opened, [url])
+})
+
+test("접두어가 바뀐 기존 단축어는 새 이름의 링크를 한 번만 제안한다", async () => {
+  const { d, p, act, opened, ids, saved } = await setup()
+  await act("confirm", textID)
+  const url = "https://www.icloud.com/shortcuts/" + "3".repeat(32)
+  d.feed.data.revision++
+  Object.assign(d.feed.data.modules.find(m => m.id === textID)!, { name: "Cutz 입력 시험", iCloudURL: url })
+  await refresh(p)
+  await act("update", textID)
+  assert.deepEqual(opened, [url])
+  await act("confirm", textID)
+  await assert.rejects(act("update", textID), { code: "INVALID_INPUT" })
+  await act("run", textID)
+  assert.equal(opened[1], "shortcuts://run-shortcut?name=" + encodeURIComponent("Cutz 입력 시험"))
+  assert.deepEqual(ids, [])
+  assert.deepEqual(saved, [])
 })

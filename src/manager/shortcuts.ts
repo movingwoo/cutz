@@ -33,14 +33,13 @@ function receipt(state: InstallState, id: string): ShortcutReceipt {
 }
 
 // 사용자가 파일을 받거나 링크를 열었다는 사실만으로는 단축어 앱에 추가됐는지 알 수 없다.
-export async function deliver(p: ManagerServices, generation: number, id: string, previous = false) {
+export async function deliver(p: ManagerServices, generation: number, id: string) {
   const native = p.shortcuts
   ensure(native)
   const { registry, file, moduleRef } = transaction(p, (tx) => {
     tx.expect(generation)
-    const ref = previous ? tx.state.shortcuts?.[id]?.previous : undefined
-    ensure(!previous || ref)
-    return selected(p, tx.state, id, ref)
+    ensure(!tx.state.shortcuts?.[id]?.pending, "INVALID_INPUT", "단축어 앱에서 추가를 마치고 ‘추가 확인’을 누르세요.")
+    return selected(p, tx.state, id)
   })
   const link = file.iCloudURL
   const template = usesTemplate(file) && !file.preconfigured
@@ -49,7 +48,7 @@ export async function deliver(p: ManagerServices, generation: number, id: string
     : "파일 앱에 저장하고 저장한 .shortcut 파일을 탭해 단축어 추가를 누르세요."
   // 전용 링크는 ‘받기’로 바로 연다. 단축어 추가와 JS 설치는 각각 확인한다.
   if (!file.preconfigured) {
-    const replacement = template && registry.coreTemplate && !previous
+    const replacement = template && registry.coreTemplate
       ? "\n이 파일은 Cutz Core를 엽니다. 같은 모듈의 기존 단축어가 Cutz Test를 열면 새 파일로 교체하세요."
       : ""
     const detail = template
@@ -84,28 +83,30 @@ export async function deliver(p: ManagerServices, generation: number, id: string
         ? `① 파일 앱에서 ‘${file.name}.shortcut’을 여세요.\n② 가져오기 질문에 ${id}를 붙여넣으세요.\n③ ‘${file.name}’ 이름으로 추가하세요.`
         : destination) + "\n추가 후 여기서 ‘추가 확인’을 누르세요."
     )
+  return true
 }
 
 export async function confirmInstall(p: ManagerServices, state: InstallState, id: string) {
   const pending = state.shortcuts?.[id]?.pending
+  ensure(pending || !state.shortcuts?.[id]?.current, "INVALID_INPUT")
   const { file, registry, moduleRef } = selected(p, state, id, pending)
   const question = file.preconfigured
     ? `단축어 앱에 ‘${file.name}’을 추가했나요?`
     : `단축어 앱에 ‘${file.name}’을 추가하고 ID를 ‘${id}’로 지정했나요?`
   if (
     !(await p.ui.confirm(
-      "단축어 추가 확인",
+      pending ? "단축어 추가 확인" : "기존 단축어 연결",
       usesTemplate(file)
-        ? question + "\n확인 후 모듈을 연결할 수 있습니다."
+        ? question + (state.modules[id] ? "" : "\n확인 후 모듈을 설치할 수 있습니다.")
         : `단축어 앱에 ‘${file.name}’ ${file.version}을 추가했나요?\n이 버전을 기기에 기록합니다.`,
-      "추가됨"
+      pending ? "확인" : "연결"
     ))
   )
     return false
   transaction(p, (tx) => {
     tx.expect(state.generation)
     const status = receipt(tx.state, id)
-    if (status.current && (status.current.sha256 !== file.sha256 || status.current.version !== file.version))
+    if (status.current && (status.current.sha256 !== file.sha256 || status.current.version !== file.version || file.preconfigured))
       status.previous = status.current
     status.current = reference(file, registry, moduleRef)
     delete status.pending
@@ -191,8 +192,8 @@ export async function syncInventory(p: ManagerServices, state: InstallState) {
   )
 }
 
-export function openShortcut(p: ManagerServices, state: InstallState, id: string, edit: boolean) {
+export function openShortcut(p: ManagerServices, state: InstallState, id: string) {
   const { file } = selected(p, state, id)
   ensure(p.shortcuts)
-  p.shortcuts.open("shortcuts://" + (edit ? "open" : "run") + "-shortcut?name=" + encodeURIComponent(file.name))
+  p.shortcuts.open("shortcuts://run-shortcut?name=" + encodeURIComponent(file.name))
 }

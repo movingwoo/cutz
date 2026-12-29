@@ -90,7 +90,7 @@ export async function recoverManager(p: Platform, reason?: unknown): Promise<"ca
       return "cancelled"
     restore(p, state.generation)
   } else {
-    const registry = choice === 0 ? cached(p, current.revision) : await refresh(p)
+    const registry = choice === 0 ? cached(p, current.revision) : await refresh(p, true)
     const fresh = currentState(p)
     ensure(fresh.manager?.current.installId === current.installId, "BUSY")
     checkCompatibility(p, fresh, registry.manager)

@@ -1,4 +1,4 @@
-import { legacyServices, upgradeLegacy } from "./upgrade.ts"
+import { legacyServices, upgradeBundled, upgradeLegacy } from "./upgrade.ts"
 import type { ManagerMain, ManagerServices, Platform, RunResult } from "../core/contracts.ts"
 import { CutzError, describe, ensure, failure, stepError } from "../core/errors.ts"
 import { runModule } from "../core/runtime.ts"
@@ -78,6 +78,8 @@ export async function bootstrap(value: unknown, p: Platform): Promise<RunResult 
       if (manager.legacy && p.source.devUpdates) {
         if (await upgradeLegacy(services)) return
         services = legacyServices(services)
+      } else if (p.source.devUpdates?.bundledRegistry) {
+        if (await upgradeBundled(services)) return
       }
       await manager.main(request, services)
       return undefined

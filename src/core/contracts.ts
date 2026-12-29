@@ -87,6 +87,7 @@ export interface Registry {
   moduleBase?: string
   moduleFeed?: 1
   devUpdate?: 1
+  coreTemplate?: Pick<Artifact, "sha256" | "bytes">
   revision: number
   tag: string
   manager: ManagerInfo
@@ -105,6 +106,7 @@ export type ModuleIndex = Record<string, { key: string; sha256: string; version:
 export interface ReleaseSource {
   modules?: ModuleSource
   devUpdates?: {
+    bundledRegistry?(): SignedRegistry
     readRegistry(): Promise<SignedRegistry>
     readAsset(tag: string, item: Artifact): Promise<Uint8Array>
   }

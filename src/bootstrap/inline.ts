@@ -13,6 +13,7 @@ import { verifier } from "./signature.ts"
 declare const __DEV__: boolean
 declare const __DEV_HASH__: string
 declare const __UPDATE_BASES__: string[] | null
+declare const __SAMPLE__: Record<string, string> | null
 declare const __PUBLIC_KEY__: string
 declare const __ORIGIN__: string
 
@@ -45,7 +46,7 @@ function platform(basic: boolean, menu?: string): Platform {
   }
   if (__DEV__) {
     Object.assign(p, { source: development(p, base) })
-    if (__UPDATE_BASES__) p.source.devUpdates = devUpdates(p)
+    if (__UPDATE_BASES__) p.source.devUpdates = devUpdates(p, base === __DEV_HASH__ ? undefined : __SAMPLE__?.updates)
   }
   if (typeof Safari !== "undefined" && typeof DocumentPicker !== "undefined") {
     const web = !basic && menu !== "basic" && typeof WebView !== "undefined" && (!__DEV__ || menu === "web")

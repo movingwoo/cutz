@@ -19,7 +19,7 @@ export async function reinstall(p: ManagerServices, state: InstallState, id: str
   const old = state.modules[id].current
   const choice = await p.ui.choose("자동화 재설치", id, ["같은 버전 재설치", "최신 배포본에서 설치"])
   if (choice < 0) return
-  const registry = choice === 0 ? registryForRef(p, id, old) : await refresh(p)
+  const registry = choice === 0 ? registryForRef(p, id, old) : await refresh(p, true)
   const fresh = currentState(p)
   ensure(fresh.modules[id]?.current.installId === old.installId, "BUSY")
   await approveModule(p, fresh, registry, findItem(registry, id), true)

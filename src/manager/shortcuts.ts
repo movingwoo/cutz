@@ -49,8 +49,11 @@ export async function deliver(p: ManagerServices, generation: number, id: string
     : "파일 앱에 저장하고 저장한 .shortcut 파일을 탭해 단축어 추가를 누르세요."
   // 전용 링크는 ‘받기’로 바로 연다. 단축어 추가와 JS 설치는 각각 확인한다.
   if (!file.preconfigured) {
+    const replacement = template && registry.coreTemplate && !previous
+      ? "\n이 파일은 Cutz Core를 엽니다. 같은 모듈의 기존 단축어가 Cutz Test를 열면 새 파일로 교체하세요."
+      : ""
     const detail = template
-      ? `${destination}\n\n가져오기 질문에 복사한 ID ‘${id}’를 붙여넣으세요. 이름은 ‘${file.name}’으로 지정하세요. 다른 모듈을 덮어쓰지 마세요.`
+      ? `${destination}\n\n가져오기 질문에 복사한 ID ‘${id}’를 붙여넣으세요. 이름은 ‘${file.name}’으로 지정하세요.${replacement} 다른 모듈을 덮어쓰지 마세요.`
       : destination
     const title = file.name + " · " + file.version
     const action = link ? "iCloud 열기" : "파일 저장"
@@ -63,7 +66,7 @@ export async function deliver(p: ManagerServices, generation: number, id: string
     if (template) native.copyModuleID(id)
     native.open(link)
   } else {
-    const data = await p.source.readAsset(registry.tag, file.asset)
+    const data = await p.source.readAsset(registry.tag, file.asset, file.sha256)
     verifyFile(data, file)
     transaction(p, (tx) => tx.expect(generation))
     if (!(await native.save(file.name + ".shortcut", data))) return

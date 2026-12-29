@@ -52,7 +52,14 @@ export async function writeDevUpdates(dir: string, base: Registry, key: KeyObjec
   // 기존 기기의 Apple 실행기와 설치 기록은 유지한다. JS가 같은 목록을 실행기별로 따로 서명한다.
   variants.delete(JSON.stringify(next.shortcuts))
   function signed(shortcuts: Registry["shortcuts"]) {
-    const registry = json({ ...next, shortcuts })
+    const current = next.shortcuts?.find(s => s.kind === "template")
+    const original = shortcuts?.find(s => s.kind === "template")
+    // 설치 당시 실행기 기록과 새로 내보낼 Core 실행기의 해시를 구분한다.
+    const coreTemplate = current && original && current.sha256 !== original.sha256
+      ? { sha256: current.sha256, bytes: current.bytes } : undefined
+    const entry = { ...next, shortcuts, coreTemplate }
+    validateRegistry(entry)
+    const registry = json(entry)
     return { registry, signature: signedBytes(Buffer.from(registry), key).toString("base64") }
   }
   const compatible = Object.fromEntries(Array.from(variants, ([text, shortcuts]) => [digest(Buffer.from(text)), signed(shortcuts)]))

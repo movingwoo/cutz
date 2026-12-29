@@ -145,6 +145,15 @@ export function development(p: Platform, expectedHash: string): ReleaseSource {
     },
     async readAsset(tag, asset, sha256) {
       ensure(validTag(tag) && (validAsset(asset) || validShortcutAsset(asset)))
+      // 설치 기록을 유지한 기기에서는 inbox에 같은 이름의 예전 파일이 남아 있다.
+      const bundled = p.source.devUpdates && __SAMPLE__?.[tag + "/" + asset]
+      if (bundled && isHash(sha256)) {
+        const data = Data.fromBase64String(bundled)
+        if (data) {
+          const bytes = new Uint8Array(data.getBytes())
+          if (digest(bytes) === sha256) return bytes
+        }
+      }
       if (isHash(sha256) && validAsset(asset)) {
         const file = p.storage.read("inbox/modules/" + sha256 + ".js")
         if (file) return file

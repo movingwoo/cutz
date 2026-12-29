@@ -41,26 +41,34 @@ async function read(path: string) {
   throw new CutzError("VERIFY_FAILED", "GitHub " + label + " 다운로드 실패 · " + errors.join(" / "))
 }
 
-export function devUpdates(p: Platform): NonNullable<ReleaseSource["devUpdates"]> {
+function selectRegistry(p: Platform, envelope: unknown) {
+  ensure(record(envelope))
+  let data = envelope
+  // 목록 선택 후에도 공통 inspect에서 서명, 설치 경로와 단축어 일치를 다시 검사한다.
+  if (record(envelope.compatible)) {
+    const bytes = p.source.baseRegistry?.("v0.0.1")
+    ensure(bytes && digest(bytes) === p.moduleBase)
+    const base = parse(p, bytes)
+    ensure(record(base) && Array.isArray(base.shortcuts))
+    const match = envelope.compatible[digest(p.encode(JSON.stringify(base.shortcuts)))]
+    if (record(match)) data = match
+  }
+  ensure(typeof data.registry === "string" && typeof data.signature === "string")
+  ensure(/^[A-Za-z0-9+/]{86}==$/.test(data.signature))
+  const signature = Data.fromBase64String(data.signature)
+  ensure(signature)
+  return { registry: p.encode(data.registry), signature: new Uint8Array(signature.getBytes()) }
+}
+
+export function devUpdates(p: Platform, bundled?: string): NonNullable<ReleaseSource["devUpdates"]> {
   return {
+    bundledRegistry: bundled ? () => {
+      const data = Data.fromBase64String(bundled)
+      ensure(data)
+      return selectRegistry(p, parse(p, new Uint8Array(data.getBytes())))
+    } : undefined,
     async readRegistry() {
-      const envelope = parse(p, await read("registry.json"))
-      ensure(record(envelope))
-      let data = envelope
-      // 목록 선택 후에도 공통 inspect에서 서명, 설치 경로와 단축어 일치를 다시 검사한다.
-      if (record(envelope.compatible)) {
-        const bytes = p.source.baseRegistry?.("v0.0.1")
-        ensure(bytes && digest(bytes) === p.moduleBase)
-        const base = parse(p, bytes)
-        ensure(record(base) && Array.isArray(base.shortcuts))
-        const match = envelope.compatible[digest(p.encode(JSON.stringify(base.shortcuts)))]
-        if (record(match)) data = match
-      }
-      ensure(typeof data.registry === "string" && typeof data.signature === "string")
-      ensure(/^[A-Za-z0-9+/]{86}==$/.test(data.signature))
-      const signature = Data.fromBase64String(data.signature)
-      ensure(signature)
-      return { registry: p.encode(data.registry), signature: new Uint8Array(signature.getBytes()) }
+      return selectRegistry(p, parse(p, await read("registry.json")))
     },
     async readAsset(tag, item) {
       ensure(isHash(item.sha256))

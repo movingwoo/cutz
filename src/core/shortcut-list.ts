@@ -6,8 +6,12 @@ type ShortcutEntry = ShortcutInfo & { preconfigured?: boolean }
 // 한 서명본을 각각의 모듈 이름으로 내보낸다. 상태와 버전 확인은 모듈 ID별로 분리한다.
 export function shortcutList(registry?: Registry): ShortcutEntry[] {
   const files = registry?.shortcuts ?? []
-  const template = files.find((f) => f.kind === "template")
-  if (!template || !registry) return files
+  const installed = files.find((f) => f.kind === "template")
+  if (!installed || !registry) return files
+  const core = registry.coreTemplate
+  const template = core
+    ? { ...installed, sha256: core.sha256, bytes: core.bytes, iCloudURL: undefined }
+    : installed
   return [
     ...registry.modules.map(({ id, name, description, iCloudURL }) => ({
       ...template,

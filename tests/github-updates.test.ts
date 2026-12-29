@@ -24,12 +24,16 @@ test("공개 테스트용 GitHub 목록과 모든 실행 파일이 단축어의 
   const registry: unknown = JSON.parse(envelope.registry)
   validateRegistry(registry)
   assert.equal(registry.devUpdate, 1)
+  const current = registry.shortcuts!.find(s => s.kind === "template")!
   for (const [hash, content] of Object.entries<{registry: string; signature: string}>(envelope.compatible ?? {})) {
     assert.ok(verifier(decodeBase64(testInstallerKey))(Buffer.from(content.registry), decodeBase64(content.signature)))
     const compatible: unknown = JSON.parse(content.registry)
     validateRegistry(compatible)
     assert.equal(hash, digest(Buffer.from(JSON.stringify(compatible.shortcuts))))
-    assert.deepEqual(compatible, { ...registry, shortcuts: compatible.shortcuts })
+    const initial = compatible.shortcuts!.find(s => s.kind === "template")!
+    const expected: Registry = { ...registry, shortcuts: compatible.shortcuts }
+    if (current.sha256 !== initial.sha256) expected.coreTemplate = { sha256: current.sha256, bytes: current.bytes }
+    assert.deepEqual(compatible, expected)
   }
   for (const item of [registry.manager, ...registry.modules])
     verifyFile(await readFile("install/updates/" + item.sha256 + ".js"), item)
@@ -263,4 +267,90 @@ test("이전 테스트판에서 첫 Manager 업데이트를 취소하거나 실�
       check(requests.length===count && state().manager.current.installId===before.manager.current.installId,"legacy rollback")
     })()
   `, { decodeBase64, manifest, js })
+})
+
+test("Core 교체 후 저장된 목록을 갱신하고 다시 받기에는 새 공통 실행기를 쓴다", async t => {
+  const root = await mkdtemp(join(tmpdir(), "cutz-core-catalog-"))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const key = temporaryKey()
+  const initial = join(root, "initial"), updates = join(root, "updates")
+  const source = await testSources(root)
+  const list = await writeDev(initial, key, source, [])
+  const dir = join(initial, "CutzDev", list.tag)
+  const template = list.shortcuts!.find(s => s.kind === "template")!
+  const current = await readFile(join(dir, template.asset))
+  const old = Buffer.from("fixture launcher")
+  Object.assign(template, { sha256: digest(old), bytes: old.length })
+  await writeFile(join(dir, template.asset), old)
+  const manager = Buffer.concat([await readFile(join(dir, list.manager.asset)), Buffer.from("\n// fixture")])
+  Object.assign(list.manager, { sha256: digest(manager), bytes: manager.length })
+  await writeFile(join(dir, list.manager.asset), manager)
+  list.modules = list.modules.filter(m => m.id === "test-text")
+  const raw = Buffer.from(json(list))
+  await writeFile(join(dir, "registry.json"), raw)
+  await writeFile(join(dir, "registry.sig"), signedBytes(raw, key))
+  await writeDevUpdates(updates, list, key, dir)
+  const sample = await embedded(join(initial, "CutzDev"), list)
+  const first = await inline({ registry: raw, sample, updateBases: [] }, "기기", publicBase64(key))
+  const latest = join(root, "latest")
+  await writeDev(latest, key, source, [digest(raw)], updates)
+  const core = await readFile(join(latest, "standalone.js"), "utf8")
+  const remote = await readFile(join(updates, "registry.json"), "base64")
+  await runInNewContext(`${mock}
+    async function initial(){${first}}
+    async function latest(){${core}}
+    let runInline=initial, requests=0
+    const check=verifyCondition, saved=[], copied=[], lists=[]
+    const Safari={open(){throw Error("unexpected link")}}
+    const DocumentPicker={exportData:async (data,file)=>{saved.push(data.getBytes());return [file]}}
+    const Pasteboard={copyString:id=>copied.push(id)}
+    const sheet=Alert.prototype.presentSheet
+    Alert.prototype.presentSheet=function(){lists.push(this.actions);return sheet.call(this)}
+    const state=()=>JSON.parse(files.get("/library/CutzDev/${digest(raw)}/state.json").toRawString())
+    Request.prototype.load=async function(){
+      requests++
+      check(this.url.includes("registry.json"),"Core에 포함된 파일은 다시 받지 않음")
+      this.response={statusCode:200}
+      return Data.fromBase64String(remote)
+    }
+    ;(async()=>{
+      await call(undefined,"둘러보기","입력 시험","추가됨")
+      const before=state()
+      runInline=latest
+      check((await call(textRequest)).ok && JSON.stringify(state())===JSON.stringify(before),"자동화가 목록을 바꾸지 않음")
+      const snapshot=new Map(files)
+      const alert=Alert.prototype.presentAlert
+      Alert.prototype.presentAlert=function(){
+        return this.title==="Manager 업데이트"?-1:alert.call(this)
+      }
+      await call(undefined)
+      check(state().manager.current.installId===before.manager.current.installId,"Manager 갱신 취소")
+      check(state().latestVerified.revision>before.latestVerified.revision&& !requests,"새 목록만 적용")
+      Alert.prototype.presentAlert=alert
+      files.clear()
+      for(const [path,value] of snapshot)files.set(path,value)
+      await call(undefined)
+      check(state().manager.previous?.installId===before.manager.current.installId, "사용자 승인 후 Manager 한 번 갱신")
+      lists.length=0
+      await call(undefined,"둘러보기",-1,-1)
+      check(lists.some(items=>items.includes("기본 시험")),"Core 교체 후 새 모듈 표시")
+      check(!requests && JSON.stringify(state().modules)===JSON.stringify(before.modules),"설치 이력과 오프라인 유지")
+      check(JSON.stringify(state().shortcuts)===JSON.stringify(before.shortcuts),"승인 전 추가 기록 보존")
+      await call(undefined,"내 단축어","입력 시험","갱신")
+      check(saved.length===1&&saved[0].join()===expected.join()&&copied[0]==="test-text","새 실행기 저장")
+      await call(undefined,"내 단축어","입력 시험","추가 확인")
+      check(state().shortcuts["test-text"].current.sha256==="${digest(current)}","갱신 확인")
+      await call(undefined,"둘러보기","기본 시험","받기")
+      check(saved.length===2&&saved[1].join()===expected.join()&&copied[1]==="test-basic","새 모듈도 현재 실행기")
+      await call(undefined,"내 단축어","기본 시험","추가 확인")
+      check(state().modules["test-basic"]&&!requests,"Core에 포함된 새 모듈 설치")
+      await call(undefined,"내 단축어","입력 시험","재설치","최신 배포본에서 설치")
+      check(requests===1 && (await call(textRequest)).ok,"모듈 최신 배포본 확인")
+      await call(undefined,"설정","Manager 복구","최신 배포본에서 설치")
+      check(requests===2 && (await call(textRequest)).ok,"Manager 최신 배포본 확인")
+      const generation=state().generation
+      await call(undefined)
+      check(state().generation===generation&&requests===2,"같은 목록과 Manager 재적용 방지")
+    })()
+  `, { decodeBase64, expected: Array.from(current), remote })
 })

@@ -16,6 +16,8 @@ env -u CUTZ_SYNC_DIR npm run package:dev -- --install
 
 - `--install`은 기존 설치 정보의 서명을 확인하고 이전에 지원하던 기본 목록의 해시를 보존한다. Core가 같으면 발행 번호와 서명도 같다. 기존 설치 정보와 `install/updates/registry.json`을 지우지 않는다.
 - Apple 단축어가 달라지면 이전 단축어 조합을 유지하는 목록도 각각 서명해 `compatible`에 넣는다. 기기는 처음 설치한 목록의 단축어 정보와 일치하는 서명본으로만 Manager와 모듈을 갱신한다.
+- 공통 실행기가 바뀐 경우 호환 목록의 `coreTemplate`에 새 실행기의 크기와 SHA-256을 포함해 서명한다. 원래 단축어 기록은 유지하고, 사용자가 **갱신**을 선택하면 Core에 포함된 파일을 검증해 내보낸다. **추가 확인** 후 해당 모듈의 기록을 갱신한다.
+- `--install`은 서명한 업데이트 목록과 호환 목록도 Core에 포함한다. 설치 이력이 있는 기기는 관리 화면을 열 때 더 최신인 목록만 기기에서 반영한다. Manager나 모듈 설치에는 승인이 필요하다. **최신 배포본에서 설치**는 GitHub를 확인하고 **같은 버전 재설치**는 해당 버전의 목록을 사용한다.
 - 기존 기기는 [새 Cutz Manager 단축어](../shortcuts/signed/dev/cutz-manager.shortcut)를 한 번 추가한다. 확인된 이전 `Cutz Test`는 백업 후 새 Core와 같은 내용으로 유지한다. Manager와 모듈의 설치 승인은 [기기 사용법](../install/README.md)을 따른다.
 - 일반 로컬 빌드의 `standalone.js`에는 자동 교체용 서명이 없다. 로컬 시험은 Scriptable에서 직접 실행한다.
 

@@ -55,7 +55,8 @@ function model(p: ManagerServices, state: InstallState, registry?: Registry) {
       found: status?.found,
       settings,
       moduleUpdate: !!(registry && installed && module && moduleUpdate(p, registry, module, installed)),
-      fileUpdate: !!(status?.current && file && compare(file.version, status.current.version) > 0),
+      fileUpdate: !!(status?.current && file && (compare(file.version, status.current.version) > 0 ||
+        (registry?.coreTemplate && usesTemplate(file) && file.sha256 !== status.current.sha256))),
     }
   })
   return {

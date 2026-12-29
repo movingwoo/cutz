@@ -70,7 +70,7 @@ export async function discover(p: ManagerServices) {
     )
     if (choice < 0) return
     if (choice === 0) {
-      registry = await refresh(p)
+      registry = await refresh(p, true)
       state = currentState(p)
       continue
     }

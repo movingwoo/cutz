@@ -217,6 +217,9 @@ export function validateRegistry(r: unknown): asserts r is Registry {
     ensure(r.revision > 1 && r.tag === "v0.0.1" && manager.version === "0.0.1" && manager.githubUpdates === 1)
     ensure(r.modules.every((m) => m.version === "0.0.1" && m.minManager === "0.0.1"))
   }
+  const coreTemplate = r.coreTemplate
+  if (coreTemplate !== undefined)
+    ensure(r.devUpdate === 1 && record(coreTemplate) && isHash(coreTemplate.sha256) && positive(coreTemplate.bytes))
   if (r.moduleFeed !== undefined) {
     ensure(r.moduleFeed === 1 && r.moduleBase === undefined)
     ensure(Array.isArray(r.shortcuts) && r.shortcuts.some((item) => record(item) && item.kind === "template"))
@@ -226,7 +229,7 @@ export function validateRegistry(r: unknown): asserts r is Registry {
     ensure(isHash(r.moduleBase) && r.tag === "v0.0.1" && r.revision > 1 && manager.version === "0.0.1")
     ensure(r.modules.every((m) => m.version === "0.0.1" && m.minManager === "0.0.1"))
   }
-  if (r.shortcuts !== undefined) {
+  if (r.shortcuts !== undefined || coreTemplate !== undefined) {
     ensure(Array.isArray(r.shortcuts))
     for (const item of r.shortcuts) {
       ensure(record(item) && isId(item.id) && text(item.name) && text(item.description))
@@ -244,6 +247,7 @@ export function validateRegistry(r: unknown): asserts r is Registry {
     )
     ensure(r.shortcuts.filter((s) => s.kind === "helper").length <= 1)
     const templates = r.shortcuts.filter((s) => s.kind === "template")
+    if (coreTemplate !== undefined) ensure(templates.length === 1)
     if (templates.length) {
       ensure(templates.length === 1 && !r.shortcuts.some((s) => s.kind === "linked"))
       for (const mod of r.modules) {

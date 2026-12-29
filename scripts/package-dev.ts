@@ -7,7 +7,6 @@ import { digest, verifyFile } from "../src/core/crypto.ts"
 import { coreName, testInstallerKey } from "../src/bootstrap/test-installer.ts"
 import { checkPrevious, packageCore } from "./core-package.ts"
 import { buildDev } from "./build.ts"
-import { writeDevUpdates } from "./dev-updates.ts"
 import { DEV_VERSION, json, publicBase64 } from "./pipeline.ts"
 
 const publish = process.argv.includes("--install")
@@ -17,7 +16,7 @@ if (publish && (!key || publicBase64(key) !== testInstallerKey))
 // 작업 폴더에 남은 구버전, 키, 임의 파일은 포장하지 않는다.
 // 같은 Apple 실행기를 쓰는 기존 공개 테스트판의 설치 경로를 유지한다. 최신 설치본을 먼저 확인한다.
 const previous = key && checkPrevious(JSON.parse(await readFile("install/manager.json", "utf8")), key)
-await buildDev(previous?.bases)
+await buildDev(previous?.bases, key ? "install/updates" : undefined)
 const tag = "v" + DEV_VERSION
 const base = "CutzDev/" + tag + "/"
 const files: Record<string, Buffer> = {}
@@ -55,8 +54,6 @@ try {
   console.log(`dist/Cutz-Dev.zip · 단축어 ${registry.shortcuts.length}개`)
   // 평소 개발 빌드와 CI는 GitHub에 올리는 테스트 설치본을 변경하지 않는다.
   if (key && core) {
-    const next = await writeDevUpdates("install/updates", registry, key, join("dist/dev", base))
-    console.log(`install/updates · 발행 번호 ${next.revision} · Manager와 모듈 ${next.modules.length}개`)
     const bytes = files["Cutz-Dev/standalone.js"]
     const script = bytes.toString("utf8")
     const name = coreName

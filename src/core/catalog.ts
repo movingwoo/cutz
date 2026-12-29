@@ -1,10 +1,10 @@
 import type { InstallState, Platform, Registry } from "./contracts.ts"
 import { digest } from "./crypto.ts"
 import { ensure } from "./errors.ts"
-import { cached, fetchRegistry, saveRegistry } from "./registry.ts"
+import { cached, fetchRegistry, inspect, saveRegistry } from "./registry.ts"
 import { currentState, transaction } from "./state.ts"
 import { fetchModules, withModules } from "./module-feed.ts"
-import { shortcutList } from "./shortcut-list.ts"
+import { shortcutList, usesTemplate } from "./shortcut-list.ts"
 
 export function catalog(p: Platform, state: InstallState) {
   const latest = state.latestVerified
@@ -31,11 +31,34 @@ export function checkRevision(state: InstallState, data: Registry, sha256: strin
   }
   for (const item of shortcutList(data)) {
     const history = state.shortcuts?.[item.id]
+    const original = data.devUpdate && data.coreTemplate && usesTemplate(item)
+      ? data.shortcuts?.find(s => s.kind === "template") : undefined
     for (const file of [history?.current, history?.previous, history?.pending]) {
       if (file?.version === item.version)
-        ensure(file.sha256 === item.sha256, "VERIFY_FAILED", "같은 버전으로 다른 단축어가 배포되었습니다.")
+        ensure(file.sha256 === item.sha256 || file.sha256 === original?.sha256,
+          "VERIFY_FAILED", "같은 버전으로 다른 단축어가 배포되었습니다.")
     }
   }
+}
+
+// 관리 화면을 열 때만 설치본에 포함된 더 최신의 서명 목록을 반영한다. JS 설치와 추가 확인은 별도다.
+export function refreshBundled(p: Platform) {
+  const raw = p.source.devUpdates?.bundledRegistry?.()
+  if (!raw) return
+  const data = inspect(p, raw)
+  ensure(data.devUpdate === 1)
+  const sha256 = digest(raw.registry)
+  return transaction(p, tx => {
+    const latest = tx.state.latestVerified
+    if (latest && latest.revision > data.revision) return
+    checkRevision(tx.state, data, sha256)
+    if (latest?.revision === data.revision) return
+    tx.expect(tx.state.generation)
+    saveRegistry(p, raw, data.revision)
+    tx.state.latestVerified = { revision: data.revision, sha256 }
+    tx.commit()
+    return data
+  })
 }
 
 export async function refreshModules(p: Platform): Promise<Registry> {

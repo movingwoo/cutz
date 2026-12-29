@@ -33,11 +33,13 @@ test("WebView 준비 실패와 응답 지연 시 빈 화면을 열지 않고 같
       timers++
       return {invalidate(){timers--}}
     }}
-    WebView.prototype.loadHTML=async function() {
+    WebView.prototype.loadHTML=async function(html) {
+      if (html.includes("<textarea id=")) { this.textInput=true; return }
       loaded++
       if(failure==="load")throw Error("private")
     }
     WebView.prototype.evaluateJavaScript=async function(source,callback) {
+      if(this.textInput)return textRequest.input.text
       if(failure==="empty" && !callback)return "empty"
       if((failure==="callback" && callback) || (failure==="stalled" && source.includes("requestAnimationFrame"))){
         timeout()
@@ -56,6 +58,7 @@ test("WebView 준비 실패와 응답 지연 시 빈 화면을 열지 않고 같
       return evaluateDashboard(this,source,callback,()=>null)
     }
     WebView.prototype.present=async function(){
+      if(this.textInput)return
       verifyCondition(timers===0 && this.payload?.type==="model","화면 준비 후 타이머 정리")
       shown++
       if(failure==="present")throw Error("private")
@@ -93,8 +96,8 @@ test("WebView 준비 실패와 응답 지연 시 빈 화면을 열지 않고 같
       check(events.includes("설치 상태 점검"),"자동 전환 후 관리")
       check(!shown && timers===0,"준비 실패 시 표시 금지")
       failure="present"
-      await call(undefined,"내 단축어","입력 시험","단축어 실행")
-      check(opened[0]==="shortcuts://run-shortcut?name="+encodeURIComponent("입력 시험"),"표시 실패 후 실행")
+      await call(undefined,"내 단축어","입력 시험","실행")
+      check(!opened.length && events.includes("입력 시험 하나\\n둘"),"표시 실패 후 단축어 앱 없이 직접 실행")
       for (const step of ["화면 불러오기","첫 화면 그리기","응답 연결","화면 열기"])
         check(events.some(e=>e.startsWith("Cutz Manager "+step)),"실패 단계 "+step)
       check(!events.some(e=>e.includes("private")),"기기 오류 원문 노출 방지")
@@ -120,10 +123,15 @@ test("WebView 준비 실패와 응답 지연 시 빈 화면을 열지 않고 같
       await call(undefined,"둘러보기","입력 시험",-1,-1,"설정","설치 상태 점검")
       args.queryParameters={}
       runInline=basic
-      await call(undefined,"내 단축어","입력 시험","단축어 실행")
+      await call(undefined,"내 단축어","입력 시험","실행")
       const detail=sheets.filter(s=>s.title==="입력 시험").at(-1).labels
+      check(detail.filter(s=>s.includes("실행")).join()==="실행" && !opened.length,"모듈 직접 실행 한 가지")
       check(!detail.some(s=>/갱신|편집|ID 복사|이전 파일|추가됨|기존 단축어 연결|받기/.test(s)),"불필요한 버튼 제거")
       check(copied.length===1 && loaded===count && shown===6,"강제 기본 메뉴에서 WebView 생략")
+      await call(undefined,"내 단축어","입력 시험","추가 상태 초기화")
+      const cleared=events.length
+      await call(undefined,"내 단축어","입력 시험","실행")
+      check(!opened.length && events.slice(cleared).includes("입력 시험 하나\\n둘"),"추가 기록 없이 모듈 직접 실행")
       check(state().manager.current.installId===ref && state().modules["test-text"],"기존 Manager와 모듈 유지")
       check(events.filter(e=>e.startsWith("Cutz 시작하기 ")).length===1,"설치 반복 없음")
     })()`,

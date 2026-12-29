@@ -1,16 +1,15 @@
-import type { Dashboard, Dialogs, QuantityPrompt, Shortcuts } from "../core/contracts.ts"
+import type { Dashboard, Dialogs, Shortcuts } from "../core/contracts.ts"
 import { ensure, CutzError } from "../core/errors.ts"
 import { dictionary, inRange, isId } from "../core/validation.ts"
 import { nativeQuantities } from "../manager/ui/forms.ts"
 import { basicCommand } from "./basic.ts"
-import { quantityPage } from "./quantities.ts"
 
 type MenuMode = "tools" | "basic" | "web"
 
 // 화면 표시와 입력 대기를 분리한다. 콜백을 연결하기 직전에 누른 버튼도 한 번만 전달한다.
 function render(data: unknown) {
   return `(function(q){
-    const port=window.cutzReply={value:null,notify:null,type:q.type}
+    const port=window.cutzReply={value:null,notify:null}
     window.Cutz.receive(q,function(answer){
       port.value=JSON.stringify(answer)
       if(port.notify)port.notify(port.value)
@@ -34,7 +33,6 @@ const firstFrame = `(function(done){
       if(!window.cutzReply)return done("reset")
       const heading=document.querySelector("#app h1"), button=document.querySelector("nav button")
       const visible=el=>el && el.getBoundingClientRect().height>0
-      if(window.cutzReply.type==="quantities")return done(visible(document.querySelector("#overlay [role=dialog]"))?"ready":"empty")
       done(visible(heading) && visible(button)?"ready":"empty")
     })
   })
@@ -64,7 +62,7 @@ async function checkFrame(view: WebView, data: unknown) {
 }
 
 // WebView는 선택값만 전달한다. 동작, 경로, URL은 검증된 목록에서 호스트가 다시 구한다.
-function present(html: string, native: Dialogs, mode: MenuMode | "picker"): Dashboard {
+function present(html: string, native: Dialogs, mode: MenuMode): Dashboard {
   let basic = mode === "basic" || mode === "tools"
   let view: WebView | undefined
   let end: Promise<null> | undefined
@@ -102,8 +100,6 @@ function present(html: string, native: Dialogs, mode: MenuMode | "picker"): Dash
         const ready = await Promise.race([view.evaluateJavaScript(render(data), false), end])
         if (closed) return null
         ensure(ready === "ready")
-        // 단독 수량 선택기에서는 결과를 표시한 뒤 Scriptable의 닫기만 기다린다.
-        if (mode === "picker") return await end
       }
       const result = await Promise.race([view.evaluateJavaScript(listen, true), end])
       if (closed) return null
@@ -121,7 +117,7 @@ function present(html: string, native: Dialogs, mode: MenuMode | "picker"): Dash
       basic = true
       Object.assign(ui, native)
       if (fallback) await fallback()
-      else if (mode !== "picker") await native.show("Cutz Manager", stage + " 단계에서 문제가 생겨 기본 메뉴로 전환합니다.")
+      else await native.show("Cutz Manager", stage + " 단계에서 문제가 생겨 기본 메뉴로 전환합니다.")
       return null
     }
   }
@@ -143,7 +139,7 @@ function present(html: string, native: Dialogs, mode: MenuMode | "picker"): Dash
       return (await exchange({ type: "confirm", title, message, action, destructive })) === true
     },
     async show(title, message, image) {
-      const fallback = image || mode === "picker" ? () => native.show(title, message) : undefined
+      const fallback = image ? () => native.show(title, message) : undefined
       await exchange({ type: "show", title, message, image }, fallback)
     },
     async number(title, field, value) {
@@ -161,7 +157,6 @@ function present(html: string, native: Dialogs, mode: MenuMode | "picker"): Dash
     },
   }
   const ui = { ...native }
-  if (mode === "picker") Object.assign(ui, web)
   return {
     ui,
     get closed() {
@@ -182,10 +177,6 @@ function present(html: string, native: Dialogs, mode: MenuMode | "picker"): Dash
       await end
     },
   }
-}
-
-export function presentQuantities(native: Dialogs, prompt: QuantityPrompt) {
-  return present(quantityPage, native, "picker").ui.quantities!(prompt)
 }
 
 export function shortcuts(platform: { ui: Dialogs }, mode: MenuMode = "web"): Shortcuts {

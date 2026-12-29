@@ -153,7 +153,7 @@ function primary(i){
  if(i.found&&!i.current)return ["기존 단축어 연결","confirm"]
  if(i.current||i.found){
    if(i.kind==="linked"&&!i.linked)return ["연결","module"]
-   return ["실행","run"]
+   return ["실행",i.linked?"manual":"run"]
  }
  return ["받기","get"]
 }
@@ -192,7 +192,7 @@ function showDetail(i){
    const box=el("div","box")
    const added=(i.current||i.found)&&i.found!==false
    if(action!=="update"&&(i.moduleUpdate||i.fileUpdate))add(box,"업데이트","update","down")
-   if(added&&action!=="run"&&(i.kind==="standalone"||i.linked))add(box,"단축어 실행","run","play")
+   if(added&&action!=="run"&&i.kind==="standalone")add(box,"실행","run","play")
    if(i.pending)add(box,"추가 대기 취소","cancelPending","back")
    else{
      if(!added&&!i.fileUpdate&&action!=="get")add(box,i.current?"다시 받기":"받기","get","down")
@@ -212,7 +212,7 @@ function showDetail(i){
    const box=el("div","box")
    if(!i.linked&&action!=="module")add(box,"모듈만 설치","module","down")
    if(i.linked){
-     if(action!=="manual")add(box,"Manager에서 실행","manual","play")
+     if(action!=="manual")add(box,"실행","manual","play")
      if(i.settings)add(box,"설정 변경","settings","settings")
      if(i.restore)add(box,"이전 버전 복원 · "+i.restore,"restore","history")
      add(box,"재설치","reinstall","refresh")

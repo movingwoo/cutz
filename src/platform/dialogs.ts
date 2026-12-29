@@ -3,7 +3,8 @@ import { ensure } from "../core/errors.ts"
 import { inRange } from "../core/validation.ts"
 import { imagePage } from "./image.ts"
 import { nativeQuantities } from "../manager/ui/forms.ts"
-import { duringStartup, presentQuantities } from "./web.ts"
+import { duringStartup } from "./web.ts"
+import { quantityTable } from "./quantity-table.ts"
 
 function dialog(title: string, message: string) {
   const alert = new Alert()
@@ -31,6 +32,7 @@ export const dialogs: Dialogs = {
       try {
         const view = new WebView()
         await duringStartup(() => view.loadHTML(imagePage(title, message, image)))
+        // 단독 수량 선택기를 포함해 입력을 마친 뒤에는 결과를 표시하고 Scriptable의 닫기만 기다린다.
         await view.present(false)
         return
       } catch {
@@ -42,8 +44,15 @@ export const dialogs: Dialogs = {
     await alert.presentAlert()
   },
   async quantities(prompt) {
-    if (typeof WebView === "undefined") return nativeQuantities(dialogs, prompt)
-    return presentQuantities(dialogs, prompt)
+    if (typeof UITable !== "undefined" && typeof UITableRow !== "undefined") {
+      try {
+        const input = await quantityTable(prompt)
+        return input ? { input, show: dialogs.show } : undefined
+      } catch {
+        // 표를 열지 못한 기기에서도 종류와 개수를 기본 메뉴로 선택할 수 있다.
+      }
+    }
+    return nativeQuantities(dialogs, prompt)
   },
   async number(title, field, value) {
     while (true) {

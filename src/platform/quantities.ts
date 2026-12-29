@@ -1,6 +1,7 @@
 import { imageRenderer } from "./image.ts"
 
-// 실행기와 Manager 모두 같은 수량 선택기를 쓴다. 선택한 종류와 개수만 호스트로 보낸다.
+// 브라우저 미리보기와 Manager의 탭 화면은 같은 수량 선택기를 쓴다. 선택한 종류와 개수만 호스트로 보낸다.
+// 단축어 실행기와 Manager의 기본 메뉴는 quantity-table.ts에서 Scriptable 표를 구성한다.
 export const quantityRenderer = String.raw`
 function showQuantities(host,q,send,cancellable){
   const root=host.attachShadow({mode:"open"})
@@ -101,7 +102,8 @@ function showQuantities(host,q,send,cancellable){
 }
 `
 
-// 단축어에서 연 WebView는 입력부터 결과를 닫을 때까지 한 번만 표시한다.
+// 브라우저 미리보기에서는 기존 단독 화면의 동작을 유지한다.
+// 단축어에서 열던 WebView처럼 입력부터 결과를 닫을 때까지 한 페이지에서 표시한다.
 export const quantityPage = `<!doctype html><html lang="ko"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">

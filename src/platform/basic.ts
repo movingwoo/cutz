@@ -18,11 +18,11 @@ function itemActions(item: Item): Choice[] {
   const added = (item.current || item.found) && item.found !== false
   if (item.pending) actions.push(["추가 확인", "confirm"])
   if (item.moduleUpdate || item.fileUpdate) actions.push(["업데이트", "update"])
+  if (item.linked) actions.push(["실행", "manual"])
   if (item.kind !== "module") {
     if (added && item.kind === "helper") actions.push(["이름 확인", "sync"])
     if (added && item.current && item.kind === "linked" && !item.linked && !item.pending) actions.push(["연결", "module"])
-    if (added && (item.kind === "standalone" || (item.kind === "linked" && item.linked)))
-      actions.push(["단축어 실행", "run"])
+    if (added && item.kind === "standalone") actions.push(["실행", "run"])
     if (item.pending) actions.push(["추가 대기 취소", "cancelPending"])
     else {
       if (!added && !item.fileUpdate) actions.push([item.current ? "다시 받기" : "받기", "get"])
@@ -33,7 +33,6 @@ function itemActions(item: Item): Choice[] {
   if (item.available && !item.linked && !item.template && !(added && item.kind === "linked"))
     actions.push(["모듈만 설치", "module"])
   if (item.linked) {
-    actions.push(["Manager에서 실행", "manual"])
     if (item.settings) actions.push(["설정 변경", "settings"])
     if (item.restore) actions.push(["이전 버전 복원", "restore"])
     actions.push(["재설치", "reinstall"], ["모듈 삭제", "remove"])

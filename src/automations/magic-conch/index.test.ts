@@ -99,7 +99,7 @@ test("설치한 단축어와 Manager에서 한 번만 표시하고 자동화에�
       args.queryParameters={cutz:id}
       await call(undefined)
       args.queryParameters={}
-      await call(undefined,"내 단축어",name,"Manager에서 실행")
+      await call(undefined,"내 단축어",name,"실행")
       verifyCondition(shown===2 && draws===2 && prompts===2 && !events.includes(name+" 그래."),"중복 표시 방지")
       args.queryParameters={cutz:id}
       cancel=true

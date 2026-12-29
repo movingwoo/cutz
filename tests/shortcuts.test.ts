@@ -295,6 +295,25 @@ test("기기 이름 대조는 파일 확인과 독립적이며 다른 이름을 
   assert.ok(!JSON.stringify(d.dialogs).includes("비공개 항목"))
 })
 
+test("단축어 이름을 찾지 못하거나 추가 기록을 지워도 실행은 오프라인에서 설치된 모듈을 연다", async () => {
+  const { act, status, d, names, opened, saved } = await setup()
+  await act("confirm", textID)
+  names.push("Cutz 목록 확인")
+  await act("sync")
+  assert.equal(status(textID)?.found, false)
+  d.feed.offline = true
+  const calls = d.calls.length
+  await act("manual", textID)
+  assert.equal(d.dialogs.at(-1), "입력 시험 v1 하나\n둘")
+  await act("forget", textID)
+  assert.equal(status(textID), undefined)
+  await act("run", textID)
+  assert.equal(d.dialogs.at(-1), "입력 시험 v1 하나\n둘")
+  assert.equal(d.calls.length, calls)
+  assert.deepEqual(opened, [])
+  assert.deepEqual(saved, [])
+})
+
 test("업데이트 대기 취소는 확인된 버전을 유지하고 이전 파일을 다시 요청할 수 없다", async () => {
   const { act, status, d, p } = await setup()
   await act("confirm")
@@ -531,7 +550,8 @@ test("접두어가 바뀐 기존 단축어는 새 이름의 링크를 한 번만
   await act("confirm", textID)
   await assert.rejects(act("update", textID), { code: "INVALID_INPUT" })
   await act("run", textID)
-  assert.equal(opened[1], "shortcuts://run-shortcut?name=" + encodeURIComponent("Cutz 입력 시험"))
+  assert.deepEqual(opened, [url])
+  assert.match(d.dialogs.at(-1)!, /하나/)
   assert.deepEqual(ids, [])
   assert.deepEqual(saved, [])
 })

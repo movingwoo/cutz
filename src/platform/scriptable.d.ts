@@ -33,6 +33,24 @@ declare class Alert {
   presentAlert(): Promise<number>
   presentSheet(): Promise<number>
 }
+declare class UITable {
+  showSeparators: boolean
+  addRow(row: UITableRow): void
+  removeAllRows(): void
+  reload(): void
+  present(fullscreen?: boolean): Promise<void>
+}
+declare class UITableRow {
+  height: number
+  addText(title: string, subtitle?: string): UITableCell
+  addButton(title: string): UITableCell
+}
+declare class UITableCell {
+  widthWeight: number
+  dismissOnTap: boolean
+  onTap: () => void
+  centerAligned(): void
+}
 declare class WebView {
   loadHTML(source: string): Promise<void>
   present(fullscreen?: boolean): Promise<void>

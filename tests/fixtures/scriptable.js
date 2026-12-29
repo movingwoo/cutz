@@ -156,6 +156,45 @@ class WebView {
     return "하나\n둘"
   }
 }
+
+// Scriptable 표에서 실제로 표시한 행과 버튼을 눌러 입력부터 닫기까지 확인한다.
+function installTable(present) {
+  globalThis.UITableRow = class {
+    cells = []
+    addText(title, subtitle) {
+      const cell = { title, subtitle, centerAligned() {} }
+      this.cells.push(cell)
+      return cell
+    }
+    addButton(title) {
+      const cell = this.addText(title)
+      cell.button = true
+      return cell
+    }
+  }
+  globalThis.UITable = class {
+    rows = []
+    addRow(row) { this.rows.push(row) }
+    removeAllRows() { this.rows = [] }
+    reload() { this.visible = this.rows.slice() }
+    async present() {
+      this.reload()
+      await present(this)
+    }
+    find(label, key) {
+      return this.visible.filter(row => !key || row.cells[0].title === key)
+        .flatMap(row => row.cells).find(cell => cell.button && cell.title === label)
+    }
+    tap(label, key) {
+      const cell = this.find(label, key)
+      if (!cell || this.dismissed) throw Error("선택할 수 없는 버튼 " + key + " " + label)
+      cell.onTap()
+      this.dismissed = cell.dismissOnTap
+      return cell
+    }
+  }
+}
+
 // Scriptable에 전달한 표현식을 그대로 실행하고 화면과 사용자의 응답만 대체한다.
 function evaluateDashboard(view, source, callback, respond) {
   const document = {

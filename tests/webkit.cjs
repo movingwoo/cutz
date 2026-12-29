@@ -27,14 +27,11 @@ fs.mkdirSync(dir, { recursive: true })
     markup = html
     await page.setContent(html)
   }
-  const present = (fullscreen, picker = false) => {
+  const present = (fullscreen) => {
     opening = (async () => {
       assert.equal(fullscreen, false)
-      if (picker) assert.ok(await page.getByRole("dialog").isVisible())
-      else {
-        assert.ok(await page.locator("#app h1").isVisible())
-        assert.equal(await page.locator("nav button").count(), 4)
-      }
+      assert.ok(await page.locator("#app h1").isVisible())
+      assert.equal(await page.locator("nav button").count(), 4)
       // 표시 직전에 새 문서로 교체한다. 앱의 원본 HTML에는 비어 있는 컨테이너만 있다.
       await page.goto("about:blank")
       await page.setContent(markup)
@@ -152,11 +149,12 @@ fs.mkdirSync(dir, { recursive: true })
       await modal("설치")
       await modal("확인")
       assert.deepEqual(opened, [])
-      await pick("Manager에서 실행")
+      assert.equal(await page.locator("#app").getByRole("button", {name: /실행/}).count(), 1)
+      await pick("실행")
       const question = page.locator("textarea")
       assert.equal(await question.inputValue(), "마법의 소라고둥님, ")
       await modal("취소")
-      await pick("Manager에서 실행")
+      await pick("실행")
       await question.fill("오늘 야식 먹어도 될까요?")
       await page.getByRole("dialog").getByRole("button", { name: "실행", exact: true }).evaluate((button) => {
         button.click()
@@ -173,7 +171,7 @@ fs.mkdirSync(dir, { recursive: true })
       assert.equal(await answer.evaluate((e) => getComputedStyle(e.parentElement, "::before").animationName), "uncover")
       await screenshots("conch-manager")
       await modal("확인")
-      await pick("Manager에서 실행")
+      await pick("실행")
       await modal("취소")
     }
     const dice = modules.find((item) => item.id === "roll-dice")
@@ -191,18 +189,30 @@ fs.mkdirSync(dir, { recursive: true })
       await modal("확인")
       await modal("설치")
       await modal("확인")
-      await pick("Manager에서 실행")
+      await pick("실행")
       await modal("비우기")
       assert.ok(await page.getByRole("button", { name: "굴리기", exact: true }).isDisabled())
       await page.getByText("다른 종류", { exact: true }).click()
       await modal("d19 늘리기")
       await modal("취소")
-      await pick("Manager에서 실행")
+      await pick("실행")
       await see("d6 × 2")
-      await modal("d6 줄이기")
       await modal("d20 늘리기")
+      await see("d6 × 2 + d20 × 1")
+      await screenshots("dice-picker")
+      const plus = page.getByRole("button", { name: "d20 늘리기" })
+      await plus.evaluate(button => { for (let i = 0; i < 20; i++) button.click() })
+      assert.ok(await plus.isDisabled())
+      await see("d6 × 2 + d20 × 18")
+      await page.getByRole("button", { name: "d20 줄이기" }).evaluate(button => {
+        for (let i = 0; i < 17; i++) button.click()
+      })
+      await modal("d6 줄이기")
       await page.emulateMedia({ reducedMotion: "reduce" })
-      await modal("굴리기")
+      await page.getByRole("button", { name: "굴리기", exact: true }).evaluate(button => {
+        button.click()
+        button.click()
+      })
       const result = page.getByRole("dialog").locator("img")
       await result.waitFor()
       const svg = decodeURIComponent(await result.getAttribute("src"))
@@ -220,14 +230,17 @@ fs.mkdirSync(dir, { recursive: true })
       await page.setViewportSize({ width: 390, height: 780 })
       await page.context().setOffline(true)
       await page.emulateMedia({ reducedMotion: "no-preference" })
-      close = opening = undefined
-      tapped = true
-      const job = vm.runInNewContext(mock + `
+      await vm.runInNewContext(mock + `
         async function runInline(){${read("dist/dev/standalone.js")}}
         const Safari={}, DocumentPicker={}
-        WebView.prototype.loadHTML=load
-        WebView.prototype.present=present
-        WebView.prototype.evaluateJavaScript=evaluate
+        installTable(table => {
+          table.tap("+", "d20")
+          table.tap("굴리기")
+        })
+        WebView.prototype.loadHTML=async function(html) {
+          verifyCondition(!html.includes("showQuantities("), "단독 실행은 결과만 WebView에 표시")
+          await load(html)
+        }
         ;(async()=>{
           await call(undefined,"둘러보기","Cutz 주사위 굴리기","기존 단축어 연결")
           let draws=0
@@ -237,22 +250,7 @@ fs.mkdirSync(dir, { recursive: true })
           verifyCondition(draws===3 && !events.some(e=>e.includes("3 + 5 + 20")),"중복 실행과 표시 금지")
         })()`, {
         decodeBase64: (value) => Array.from(Buffer.from(value, "base64")),
-        load, present: full => present(full, true), evaluate,
-      })
-      await page.waitForFunction(() => window.cutzReply?.notify)
-      await modal("d20 늘리기")
-      await see("d6 × 2 + d20 × 1")
-      await screenshots("dice-picker")
-      const plus = page.getByRole("button", { name: "d20 늘리기" })
-      await plus.evaluate(button => { for (let i = 0; i < 20; i++) button.click() })
-      assert.ok(await plus.isDisabled())
-      await see("d6 × 2 + d20 × 18")
-      await page.getByRole("button", { name: "d20 줄이기" }).evaluate(button => {
-        for (let i = 0; i < 17; i++) button.click()
-      })
-      await page.getByRole("button", { name: "굴리기", exact: true }).evaluate(button => {
-        button.click()
-        button.click()
+        load,
       })
       const result = page.getByRole("img", { name: "3 + 5 + 20 = 28", exact: true })
       await result.waitFor()
@@ -262,8 +260,6 @@ fs.mkdirSync(dir, { recursive: true })
       assert.deepEqual([...svg.matchAll(/<title>(.*?)<\/title>/g)].map(m => m[1]), ["d6 · 3", "d6 · 5", "d20 · 20"])
       await page.waitForTimeout(1150)
       await screenshots("dice-result")
-      close()
-      await job
 
       // 미리보기에서는 Scriptable 대신 브라우저가 빌드한 모듈을 호출한다.
       const { quantityPage } = await import("../src/platform/quantities.ts")
@@ -290,6 +286,7 @@ fs.mkdirSync(dir, { recursive: true })
       await page.goto("about:blank")
       await page.setViewportSize({ width: 320, height: 568 })
       await page.setContent(preview)
+      const plus = page.getByRole("button", { name: "d20 늘리기" })
       await modal("비우기")
       await plus.evaluate(button => { for (let i = 0; i < 20; i++) button.click() })
       await modal("굴리기")
@@ -376,7 +373,7 @@ fs.mkdirSync(dir, { recursive: true })
     await modal("확인")
     await modal("설치")
     await modal("확인")
-    await pick("Manager에서 실행")
+    await pick("실행")
     await page.locator("textarea").fill("하나\n둘")
     await modal("실행")
     await see("하나\n둘")
@@ -402,7 +399,7 @@ fs.mkdirSync(dir, { recursive: true })
     await modal("확인")
     await see("추가 확인 · 0.0.1")
     await pick("실행")
-    await modal("실행")
+    await modal("취소")
     await pick("돌아가기")
     await pick("전체")
     await pick("설정 시험")
@@ -451,9 +448,7 @@ fs.mkdirSync(dir, { recursive: true })
     await finishFixture()
     assert.deepEqual(files, ["입력 시험.shortcut", "기본 시험.shortcut", "설정 시험.shortcut"])
     assert.deepEqual(ids, ["test-text", "test-basic", "test-value"])
-    assert.deepEqual(opened, [
-      "shortcuts://run-shortcut?name=" + encodeURIComponent("기본 시험"),
-    ])
+    assert.deepEqual(opened, [])
     // 같은 모듈의 두 변경이 상세 화면과 업데이트 탭에서 같은 명령으로 이어져야 한다.
     await page.goto("about:blank")
     await page.setContent(markup)
@@ -470,6 +465,7 @@ fs.mkdirSync(dir, { recursive: true })
     await pick("입력 시험")
     const update = page.locator("#app").getByRole("button", { name: "업데이트", exact: true })
     assert.equal(await update.count(), 1)
+    assert.equal(await page.locator("#app").getByRole("button", {name: /실행/}).count(), 1)
     await update.click()
     assert.deepEqual(await page.evaluate(() => window.selection), { action: "update", id: both.id })
     await showUpdates()

@@ -112,7 +112,8 @@ export async function perform(p: ManagerServices, generation: number, command: u
   if (action === "reinstall" && local) return await reinstall(p, state, id)
   if (action === "restore" && local) return await restoreModule(p, state, id)
   if (action === "settings" && local) return await editSettings(p, state, metadata(p, local, id))
-  if (action === "manual" && local) return await manual(p, state, metadata(p, local, id))
+  // 이전 기본 메뉴에서 보낸 실행 요청도 설치된 모듈 ID로 직접 처리한다.
+  if ((action === "manual" || action === "run") && local) return await manual(p, state, metadata(p, local, id))
   const registry = catalog(p, state)
   const file = shortcutList(registry).find((s) => s.id === id)
   const item = registry?.modules.find((m) => m.id === id)
@@ -162,7 +163,7 @@ export async function perform(p: ManagerServices, generation: number, command: u
     case "forget":
       return await forget(p, state, file)
     case "run":
-      ensure(file.kind === "standalone" || file.kind === "linked")
+      ensure(file.kind === "standalone")
       if (await p.ui.confirm(
         "단축어 실행",
         `단축어 앱에서 ‘${file.name}’을 실행합니다. 같은 이름의 다른 단축어가 없는지 확인하세요.`,

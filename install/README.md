@@ -20,10 +20,10 @@ iPhone과 iPad용 개발판 `0.0.1`입니다. 처음 설치할 때 인터넷 연
 ### 주사위가 안 보이거나 소라고둥이 열리지 않을 때
 
 1. **Cutz Manager** 단축어를 실행하고 **Manager 업데이트**를 승인합니다. 다시 열고 **둘러보기**에서 **Cutz 주사위 굴리기**를 확인하세요. 목록이 그대로라면 **업데이트**에서 **GitHub 업데이트 확인**을 누릅니다.
-2. **내 단축어**에서 **Cutz 마법의 소라고둥**을 열고 **Manager에서 실행**을 누릅니다. 질문창이 열리면 설치된 모듈을 그대로 쓸 수 있습니다.
+2. **내 단축어**에서 **Cutz 마법의 소라고둥**을 열고 **실행**을 누릅니다. 질문창이 열리면 설치된 모듈을 그대로 쓸 수 있습니다.
 3. 기존 소라고둥이 **Cutz Test**를 열면 항목의 **업데이트**를 누르세요. iCloud에서 **Cutz 마법의 소라고둥**을 추가한 뒤 Manager로 돌아와 **추가 확인**을 누르세요. 기존 파일을 받아 둔 상태라면 **추가 대기 취소** 후 진행하세요.
 
-모듈을 재설치해도 단축어 앱의 실행 대상은 그대로입니다. 모듈이 설치됐다면 Safari에서 `scriptable:///run/Cutz%20Core?cutz=magic-conch`로 바로 시험할 수 있습니다.
+Manager의 **실행**은 설치된 모듈을 ID로 직접 실행합니다. 단축어 앱에서 이름을 바꾸거나 내려받은 `.shortcut` 파일을 지워도 쓸 수 있습니다. 모듈을 재설치해도 단축어 앱의 실행 대상은 그대로입니다. 모듈이 설치됐다면 Safari에서 `scriptable:///run/Cutz%20Core?cutz=magic-conch`로 바로 시험할 수 있습니다.
 
 ## GitHub에서 업데이트하기
 
@@ -46,7 +46,7 @@ iPhone과 iPad용 개발판 `0.0.1`입니다. 처음 설치할 때 인터넷 연
 1. **둘러보기**에서 **Cutz 주사위 굴리기**를 열고 **받기**를 누릅니다.
 2. iCloud에서 [Cutz 주사위 굴리기](https://www.icloud.com/shortcuts/d78e8e6a0e114c4fadd2f27d1ed08c2c)를 추가합니다. 이름과 ID가 설정되어 있습니다.
 3. Manager의 **내 단축어**에서 **Cutz 주사위 굴리기**를 열고 **추가 확인**을 누른 뒤 모듈 설치를 승인합니다.
-4. 단축어를 실행합니다. 기본 d6 2개에 d20의 **+**를 한 번 누르고 **굴리기**를 누르면 세 주사위의 눈과 합계를 보여 줍니다. [다른 종류 선택과 자동화 호출](../src/automations/roll-dice/README.md)
+4. 단축어 앱에서 **Cutz 주사위 굴리기**를 열거나 Manager에서 해당 모듈의 **실행**을 누릅니다. 기본 d6 2개에 d20의 **+**를 한 번 누르고 **굴리기**를 누르면 세 주사위의 눈과 합계를 보여 줍니다. [다른 종류 선택과 자동화 호출](../src/automations/roll-dice/README.md)
 
 ## 소라고둥 추가하기
 
@@ -71,12 +71,12 @@ iPhone과 iPad용 개발판 `0.0.1`입니다. 처음 설치할 때 인터넷 연
 const local = FileManager.local()
 const fm = local.isFileStoredIniCloud(module.filename) ? FileManager.iCloud() : local
 const path = fm.joinPath(fm.documentsDirectory(), "Cutz Core.js")
-const blob = "c6dd1e7f83c2ac80c59915edfba16a2f578004c0"
+const blob = "39156802795ce0131aaa73585af07b4a453075f6"
 const req = new Request("https://api.github.com/repos/movingwoo/cutz/git/blobs/" + blob)
 req.headers = { Accept: "application/vnd.github.raw+json" }
 req.onRedirect = () => null
 const data = await req.load()
-if (req.response.statusCode !== 200 || data.getBytes().length !== 729127)
+if (req.response.statusCode !== 200 || data.getBytes().length !== 723923)
   throw Error("Cutz Core를 받지 못했습니다.")
 if (fm.fileExists(path)) throw Error("Cutz Core가 이미 있습니다.")
 fm.write(path, data)

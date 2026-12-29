@@ -61,6 +61,9 @@ class FileManager {
   fileExists(path) {
     return files.has(path)
   }
+  isFileDownloaded(path) {
+    return this.fileExists(path)
+  }
   read(path) {
     return files.get(path)
   }

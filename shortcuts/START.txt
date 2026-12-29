@@ -1,6 +1,13 @@
 Cutz Dev 0.0.1 · iPhone 및 iPad
 
-처음 한 번
+iCloud로 공개 테스트판 설치
+1. Scriptable을 설치하고 한 번 여세요.
+2. https://www.icloud.com/shortcuts/4395419c72e4481e94e1cff9020c342c 에서 Cutz Manager를 추가하세요.
+3. 단축어 앱에서 Cutz Manager를 실행하고 “Manager 설치”를 누르세요.
+   첫 설치 시 GitHub에서 서명된 설치 정보를 받아 Cutz Test를 저장합니다.
+   이전 공개 테스트판은 “백업 후 설치”를 선택하면 교체됩니다.
+
+이 ZIP에 담긴 빌드를 직접 설치할 때
 1. Scriptable에서 “Cutz Test”라는 이름으로 스크립트를 저장하세요.
    기존 Cutz Test가 있으면 내용을 standalone.js 전체로 교체하세요.
    Mac에서 압축을 푼 Cutz-Dev 폴더의 터미널에서 pbcopy < standalone.js 로 복사할 수 있습니다.

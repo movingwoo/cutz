@@ -198,7 +198,7 @@ function showDetail(i){
    root.append(el("h2","","Apple 단축어"))
    const box=el("div","box")
    if(i.template&&!i.preconfigured)add(box,"모듈 ID 복사 · "+i.id,"copyID","grid")
-   if(action!=="get")add(box,i.cloud?"iCloud에서 받기":"단축어 파일 받기","get","down")
+   if(action!=="get")add(box,i.preconfigured?"단축어 추가 화면 열기":i.cloud?"iCloud에서 받기":"단축어 파일 받기","get","down")
    if(action!=="confirm"&&(!i.current||i.found===false||i.fileUpdate))add(box,"이미 추가했어요","confirm","check")
    if(i.pending)add(box,"추가 대기 취소","cancelPending","back")
    if(i.kind==="helper"&&action!=="sync")add(box,"이미 설치한 도구로 이름 확인","sync","check")

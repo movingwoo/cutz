@@ -3,12 +3,19 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { readFile, mkdtemp, writeFile, rm } from "node:fs/promises"
 import { testBundle } from "./fixtures/modules.ts"
+import { installerScenario } from "./fixtures/installer.ts"
 
 const dir = await mkdtemp(join(tmpdir(), "cutz-runtime-"))
 try {
   const mocks = await readFile("tests/fixtures/scriptable.js", "utf8")
   const dashboard = await readFile("tests/fixtures/dashboard.js", "utf8")
   const file = join(dir, "run.js")
+  await writeFile(file, `${mocks}
+    ${await installerScenario()}
+    let verdict="PENDING"
+    installerScenario().then(v=>verdict=v,e=>verdict=String(e)+"\\n"+e.stack)
+  `)
+  execFileSync("swift", ["tests/fixtures/javascriptcore.swift", file], { stdio: "inherit" })
   for (const fixture of [false, true]) {
     const bundle = fixture ? await testBundle() : await readFile("dist/dev/standalone.js", "utf8")
     const source = `${mocks}

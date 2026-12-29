@@ -84,8 +84,15 @@ test("Apple 서명본 두 종류의 원본, 해시, 개발용 및 배포용 호�
         assert.equal(JSON.parse(json)[0].WFWorkflowActionIdentifier, "is.workflow.actions.gettext")
         assert.ok(json.includes(url + "?cutz="))
       } else if (def.kind === "launcher") {
-        assert.equal(actions.length, 1)
-        assert.equal(JSON.parse(json)[0].WFWorkflowActionParameters.WFInput, url)
+        assert.equal(actions.length, dev ? 2 : 1)
+        const steps = JSON.parse(json)
+        assert.equal(steps.at(-1).WFWorkflowActionIdentifier, "is.workflow.actions.openurl")
+        assert.equal(steps.at(-1).WFWorkflowActionParameters.WFInput, url)
+        if (dev) {
+          assert.equal(steps[0].WFWorkflowActionIdentifier, "dk.simonbs.Scriptable.RunScriptInlineIntent")
+          assert.match(steps[0].WFWorkflowActionParameters.script.Value.string, /install\/manager\.json/)
+          assert.doesNotMatch(json, /PRIVATE KEY/)
+        }
       } else {
         assert.doesNotMatch(json, /scriptable|openurl|https?:/i)
         if (def.kind === "helper") {
@@ -176,7 +183,11 @@ test("모듈별 링크는 ID나 파일을 건네지 않고 추가 확인과 설�
   await act("confirm", textID)
   assert.ok(status(textID)?.current && !d.state().modules[textID])
   assert.doesNotMatch(d.dialogs.slice(before).join(" "), /ID를|붙여넣|가져오기 질문/)
+  d.choices.push(1)
   await act("module", textID)
+  assert.match(d.dialogs.at(-1)!, /단축어 추가 화면 열기/)
+  assert.deepEqual(opened, [link, link])
+  assert.ok(status(textID)?.current && !status(textID)?.pending)
   assert.ok((await d.run()).ok)
   await act("get", valueID)
   assert.deepEqual(ids, [valueID])

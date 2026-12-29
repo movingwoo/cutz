@@ -12,6 +12,7 @@ declare class FileManager {
   documentsDirectory(): string
   joinPath(left: string, right: string): string
   fileExists(path: string): boolean
+  isFileDownloaded(path: string): boolean
   createDirectory(path: string, intermediate: boolean): void
   read(path: string): Data | null
   write(path: string, data: Data): void

@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { pathToFileURL } from "node:url"
+import { buildSync } from "esbuild"
 
 export const definitions = [
   {
@@ -34,6 +35,22 @@ export const definitions = [
 export type Definition = (typeof definitions)[number]
 const hash = (data: string | Uint8Array) => createHash("sha256").update(data).digest("hex")
 
+let installer: string | undefined
+function inlineInstaller() {
+  return installer ??= buildSync({
+    entryPoints: ["src/bootstrap/test-installer.ts"],
+    bundle: true,
+    write: false,
+    platform: "neutral",
+    format: "iife",
+    target: "es2020",
+    globalName: "CutzInstall",
+    minify: true,
+    legalComments: "none",
+    footer: { js: "await CutzInstall.install()\nScript.complete()" },
+  }).outputFiles[0].text
+}
+
 export function workflow(entry: Definition, dev: boolean) {
   const actions: object[] = []
   function add(action: string, params: Record<string, unknown> = {}) {
@@ -41,7 +58,7 @@ export function workflow(entry: Definition, dev: boolean) {
     const UUID =
       `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`.toUpperCase()
     actions.push({
-      WFWorkflowActionIdentifier: "is.workflow.actions." + action,
+      WFWorkflowActionIdentifier: action.startsWith("dk.simonbs.") ? action : "is.workflow.actions." + action,
       WFWorkflowActionParameters: { UUID, ...params },
     })
     return { Type: "ActionOutput", OutputUUID: UUID }
@@ -80,6 +97,16 @@ export function workflow(entry: Definition, dev: boolean) {
     })
     add("openurl", { WFInput: text(id, "", target + "?cutz=") })
   } else {
+    if (dev) {
+      add("dk.simonbs.Scriptable.RunScriptInlineIntent", {
+        script: {
+          WFSerializationType: "WFTextTokenString",
+          Value: { string: inlineInstaller(), attachmentsByRange: {} },
+        },
+        runInApp: true,
+        ShowWhenRun: false,
+      })
+    }
     add("openurl", { WFInput: target })
   }
   return {

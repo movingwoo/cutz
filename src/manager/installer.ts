@@ -5,7 +5,7 @@ import { describeInstall, checkCompatibility, install } from "../core/installati
 import { metadata, moduleUpdate } from "../core/registry.ts"
 import { readSettings, writeSettings } from "../core/settings.ts"
 import { currentState, transaction } from "../core/state.ts"
-import { validFields } from "../core/validation.ts"
+import { validCloudLink, validFields } from "../core/validation.ts"
 import { form } from "./ui/forms.ts"
 
 export async function approveModule(
@@ -41,6 +41,15 @@ export async function approveModule(
     values = input
   }
   await install(p, { registry, id, generation: state.generation, settings: values, repair })
+  if (!old && p.shortcuts && validCloudLink(item.iCloudURL)) {
+    const choice = await p.ui.choose(
+      "모듈 설치 완료",
+      `${name} · ${item.version}\n단축어 앱에 아직 추가하지 않았다면 iCloud 링크를 여세요.`,
+      ["확인", "단축어 추가 화면 열기"]
+    )
+    if (choice === 1) p.shortcuts.open(item.iCloudURL)
+    return
+  }
   await p.ui.show(`${action} 완료`, `${name} · ${item.version}`)
 }
 

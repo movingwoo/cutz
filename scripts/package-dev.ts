@@ -1,12 +1,18 @@
 import { execFileSync } from "node:child_process"
+import { createPrivateKey } from "node:crypto"
 import { mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { unzipSync, zipSync } from "fflate"
 import { validateRegistry } from "../src/core/validation.ts"
-import { verifyFile } from "../src/core/crypto.ts"
+import { digest, verifyFile } from "../src/core/crypto.ts"
+import { installerMessage, testInstallerKey } from "../src/bootstrap/test-installer.ts"
 import { buildDev } from "./build.ts"
-import { DEV_VERSION, json } from "./pipeline.ts"
+import { DEV_VERSION, json, publicBase64, signedBytes } from "./pipeline.ts"
 
+const publish = process.argv.includes("--install")
+const key = publish && !process.env.CI ? createPrivateKey(await readFile(".cutz/dev-private.pem")) : undefined
+if (publish && (!key || publicBase64(key) !== testInstallerKey))
+  throw Error("Cutz Manager 단축어와 일치하는 개발 키가 필요합니다.")
 // 작업 폴더에 남은 구버전, 키, 임의 파일은 포장하지 않는다.
 await buildDev()
 const tag = "v" + DEV_VERSION
@@ -37,7 +43,7 @@ try {
   await rename(zip, "dist/Cutz-Dev.zip")
   console.log(`dist/Cutz-Dev.zip · 단축어 ${registry.shortcuts.length}개`)
   // 평소 개발 빌드와 CI는 GitHub에 올리는 테스트 설치본을 변경하지 않는다.
-  if (process.argv.includes("--install")) {
+  if (key) {
     const bytes = files["Cutz-Dev/standalone.js"]
     const script = bytes.toString("utf8")
     const name = "Cutz Test"
@@ -50,16 +56,22 @@ try {
     })
     // 설치 예제도 이 빌드의 Git 객체에 고정한다. 나중에 main이 바뀌어도 같은 파일을 받는다.
     const blob = execFileSync("git", ["hash-object", "--stdin"], { input: bytes, encoding: "utf8" }).trim()
+    const sha256 = digest(bytes)
+    const message = installerMessage(blob, bytes.length, sha256)
+    const signature = signedBytes(Buffer.from(message), key).toString("base64")
+    const manifest = json({ blob, bytes: bytes.length, sha256, signature })
     const guide = (await readFile("install/README.md", "utf8"))
       .replace(/const blob = "[0-9a-f]{40}"/, `const blob = "${blob}"`)
       .replace(/data\.getBytes\(\)\.length !== \d+/, `data.getBytes().length !== ${bytes.length}`)
     if (!guide.includes(blob) || !guide.includes("data.getBytes().length !== " + bytes.length))
       throw Error("install/README.md의 다운로드 예제를 확인하세요.")
-    for (const [path, body] of [[name + ".js", script], [name + ".scriptable", document], ["README.md", guide]]) {
+    for (const [path, body] of [
+      [name + ".js", script], [name + ".scriptable", document], ["README.md", guide], ["manager.json", manifest],
+    ]) {
       await writeFile(join(work, path), body)
       await rename(join(work, path), join("install", path))
     }
-    console.log("install/Cutz Test.js · install/Cutz Test.scriptable")
+    console.log("install/Cutz Test.js · install/Cutz Test.scriptable · install/manager.json")
   }
 } finally {
   await rm(work, { recursive: true, force: true })

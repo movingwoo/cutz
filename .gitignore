@@ -1,0 +1,41 @@
+# Local project documentation and agent instructions
+/DESIGN.md
+/AGENTS.md
+/TODO.md
+
+# Local Cutz keys, recovery copies and device exports
+.cutz/
+/CutzDev/
+/CutzModules/
+/Cutz-Dev/
+/Cutz-Dev.zip
+
+# Local configuration and signing credentials
+.env*
+!.env.example
+!.env.sample
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+
+# Dependencies, builds and test output
+node_modules/
+/dist/
+/coverage/
+/playwright-report/
+/test-results/
+*.tsbuildinfo
+*.log
+
+# Keep published modules and shortcuts/signed/ in Git.
+/published/.module-*/
+
+# macOS and local editor files
+.DS_Store
+._*
+/.idea/
+/.vscode/
+*.swp
+*.swo

@@ -1,0 +1,70 @@
+name: Cutz
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run module:verify
+        env:
+          CUTZ_PUBLIC_KEY: ${{ vars.CUTZ_PUBLIC_KEY }}
+      - run: npm test
+      - run: npm run package:dev
+      - run: npm run test:jsc
+      - run: npx playwright install webkit
+      - run: npm run test:web
+      - name: Check the previous registry
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(gh release list --json tagName,isLatest --jq '.[] | select(.isLatest) | .tagName')
+          if [ -n "$latest" ]; then
+            gh release download "$latest" --pattern registry.json --dir "$RUNNER_TEMP"
+            echo "CUTZ_PREVIOUS_REGISTRY=$RUNNER_TEMP/registry.json" >> "$GITHUB_ENV"
+          fi
+      - name: Prepare the distribution files
+        if: github.ref_type == 'tag'
+        env:
+          CUTZ_PUBLIC_KEY: ${{ vars.CUTZ_PUBLIC_KEY }}
+          CUTZ_REPOSITORY: ${{ github.repository }}
+        run: npm run release
+      - uses: actions/upload-artifact@v7
+        if: github.ref_type == 'tag'
+        with:
+          name: release
+          path: dist/release/
+          if-no-files-found: error
+
+  draft:
+    needs: check
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: dist/release
+      - name: Create an unsigned draft for local signing and device review
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/release/* --draft --verify-tag --generate-notes

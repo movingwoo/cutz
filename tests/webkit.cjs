@@ -1,0 +1,226 @@
+const { webkit } = require("playwright")
+const fs = require("fs"),
+  vm = require("vm"),
+  assert = require("node:assert/strict")
+const read = (p) => fs.readFileSync(p, "utf8")
+const dir = "dist/previews"
+fs.mkdirSync(dir, { recursive: true })
+;(async () => {
+  const browser = await webkit.launch()
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 1,
+    isMobile: true,
+    hasTouch: true,
+  })
+  page.setDefaultTimeout(8000)
+  const screenshots = async (n) => await page.screenshot({ path: dir + "/" + n + ".png" })
+  const errors = [],
+    files = [],
+    opened = []
+  page.on("pageerror", (e) => errors.push(e.message))
+  const pick = async (t) => page.getByRole("button", { name: t, exact: true }).first().click()
+  const modal = async (t) => page.getByRole("dialog").getByRole("button", { name: t, exact: true }).click()
+  const see = async (t) => page.getByText(t, { exact: true }).first().waitFor()
+  let close, opening, markup, tapped = false
+  const load = async (html) => {
+    markup = html
+    await page.setContent(html)
+  }
+  const present = (fullscreen) => {
+    opening = (async () => {
+      assert.equal(fullscreen, false)
+      assert.ok(await page.locator("#app h1").isVisible())
+      assert.equal(await page.locator("nav button").count(), 4)
+      // 표시 직전에 새 문서로 교체한다. 앱의 원본 HTML에는 비어 있는 컨테이너만 있다.
+      await page.goto("about:blank")
+      await page.setContent(markup)
+      assert.equal(await page.locator("#app h1").count(), 0)
+    })()
+    return new Promise((resolve) => (close = resolve))
+  }
+  const evaluate = async (source, callback) => {
+    if (!callback) return page.evaluate(source)
+    await opening
+    if (opening && !tapped && source.includes("port.notify=function")) {
+      // 새 문서를 복구한 뒤 실제 응답 연결보다 터치가 빨라도 첫 선택을 보존한다.
+      assert.ok(await page.locator("#app h1").isVisible())
+      await pick("새로고침")
+      tapped = true
+    }
+    return page.evaluate("new Promise((completion)=>{" + source + "})")
+  }
+  const mock = read("tests/fixtures/scriptable.js")
+  const ids = []
+  async function start(code) {
+    await page.goto("about:blank")
+    close = opening = undefined
+    tapped = false
+    const job = vm.runInNewContext(
+      mock +
+        `
+ WebView.prototype.loadHTML=load
+ WebView.prototype.present=present
+ WebView.prototype.evaluateJavaScript=evaluate
+ const Safari={open:openURL}
+ const Pasteboard={copyString:copyID}
+ const DocumentPicker={exportData:save}
+ class CallbackURL{
+   addParameter(){}
+   async open(){return {result:"Cutz 목록 확인\\n입력 시험\\n기본 시험"}}
+ }
+ async function runInline(){${code}}
+ call(undefined, "탭 화면 열기")`,
+      {
+        decodeBase64: (value) => Array.from(Buffer.from(value, "base64")),
+        load,
+        present,
+        evaluate,
+        openURL: (x) => opened.push(x),
+        copyID: (id) => ids.push(id),
+        save: async (d, n) => {
+          files.push(n)
+          const expected = "Cutz 모듈.shortcut"
+          assert.ok(fs.readFileSync("dist/dev/Shortcuts/" + expected).equals(Buffer.from(d.bytes)))
+          return [n]
+        },
+      }
+    )
+    await page.waitForFunction(() => window.cutzReply?.notify && !document.querySelector("#app").inert)
+    await opening
+    assert.ok(tapped && close)
+    return async () => {
+      close()
+      await job
+    }
+  }
+  try {
+    const finish = await start(read("dist/dev/standalone.js"))
+    const modules = JSON.parse(read("dist/dev/CutzDev/v0.0.1/registry.json")).modules
+    if (!modules.length) await see("등록된 모듈이 없습니다.")
+    assert.equal(await page.locator("article").count(), modules.length + 2)
+    await see("Cutz 목록 확인")
+    await screenshots("home")
+    await pick("Cutz Manager")
+    await screenshots("detail")
+    await pick("받기")
+    await see("파일 저장")
+    await screenshots("add")
+    await modal("취소")
+    await pick("내 단축어")
+    await see("추가한 단축어가 없습니다")
+    await screenshots("mine")
+    await pick("둘러보기")
+    await page.setViewportSize({ width: 820, height: 1000 })
+    await screenshots("tablet")
+    await page.emulateMedia({ colorScheme: "dark" })
+    await page.setViewportSize({ width: 320, height: 700 })
+    await screenshots("dark")
+    assert.equal(await page.evaluate(() => document.body.scrollWidth <= innerWidth), true)
+    await finish()
+
+    const { testBundle } = await import("./fixtures/modules.ts")
+    await page.emulateMedia({ colorScheme: "light" })
+    await page.setViewportSize({ width: 390, height: 844 })
+    const finishFixture = await start(await testBundle())
+    await see("입력 시험")
+    await pick("입력 시험")
+    await pick("받기")
+    await modal("파일 저장 · ID 복사")
+    await page
+      .getByRole("dialog")
+      .getByText(/test-text/)
+      .waitFor()
+    await modal("확인")
+    await pick("추가 확인")
+    await modal("추가했어요")
+    await modal("설치")
+    await modal("확인")
+    await pick("Manager에서 실행")
+    await page.locator("textarea").fill("하나\n둘")
+    await modal("실행")
+    await see("하나\n둘")
+    await modal("확인")
+    await pick("단축어 앱에서 편집")
+    await pick("내 단축어")
+    await see("추가 확인 · 0.0.1")
+    await pick("이름 확인")
+    await pick("이미 설치한 도구로 이름 확인")
+    await modal("확인")
+    await modal("확인")
+    await pick("둘러보기")
+    await pick("모듈")
+    await pick("기본 시험")
+    await pick("단축어 파일 받기")
+    await modal("파일 저장 · ID 복사")
+    await modal("확인")
+    await pick("추가 확인")
+    await modal("취소")
+    await pick("추가 대기 취소")
+    await modal("대기 취소")
+    await see("모듈 연결 필요")
+    await pick("이미 추가했어요")
+    await modal("추가했어요")
+    await modal("설치")
+    await modal("확인")
+    await see("추가 확인 · 0.0.1")
+    await pick("실행")
+    await modal("실행")
+    await pick("돌아가기")
+    await pick("전체")
+    await pick("설정 시험")
+    await pick("받기")
+    await modal("파일 저장 · ID 복사")
+    await modal("확인")
+    await pick("추가 확인")
+    await modal("추가했어요")
+    await modal("설치")
+    await page.getByRole("spinbutton").fill("82")
+    await modal("확인")
+    await modal("확인")
+    await pick("설정 변경")
+    await modal("취소")
+    await pick("업데이트")
+    await pick("새로고침")
+    await pick("설정")
+    await pick("설치 상태 점검")
+    await page
+      .getByRole("dialog")
+      .getByText(/기본 시험 단축어 · 추가 확인/)
+      .waitFor()
+    await modal("확인")
+    await pick("실행 기록")
+    await see("입력 시험")
+    await pick("둘러보기")
+    const search = page.getByRole("searchbox")
+    await search.fill("입력 시험")
+    assert.equal(await page.locator("article").count(), 1)
+    await search.fill("")
+    await page.emulateMedia({ colorScheme: "dark" })
+    await page.setViewportSize({ width: 320, height: 700 })
+    for (let i = 0; i < 18; i++) {
+      await pick("설정")
+      await pick("내 단축어")
+      await pick("둘러보기")
+    }
+    assert.equal(await page.evaluate(() => document.body.scrollWidth <= innerWidth), true)
+    assert.deepEqual(errors, [])
+    await finishFixture()
+    assert.deepEqual(files, ["입력 시험.shortcut", "기본 시험.shortcut", "설정 시험.shortcut"])
+    assert.deepEqual(ids, ["test-text", "test-basic", "test-value"])
+    assert.deepEqual(opened, [
+      "shortcuts://open-shortcut?name=" + encodeURIComponent("입력 시험"),
+      "shortcuts://run-shortcut?name=" + encodeURIComponent("기본 시험"),
+    ])
+    console.log("WebKit integration OK", files, opened)
+  } catch (e) {
+    console.error(String(e).slice(0, 420), errors, (await page.locator("body").innerText()).slice(-340))
+    await screenshots("failure")
+    process.exitCode = 1
+  } finally {
+    await browser.close()
+  }
+})().catch((e) => {
+  console.log(String(e).slice(0, 430))
+  process.exitCode = 1
+})

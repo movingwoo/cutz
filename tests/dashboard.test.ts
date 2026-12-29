@@ -1,0 +1,117 @@
+import { test } from "node:test"
+import { mkdtemp, readFile, rm } from "node:fs/promises"
+import { join } from "node:path"
+import { tmpdir } from "node:os"
+import { runInNewContext } from "node:vm"
+import { writeTestDev } from "./fixtures/modules.ts"
+import { key } from "./support.ts"
+
+test("WebView 준비 실패와 응답 지연 시 빈 화면을 열지 않고 같은 설치를 기본 메뉴로 관리한다", async (t) => {
+  const base = await mkdtemp(join(tmpdir(), "cutz-dashboard-"))
+  t.after(() => rm(base, { recursive: true, force: true }))
+  await writeTestDev(base, key)
+  const mock = await readFile("tests/fixtures/scriptable.js", "utf8")
+  const standard = await readFile(join(base, "standalone.js"), "utf8")
+  const basic = await readFile(join(base, "basic.js"), "utf8")
+  await runInNewContext(
+    `${mock}
+    async function standard(){${standard}}
+    async function basic(){${basic}}
+    let runInline=standard, failure="load", loaded=0, shown=0, timers=0, timeout
+    const saved=[], copied=[], opened=[]
+    const Safari={open: url=>opened.push(url)}
+    const Pasteboard={copyString: id=>copied.push(id)}
+    const DocumentPicker={exportData: async(data,name)=>{ saved.push(name); return [name] }}
+    const Timer={schedule(ms,repeats,fn) {
+      verifyCondition(ms===5000 && !repeats,"준비 시간 제한")
+      timeout=fn
+      timers++
+      return {invalidate(){timers--}}
+    }}
+    WebView.prototype.loadHTML=async function() {
+      loaded++
+      if(failure==="load")throw Error("private")
+    }
+    WebView.prototype.evaluateJavaScript=async function(source,callback) {
+      if(failure==="empty" && !callback)return "empty"
+      if((failure==="callback" && callback) || (failure==="stalled" && source.includes("requestAnimationFrame"))){
+        timeout()
+        return new Promise(()=>{})
+      }
+      if(failure==="reset" && source.includes("port.notify=function")){
+        check(this.window.cutzReply && timers===0,"화면 복원 후 사용자 입력에 시간 제한 없음")
+        this.close()
+      }
+      if((failure==="stalled" || failure==="hidden") && source.startsWith("window.Cutz.finish("))this.close()
+      if(failure==="confirm"){
+        if(source.startsWith("window.Cutz.finish("))this.close()
+        if(this.payload?.type==="confirm" && callback)throw Error("private")
+        return evaluateDashboard(this,source,callback,()=>({action:"get",id:"test-text"}))
+      }
+      return evaluateDashboard(this,source,callback,()=>null)
+    }
+    WebView.prototype.present=async function(){
+      verifyCondition(timers===0 && this.payload?.type==="model","화면 준비 후 타이머 정리")
+      shown++
+      if(failure==="present")throw Error("private")
+      if(failure==="reset")this.window=undefined
+      if(failure==="hidden")this.zeroHeight=true
+      if(failure!=="close")return new Promise(resolve=>{this.close=resolve})
+    }
+    const check=verifyCondition
+    ;(async()=>{
+      const tabs="탭 화면 열기"
+      await call(undefined,"둘러보기","입력 시험","받기")
+      check(!loaded && !shown && events.includes("Cutz Manager · 기본 메뉴"),"첫 설치 시 WebView 생략")
+      const path=[...files.keys()].find(k=>k.endsWith("/state.json"))
+      const state=()=>JSON.parse(files.get(path).toRawString())
+      const ref=state().manager.current.installId
+      check(saved.join()==="입력 시험.shortcut" && copied.join()==="test-text","템플릿과 모듈 ID")
+      check(!state().modules["test-text"] && state().shortcuts["test-text"].pending,"추가 승인 대기")
+      await call(undefined,"내 단축어","입력 시험","추가 확인")
+      check(!loaded && !shown,"재실행과 모듈 설치에 WebView 불필요")
+      check((await call(textRequest)).ok,"같은 설치에서 추가 확인 및 JS 실행")
+      await call(undefined,tabs)
+      failure="empty"
+      await call(undefined,tabs)
+      failure="callback"
+      await call(undefined,tabs,"설정","설치 상태 점검")
+      check(events.some(e=>e.startsWith("설치 상태 점검 ")),"자동 전환 후 관리")
+      check(!shown && timers===0,"준비 실패 시 표시 금지")
+      failure="present"
+      await call(undefined,tabs,"내 단축어","입력 시험","단축어 실행")
+      check(opened[0]==="shortcuts://run-shortcut?name="+encodeURIComponent("입력 시험"),"표시 실패 후 실행")
+      for (const step of ["화면 불러오기","첫 화면 그리기","응답 연결","화면 열기"])
+        check(events.some(e=>e.startsWith("Cutz 기본 메뉴 "+step)),"실패 단계 "+step)
+      check(!events.some(e=>e.includes("private")),"기기 오류 원문 노출 방지")
+      failure="close"
+      const before=events.length
+      await call(undefined,tabs)
+      check(events.length===before+1 && shown===2 && timers===0,"정상 종료 시 대체 메뉴 없음")
+      failure="confirm"
+      await call(undefined,tabs,"설정","설치 상태 점검")
+      check(shown===3 && saved.length===1 && !state().shortcuts["test-text"].pending,"연결이 끊기면 승인 취소")
+      failure="reset"
+      const ready=events.length
+      await call(undefined,tabs)
+      check(events.length===ready+1 && shown===4 && timers===0,"표시 시 초기화된 문서 복원")
+      for (const fault of ["hidden","stalled"]) {
+        failure=fault
+        const index=events.length
+        await call(undefined,tabs,"설정","설치 상태 점검")
+        check(events.slice(index).some(e=>e.startsWith("Cutz 기본 메뉴 화면 열기")) && timers===0,"첫 표시 실패 후 기본 메뉴 복귀")
+      }
+      const count=loaded
+      args.queryParameters={menu:"basic"}
+      await call(undefined,"둘러보기","입력 시험",-1,-1,"설정","설치 상태 점검")
+      args.queryParameters={}
+      runInline=basic
+      await call(undefined,"내 단축어","입력 시험","모듈 ID 복사")
+      check(copied.length===2 && loaded===count && shown===6,"강제 기본 메뉴에서 WebView 생략")
+      check(state().manager.current.installId===ref && state().modules["test-text"],"기존 Manager와 모듈 유지")
+      check(events.filter(e=>e.startsWith("Cutz 시작하기 ")).length===1,"설치 반복 없음")
+    })()`,
+    { decodeBase64: (s: string) => Array.from(Buffer.from(s, "base64")) }
+  )
+})
+

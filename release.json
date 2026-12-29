@@ -1,0 +1,15 @@
+{
+  "revision": 1,
+  "shortcuts": {
+    "cutz-manager": { "version": "0.1.0" },
+    "cutz-inventory": { "version": "0.1.0" },
+    "cutz-module": { "version": "0.1.0" }
+  },
+  "manager": {
+    "version": "0.1.0",
+    "bootstrapApi": 1,
+    "moduleApis": [1],
+    "changes": "단축어 파일을 받고 관리합니다. 연동 모듈의 설치, 실행, 설정, 업데이트와 복원도 지원합니다."
+  },
+  "changes": {}
+}

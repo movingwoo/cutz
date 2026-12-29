@@ -1,4 +1,4 @@
-import type { Dashboard, Dialogs, Shortcuts } from "../core/contracts.ts"
+import type { Dashboard, Dialogs, QuantitySelection, Shortcuts } from "../core/contracts.ts"
 import { ensure, CutzError } from "../core/errors.ts"
 import { dictionary, inRange, isId } from "../core/validation.ts"
 import { nativeQuantities } from "../manager/ui/forms.ts"
@@ -121,13 +121,18 @@ function present(html: string, native: Dialogs, mode: MenuMode): Dashboard {
       return null
     }
   }
+  const showResult: QuantitySelection["show"] = async (title, message, image) => {
+    const fallback = image ? () => native.show(title, message) : undefined
+    const answer = await exchange({ type: "show", title, message, image }, fallback)
+    return image?.repeat && answer === "repeat" ? "repeat" : undefined
+  }
   const web: Dialogs = {
     async quantities(prompt) {
       const input = await exchange({ type: "quantities", ...prompt })
       if (basic) return nativeQuantities(native, prompt)
       if (input === null) return
       ensure(dictionary(input), "INVALID_INPUT")
-      return { input, show: web.show }
+      return { input, show: showResult }
     },
     async choose(title, message, actions) {
       const answer = await exchange({ type: "choose", title, message, actions })
@@ -139,8 +144,7 @@ function present(html: string, native: Dialogs, mode: MenuMode): Dashboard {
       return (await exchange({ type: "confirm", title, message, action, destructive })) === true
     },
     async show(title, message, image) {
-      const fallback = image ? () => native.show(title, message) : undefined
-      await exchange({ type: "show", title, message, image }, fallback)
+      await showResult(title, message, image)
     },
     async number(title, field, value) {
       const text = await exchange({ type: "number", title, message: field.label, field, value })

@@ -56,6 +56,8 @@ const paint = `<defs>
   <radialGradient id="felt" cy="0%" r="95%"><stop stop-color="#1b4a53"/><stop offset="1" stop-color="#102836"/></radialGradient>
 </defs>`
 
+const revealDelay = 930
+const revealDuration = 200
 const animation = `
 .die{animation:tumble .78s ease-out var(--delay) backwards}
 .edge,.back,.side,.front,.passing,.landing{animation:.48s linear var(--delay) backwards}
@@ -65,7 +67,7 @@ const animation = `
 .front{animation-name:front}
 .passing{animation-name:passing}
 .landing{animation-name:landing}
-.score{animation:reveal .2s .93s backwards}
+.score{animation:reveal ${revealDuration}ms ${revealDelay}ms backwards}
 @keyframes edge{
   0%,50%,100%{transform:scaleY(1);opacity:1}
   25%,75%{transform:scaleY(1.34);opacity:1}
@@ -143,5 +145,5 @@ export function resultImage(sides: number[], rolls: number[], total: number) {
       <text x="200" y="${bottom - 29}" font-size="58" font-weight="800" fill="#75f3d4">${total}</text>
     </g>
   </svg>`
-  return { svg, animation, hideTitle: true }
+  return { svg, animation, hideTitle: true, repeat: { label: "다시 굴리기", delayMs: revealDelay + revealDuration } }
 }

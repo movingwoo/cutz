@@ -291,7 +291,7 @@ function promptUser(q){
  if(q.type==="show"&&q.image){
    const host=el("div")
    form.append(host)
-   showResultImage(host,q.image,q.message)
+   showResultImage(host,q.image,q.message,()=>send("repeat"))
  }else form.append(el("p","",q.message))
  if(q.type==="choose")q.actions.forEach((a,i)=>form.append(button(a,()=>send(i),"action")))
  else if(q.type==="number"||q.type==="multiline"){

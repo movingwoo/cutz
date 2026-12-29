@@ -41,6 +41,7 @@ test("혼합 주사위는 면수 순으로 한 번만 표시하고 화면과 같
   assert.equal(draw.mock.callCount(), 3)
   assert.equal(images.length, 1)
   assert.ok("svg" in images[0] && images[0].animation)
+  assert.equal(images[0].repeat?.label, "다시 굴리기")
   assert.deepEqual([...images[0].svg.matchAll(/<title>(.*?)<\/title>/g)].map(m => m[1]), ["d6 · 3", "d6 · 5", "d20 · 20"])
   assert.match(images[0].svg, />28<\/text>/)
 })
@@ -88,7 +89,7 @@ test("선택기 종류, 기본값, 숫자 필드가 일치해야 한다", () => 
     assert.throws(() => validateManifest({ ...manifest, inputFields }))
 })
 
-test("설치한 단축어와 Manager 실행, 취소, 기본 메뉴 전환, 자동화 반환", async (t) => {
+test("설치한 단축어와 Manager에서 다시 굴리기, 취소, 기본 메뉴 전환, 자동화 반환", async (t) => {
   const base = await mkdtemp(join(tmpdir(), "cutz-dice-"))
   t.after(() => rm(base, { recursive: true, force: true }))
   const root = join(base, "modules")

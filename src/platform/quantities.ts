@@ -122,7 +122,7 @@ window.Cutz={
     host.setAttribute("aria-label",q.title)
     overlay.replaceChildren(host)
     if(q.type==="quantities")showQuantities(host,q,done,false)
-    else if(q.image)showResultImage(host,q.image,q.message)
+    else if(q.image)showResultImage(host,q.image,q.message,done)
     else host.textContent=q.message
   },
   finish(message){overlay.textContent=message}

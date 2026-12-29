@@ -12,8 +12,14 @@ async function diceScenario(url) {
   await call(undefined, "내 단축어", name, "추가 확인")
   check(url && links.join() === url && !saved.length && !copied.length, "주사위 전용 링크 한 번")
   let draws = 0, opened = 0, shown = 0, mode = "cancel", webInputs = 0
+  const updates = []
   let limitsChecked = false
-  Math.random = () => [2 / 6, 4 / 6, .999][draws++ % 3]
+  Math.random = () => {
+    const n = draws++
+    if (n >= 3 && n < 6) return 0
+    if (n >= 6 && n < 9) return .999
+    return [2 / 6, 4 / 6, .999][n % 3]
+  }
   const equation = "3 + 5 + 20 = 28"
   installTable(table => {
     check(![...files.keys()].some(key => key.endsWith("/state.lock")), "입력 대기 중 잠금")
@@ -45,43 +51,61 @@ async function diceScenario(url) {
       webInputs++
       throw Error("비어 있는 선택 화면")
     }
-    check(source.includes(equation) && source.includes("d20 · 20"), "표시할 결과")
+    check(source.includes(equation) && source.includes("d20 · 20") && source.includes("다시 굴리기"), "표시할 결과")
     if (mode === "result") throw Error("결과 전송 실패")
   }
-  WebView.prototype.present = async function() { shown++ }
-  WebView.prototype.evaluateJavaScript = async function() {
-    webInputs++
-    throw Error("단독 입력은 WebView의 응답에 의존하지 않음")
+  WebView.prototype.present = function() {
+    shown++
+    return new Promise(resolve => { this.close = resolve })
+  }
+  WebView.prototype.evaluateJavaScript = async function(source, callback) {
+    if (!this.close) {
+      webInputs++
+      throw Error("단독 입력은 WebView의 응답에 의존하지 않음")
+    }
+    if (!callback) {
+      updates.push(source)
+      return
+    }
+    check(![...files.keys()].some(key => key.endsWith("/state.lock")), "다시 굴리기 대기 중 잠금")
+    if (mode === "repeat" && updates.length < 2) return "repeat"
+    this.close()
+    return new Promise(() => {})
   }
   args.queryParameters = { cutz: id }
   await call(undefined)
   check(limitsChecked && opened === 1 && !draws && !shown, "수량 제한 확인 후 취소 시 미실행")
-  mode = "ok"
+  mode = "repeat"
   await call(undefined)
+  check(draws === 9 && opened === 2 && shown === 1 && updates.length === 2, "선택과 창은 한 번, 굴리기는 세 번")
+  check(updates[0].includes("1 + 1 + 1 = 3") && updates[1].includes("6 + 6 + 20 = 32"), "같은 구성으로 새 결과 표시")
+  mode = "ok"
   args.queryParameters = {}
   await call(undefined, "내 단축어", name, "실행")
-  check(opened === 3 && shown === 2 && draws === 6 && !events.includes(name + " " + equation), "화면 한 번씩")
+  check(opened === 3 && shown === 2 && draws === 12 && !events.includes(name + " " + equation), "화면 한 번씩")
   args.queryParameters = { cutz: id }
   mode = "result"
   await call(undefined)
-  check(draws === 9 && events.filter(e => e === name + " " + equation).length === 1, "같은 결과만 기본 창에 표시")
+  check(draws === 15 && events.filter(e => e === name + " " + equation).length === 1, "같은 결과만 기본 창에 표시")
   mode = "load"
   await call(undefined, -1)
-  check(draws === 9, "기본 메뉴 취소")
+  check(draws === 15, "기본 메뉴 취소")
   globalThis.UITable = undefined
   const alert = Alert.prototype.presentAlert
+  let repeats = 0
   Alert.prototype.presentAlert = function() {
     if (this.input !== undefined) this.input = "1"
+    if (this.actions.includes("다시 굴리기") && !repeats++) return this.actions.indexOf("다시 굴리기")
     return alert.call(this)
   }
   await call(undefined, "d20", "굴리기")
-  check(draws === 12 && events.at(-1) === name + " " + equation, "표가 없는 환경에서 기본 메뉴로 혼합 선택")
+  check(draws === 21 && repeats === 2 && events.at(-1) === name + " " + equation, "기본 메뉴로 혼합 선택 후 한 번 더 굴리기")
   const result = await call(request)
   check(result.ok && JSON.stringify(result.data) === JSON.stringify({
     sides: [6, 6, 20], rolls: [3, 5, 20], total: 28, text: equation,
   }), "사전 입력 우선과 화면 없는 반환")
   for (const input of [{ count: 1.5 }, { d6: 1, d20: 20 }, { d7: -1 }, {}])
     check((await call({ ...request, input })).error.code === "INVALID_INPUT", "잘못된 입력 거부")
-  check(draws === 15 && opened === 4 && shown === 2 && !webInputs, "실행 수와 입력 화면")
+  check(draws === 24 && opened === 4 && shown === 2 && !webInputs, "실행 수와 입력 화면")
   return "OK"
 }

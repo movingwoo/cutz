@@ -1,4 +1,4 @@
-import type { Dialogs } from "../core/contracts.ts"
+import type { Dialogs, QuantitySelection } from "../core/contracts.ts"
 import { ensure } from "../core/errors.ts"
 import { inRange } from "../core/validation.ts"
 import { imagePage } from "./image.ts"
@@ -11,6 +11,49 @@ function dialog(title: string, message: string) {
   alert.title = title
   alert.message = message
   return alert
+}
+
+const textResult: QuantitySelection["show"] = async (title, message, image) => {
+  const alert = dialog(title, message)
+  alert.addAction("확인")
+  if (image?.repeat) alert.addAction(image.repeat.label)
+  return (await alert.presentAlert()) === 1 && image?.repeat ? "repeat" : undefined
+}
+
+// 같은 선택의 결과만 한 창에서 교체한다. 창을 닫으면 대기 중인 반복 요청도 끝난다.
+function resultDialog(): QuantitySelection["show"] {
+  let page: { view: WebView; end: Promise<void> } | undefined
+  let closed = false
+  let textOnly = typeof WebView === "undefined"
+  return async (title, message, image) => {
+    if (closed) return
+    if (textOnly) return textResult(title, message, image)
+    try {
+      if (!page) {
+        if (!image) return textResult(title, message)
+        const view = new WebView()
+        await duringStartup(() => view.loadHTML(imagePage(title, message, image)))
+        const end = view.present(false).then(() => { closed = true })
+        page = { view, end }
+      } else {
+        const update = "showResult(" + JSON.stringify({ message, image }) + ")"
+        await Promise.race([page.view.evaluateJavaScript(update, false), page.end])
+      }
+      const { view, end } = page
+      if (image?.repeat && !closed) {
+        const action = await Promise.race([end, view.evaluateJavaScript("void window.nextResult.then(completion)", true)])
+        if (!closed && action === "repeat") return "repeat"
+      }
+      // 단독 수량 선택기를 포함해 반복 요청이 없는 결과를 표시한 뒤에는 Scriptable의 닫기만 기다린다.
+      await end
+    } catch {
+      // 이미 뽑은 결과를 기본 창에 한 번만 표시한다.
+      await page?.end.catch(() => {})
+      if (closed) return
+      textOnly = true
+      return textResult(title, message, image)
+    }
+  }
 }
 
 export const dialogs: Dialogs = {
@@ -28,31 +71,18 @@ export const dialogs: Dialogs = {
     return (await alert.presentAlert()) === 0
   },
   async show(title, message, image) {
-    if (image && typeof WebView !== "undefined") {
-      try {
-        const view = new WebView()
-        await duringStartup(() => view.loadHTML(imagePage(title, message, image)))
-        // 단독 수량 선택기를 포함해 입력을 마친 뒤에는 결과를 표시하고 Scriptable의 닫기만 기다린다.
-        await view.present(false)
-        return
-      } catch {
-        // 이미 뽑은 결과를 기본 창에 한 번만 표시한다.
-      }
-    }
-    const alert = dialog(title, message)
-    alert.addAction("확인")
-    await alert.presentAlert()
+    await resultDialog()(title, message, image)
   },
   async quantities(prompt) {
     if (typeof UITable !== "undefined" && typeof UITableRow !== "undefined") {
       try {
         const input = await quantityTable(prompt)
-        return input ? { input, show: dialogs.show } : undefined
+        return input ? { input, show: resultDialog() } : undefined
       } catch {
         // 표를 열지 못한 기기에서도 종류와 개수를 기본 메뉴로 선택할 수 있다.
       }
     }
-    return nativeQuantities(dialogs, prompt)
+    return nativeQuantities(dialogs, prompt, textResult)
   },
   async number(title, field, value) {
     while (true) {

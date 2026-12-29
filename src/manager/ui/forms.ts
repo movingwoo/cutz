@@ -1,4 +1,4 @@
-import type { Dialogs, Dictionary, ModuleInfo, Platform, NumberField, QuantityPrompt } from "../../core/contracts.ts"
+import type { Dialogs, Dictionary, ModuleInfo, Platform, NumberField, QuantityPrompt, QuantitySelection } from "../../core/contracts.ts"
 import { runInteractive } from "../../core/runtime.ts"
 import { inRange } from "../../core/validation.ts"
 
@@ -19,7 +19,11 @@ export async function form(
 }
 
 // 기본 메뉴와 이전 시작 코드에서도 모든 종류를 고를 수 있다.
-export async function nativeQuantities(ui: Dialogs, { title, field, picker }: QuantityPrompt) {
+export async function nativeQuantities(
+  ui: Dialogs,
+  { title, field, picker }: QuantityPrompt,
+  show: QuantitySelection["show"] = (title, message) => ui.show(title, message)
+) {
   const counts = new Map([[picker.initial, field.default!]])
   while (true) {
     const total = Array.from(counts.values()).reduce((a, b) => a + b, 0)
@@ -29,10 +33,7 @@ export async function nativeQuantities(ui: Dialogs, { title, field, picker }: Qu
     const choice = await ui.choose(title, `${field.label}  ${total} / ${field.max}`, actions)
     if (choice < 0) return
     if (ready && choice === 0) {
-      return {
-        input: Object.fromEntries(counts),
-        show: (title: string, message: string) => ui.show(title, message),
-      }
+      return { input: Object.fromEntries(counts), show }
     }
     const key = picker.options[choice - Number(ready)]
     const old = counts.get(key) ?? 0
@@ -56,7 +57,14 @@ export async function runQuantities(p: Platform, item: ModuleInfo, generation: n
   const prompt = { title: item.name, field: item.inputFields![0], picker: item.quantityPicker! }
   const choice = p.ui.quantities ? await p.ui.quantities(prompt) : await nativeQuantities(p.ui, prompt)
   if (!choice) return
-  const result = await runInteractive(p, item.id, choice.input, generation)
-  if (!result.ok) return choice.show(item.name, result.error.message)
-  await choice.show(item.name, result.message, result.image)
+  // 화면에서는 반복 요청만 받는다. 처음에 승인한 입력과 설치 상태를 매번 다시 검증한다.
+  while (true) {
+    const result = await runInteractive(p, item.id, choice.input, generation)
+    if (!result.ok) {
+      await choice.show(item.name, result.error.message)
+      return
+    }
+    const action = await choice.show(item.name, result.message, result.image)
+    if (!result.image?.repeat || action !== "repeat") return
+  }
 }

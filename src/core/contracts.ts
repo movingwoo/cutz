@@ -41,6 +41,10 @@ export interface QuantityPrompt {
   field: NumberField
   picker: QuantityPicker
 }
+export interface QuantitySelection {
+  input: Dictionary
+  show(title: string, message: string, image?: ResultImage): Promise<"repeat" | void>
+}
 
 export interface Manifest {
   id: string
@@ -150,7 +154,7 @@ export interface Dialogs {
   confirm(title: string, message: string, action: string, destructive?: boolean): Promise<boolean>
   show(title: string, message: string, image?: ResultImage): Promise<void>
   number(title: string, field: NumberField, value?: number): Promise<number | undefined>
-  quantities?(prompt: QuantityPrompt): Promise<{ input: Dictionary; show: Dialogs["show"] } | undefined>
+  quantities?(prompt: QuantityPrompt): Promise<QuantitySelection | undefined>
   multiline(title: string, initial?: string): Promise<string | undefined>
 }
 export interface Dashboard {
@@ -198,6 +202,7 @@ export interface ManagerMain {
 export type ResultImage = ({ jpeg: string } | { svg: string; animation?: string }) & {
   css?: string
   hideTitle?: boolean
+  repeat?: { label: string; delayMs: number }
 }
 export interface AutomationContext {
   settings: Dictionary

@@ -166,6 +166,7 @@ fs.mkdirSync(dir, { recursive: true })
       assert.equal(await resultDialog.count(), 1)
       assert.equal(await resultDialog.getByRole("heading").count(), 0)
       assert.equal(await answer.count(), 1)
+      assert.equal(await page.getByRole("button", { name: "다시 굴리기" }).count(), 0)
       assert.match(await answer.getAttribute("alt"), /^(아니|안돼|그래|응)\.$/)
       assert.equal(await answer.evaluate((e) => e.naturalWidth), 629)
       assert.equal(await answer.evaluate((e) => getComputedStyle(e.parentElement, "::before").animationName), "uncover")
@@ -220,6 +221,16 @@ fs.mkdirSync(dir, { recursive: true })
       assert.match(svg, /<title>d20 · \d+<\/title>/)
       assert.doesNotMatch(svg, /@keyframes/)
       assert.equal(await page.evaluate(() => document.body.scrollWidth <= innerWidth), true)
+      const again = page.getByRole("button", { name: "다시 굴리기", exact: true })
+      assert.ok(await again.isEnabled())
+      const first = await result.elementHandle()
+      await modal("다시 굴리기")
+      await first.waitForElementState("hidden")
+      await result.waitFor()
+      const next = decodeURIComponent(await result.getAttribute("src"))
+      assert.deepEqual([...next.matchAll(/<title>(d\d+) ·/g)].map(m => m[1]), ["d6", "d20"])
+      assert.equal(await again.count(), 1)
+      assert.ok(await again.isEnabled())
       await screenshots("dice-manager")
       await modal("확인")
     }
@@ -230,7 +241,8 @@ fs.mkdirSync(dir, { recursive: true })
       await page.setViewportSize({ width: 390, height: 780 })
       await page.context().setOffline(true)
       await page.emulateMedia({ reducedMotion: "no-preference" })
-      await vm.runInNewContext(mock + `
+      let dismiss, screens = 0
+      const session = vm.runInNewContext(mock + `
         async function runInline(){${read("dist/dev/standalone.js")}}
         const Safari={}, DocumentPicker={}
         installTable(table => {
@@ -241,16 +253,19 @@ fs.mkdirSync(dir, { recursive: true })
           verifyCondition(!html.includes("showQuantities("), "단독 실행은 결과만 WebView에 표시")
           await load(html)
         }
+        WebView.prototype.present=show
+        WebView.prototype.evaluateJavaScript=evaluate
         ;(async()=>{
           await call(undefined,"둘러보기","Cutz 주사위 굴리기","기존 단축어 연결")
           let draws=0
-          Math.random=()=>[2/6,4/6,.999][draws++]
+          Math.random=()=>[2/6,4/6,.999,0,0,0,.999,.999,.999][draws++]
           args.queryParameters={cutz:"roll-dice"}
           await call(undefined)
-          verifyCondition(draws===3 && !events.some(e=>e.includes("3 + 5 + 20")),"중복 실행과 표시 금지")
+          verifyCondition(draws===9 && !events.some(e=>e.includes(" = ")),"세 번의 굴리기와 중복 표시 방지")
         })()`, {
         decodeBase64: (value) => Array.from(Buffer.from(value, "base64")),
-        load,
+        load, evaluate,
+        show: () => new Promise(resolve => { screens++; dismiss = resolve }),
       })
       const result = page.getByRole("img", { name: "3 + 5 + 20 = 28", exact: true })
       await result.waitFor()
@@ -258,8 +273,22 @@ fs.mkdirSync(dir, { recursive: true })
       const svg = decodeURIComponent(await result.getAttribute("src"))
       assert.match(svg, /@keyframes tumble/)
       assert.deepEqual([...svg.matchAll(/<title>(.*?)<\/title>/g)].map(m => m[1]), ["d6 · 3", "d6 · 5", "d20 · 20"])
-      await page.waitForTimeout(1150)
+      const again = page.getByRole("button", { name: "다시 굴리기", exact: true })
+      assert.equal(await again.count(), 1)
+      assert.ok(await again.isDisabled())
+      await again.evaluate(button => button.click())
+      await page.waitForSelector("button:enabled")
+      assert.ok(await result.isVisible())
       await screenshots("dice-result")
+      await again.evaluate(button => { button.click(); button.click() })
+      await page.getByRole("img", { name: "1 + 1 + 1 = 3", exact: true }).waitFor()
+      assert.ok(await again.isDisabled())
+      await again.click()
+      await page.getByRole("img", { name: "6 + 6 + 20 = 32", exact: true }).waitFor()
+      assert.equal(await page.locator("img").count(), 1)
+      assert.equal(screens, 1)
+      dismiss()
+      await session
 
       // 미리보기에서는 Scriptable 대신 브라우저가 빌드한 모듈을 호출한다.
       const { quantityPage } = await import("../src/platform/quantities.ts")
@@ -269,10 +298,10 @@ fs.mkdirSync(dir, { recursive: true })
         ${code}
         const promptData=${JSON.stringify({ title: dice.name, field: dice.inputFields[0], picker: dice.quantityPicker })}
         function selectDice(){
-          window.Cutz.receive({type:"quantities",...promptData},input=>{
+          window.Cutz.receive({type:"quantities",...promptData},function roll(input){
             let image
             const {text}=module.exports.run(input,{setImage:value=>image=value})
-            window.Cutz.receive({type:"show",title:promptData.title,message:text,image})
+            window.Cutz.receive({type:"show",title:promptData.title,message:text,image},()=>roll(input))
             const back=document.createElement("button")
             back.style="border:0;background:none;padding:16px;font:600 16px system-ui;color:#7aedd3;cursor:pointer"
             back.textContent="다시 선택"
@@ -298,6 +327,9 @@ fs.mkdirSync(dir, { recursive: true })
       const rolls = terms.split(" + ").map(Number)
       assert.equal(rolls.length, 20)
       assert.equal(rolls.reduce((a, b) => a + b), Number(total))
+      await pick("다시 굴리기")
+      await twenty.waitFor()
+      assert.equal((await twenty.getAttribute("alt")).split(" = ")[0].split(" + ").length, 20)
       await pick("다시 선택")
       await see("d6 × 2")
       await page.context().setOffline(false)

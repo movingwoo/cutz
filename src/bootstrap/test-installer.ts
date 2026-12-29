@@ -4,8 +4,8 @@ import { verifier } from "./signature.ts"
 // Apple 단축어 안에서 실행한다. 개발 설치본에만 쓰는 공개 키다.
 export const testInstallerKey = "+TPcc1N8I5lsO4JXkQ6Kt6Qt3HsZlGDdbQ9phkJPV88="
 const name = "Cutz Test.js"
-const catalog = "https://raw.githubusercontent.com/movingwoo/cutz/main/install/manager.json"
-const blobs = "https://api.github.com/repos/movingwoo/cutz/git/blobs/"
+const raw = "https://raw.githubusercontent.com/movingwoo/cutz/refs/heads/main/install/"
+const api = "https://api.github.com/repos/movingwoo/cutz/"
 
 declare const Request: new (url: string) => {
   timeoutInterval: number
@@ -19,14 +19,28 @@ export function installerMessage(blob: string, bytes: number, sha256: string) {
   return JSON.stringify([name, blob, bytes, sha256])
 }
 
-async function get(url: string, raw = false) {
-  const request = new Request(url)
-  request.timeoutInterval = 20
-  request.onRedirect = () => null
-  if (raw) request.headers = { Accept: "application/vnd.github.raw+json" }
-  const result = await request.load()
-  if (request.response.statusCode !== 200) throw Error("GitHub에서 Cutz Test를 받지 못했습니다.")
-  return result
+// GitHub API의 익명 요청 한도와 별개로 원본을 먼저 받는다. 두 경로 모두 같은 서명과 해시를 검사한다.
+async function get(label: string, path: string, fallback: string) {
+  const errors: string[] = []
+  for (const [host, url] of [["원본", raw + path], ["API", api + fallback]]) {
+    const request = new Request(url)
+    request.timeoutInterval = 15
+    request.onRedirect = () => null
+    request.headers = {
+      "User-Agent": "Cutz-Test",
+      "Cache-Control": "no-cache",
+      Accept: host === "API" ? "application/vnd.github.raw+json" : "*/*",
+    }
+    try {
+      const data = await request.load()
+      const status = Number(request.response.statusCode)
+      if (status === 200) return data
+      errors.push(host + " HTTP " + status)
+    } catch {
+      errors.push(host + " 연결 실패")
+    }
+  }
+  throw Error(label + " 다운로드 실패 · " + errors.join(" / "))
 }
 
 function folder() {
@@ -69,7 +83,8 @@ export async function install() {
     if (await prompt.presentAlert() !== 0) return
   }
 
-  const manifest = JSON.parse((await get(catalog)).toRawString("UTF-8") ?? "null")
+  const descriptor = await get("설치 정보", "manager.json?t=" + Date.now(), "contents/install/manager.json?ref=main")
+  const manifest = JSON.parse(descriptor.toRawString("UTF-8") ?? "null")
   const { blob, bytes, sha256, signature } = manifest ?? {}
   const invalid = "Cutz Test 설치 파일을 확인할 수 없습니다."
   if (
@@ -83,7 +98,7 @@ export async function install() {
   if (!pub || !sig || !verifier(new Uint8Array(pub.getBytes()))(new Uint8Array(msg.getBytes()), new Uint8Array(sig.getBytes())))
     throw Error(invalid)
 
-  const file = await get(blobs + blob, true)
+  const file = await get(name, "Cutz%20Test.js?blob=" + blob, "git/blobs/" + blob)
   function check(data: Data | null) {
     if (!data) throw Error(invalid)
     const buffer = new Uint8Array(data.getBytes())

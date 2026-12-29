@@ -3,11 +3,13 @@
 iPhone과 iPad용 테스트판 `0.0.1`입니다. 처음 설치할 때 인터넷 연결이 필요합니다.
 
 1. [Scriptable](https://apps.apple.com/kr/app/scriptable/id1405459188)을 설치하고 한 번 엽니다.
-2. [Cutz Manager 단축어 추가](https://www.icloud.com/shortcuts/4395419c72e4481e94e1cff9020c342c)를 열고 동작을 확인한 뒤 **단축어 추가**를 누릅니다. 이전 Manager가 있다면 이름을 바꿔 보관하세요.
+2. [Cutz Manager 단축어 추가](https://www.icloud.com/shortcuts/e3506bd5f24a45aabc499ece29ae2865)를 열고 동작을 확인한 뒤 **단축어 추가**를 누릅니다. 이전 Manager가 있다면 이름을 바꿔 보관하세요.
 3. 단축어 앱에서 **Cutz Manager**를 실행합니다. Scriptable 열기와 GitHub 접근을 허용합니다. 단축어가 서명과 파일 내용을 확인한 뒤 Scriptable에 `Cutz Test`를 저장합니다.
 4. **Manager 설치**를 누릅니다. 다음부터 **Cutz Manager**는 기기에 저장된 `Cutz Test`를 엽니다. 설치한 모듈은 오프라인에서도 사용할 수 있습니다.
 
 이전 두 공개 테스트판의 `Cutz Test`를 감지하면 **백업 후 설치**와 **기존 버전 열기** 중 선택합니다. 백업 파일은 같은 폴더의 `Cutz Test-….js.backup`입니다. 새 설치본에서는 Manager와 모듈 설치를 다시 승인합니다. 기존 Apple 단축어는 유지하세요.
+
+다운로드에 실패하면 표시된 단계(**설치 정보** 또는 **Cutz Test.js**)와 원본·API의 HTTP 코드를 확인하세요. 단축어가 GitHub 원본과 API에 모두 접속할 수 있어야 두 경로를 시도할 수 있습니다. 이전 단축어에서 ‘GitHub에서 Cutz Test를 받지 못했습니다.’만 보이면 위 링크로 새 **Cutz Manager**를 추가하세요.
 
 직접 수정했거나 식별할 수 없는 `Cutz Test`는 그대로 열립니다. 새로 설치하려면 기존 스크립트 이름을 바꿔 보관한 뒤 **Cutz Manager**를 다시 실행하세요.
 
@@ -34,12 +36,12 @@ iPhone과 iPad용 테스트판 `0.0.1`입니다. 처음 설치할 때 인터넷 
 const local = FileManager.local()
 const fm = local.isFileStoredIniCloud(module.filename) ? FileManager.iCloud() : local
 const path = fm.joinPath(fm.documentsDirectory(), "Cutz Test.js")
-const blob = "a90fafc0b022c8ff945b1262e4cec66d470c3d39"
+const blob = "f1c30972f754f8414cc72868911c1f5204b9c89a"
 const req = new Request("https://api.github.com/repos/movingwoo/cutz/git/blobs/" + blob)
 req.headers = { Accept: "application/vnd.github.raw+json" }
 req.onRedirect = () => null
 const data = await req.load()
-if (req.response.statusCode !== 200 || data.getBytes().length !== 670060)
+if (req.response.statusCode !== 200 || data.getBytes().length !== 670268)
   throw Error("Cutz Test를 받지 못했습니다.")
 if (fm.fileExists(path)) throw Error("Cutz Test가 이미 있습니다.")
 fm.write(path, data)

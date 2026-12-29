@@ -24,7 +24,7 @@ async function read(path: string) {
     request.timeoutInterval = 15
     request.onRedirect = () => null
     request.headers = {
-      "User-Agent": "Cutz-Test",
+      "User-Agent": "Cutz-Core",
       "Cache-Control": "no-cache",
       Accept: label === "API" ? "application/vnd.github.raw+json" : "*/*",
     }
@@ -44,8 +44,19 @@ async function read(path: string) {
 export function devUpdates(p: Platform): NonNullable<ReleaseSource["devUpdates"]> {
   return {
     async readRegistry() {
-      const data = parse(p, await read("registry.json"))
-      ensure(record(data) && typeof data.registry === "string" && typeof data.signature === "string")
+      const envelope = parse(p, await read("registry.json"))
+      ensure(record(envelope))
+      let data = envelope
+      // 목록 선택 후에도 공통 inspect에서 서명, 설치 경로와 단축어 일치를 다시 검사한다.
+      if (record(envelope.compatible)) {
+        const bytes = p.source.baseRegistry?.("v0.0.1")
+        ensure(bytes && digest(bytes) === p.moduleBase)
+        const base = parse(p, bytes)
+        ensure(record(base) && Array.isArray(base.shortcuts))
+        const match = envelope.compatible[digest(p.encode(JSON.stringify(base.shortcuts)))]
+        if (record(match)) data = match
+      }
+      ensure(typeof data.registry === "string" && typeof data.signature === "string")
       ensure(/^[A-Za-z0-9+/]{86}==$/.test(data.signature))
       const signature = Data.fromBase64String(data.signature)
       ensure(signature)

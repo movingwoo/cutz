@@ -1,6 +1,6 @@
 # Cutz Manager 기기별 시험과 복구
 
-기본 설치는 [Cutz Test 설치](../install/README.md)를 따른다. 개발용 Manager, 모듈과 단축어는 모두 `0.0.1`이다. [사전 점검용 코드](Cutz-Probe.js)와 Manager의 저장 폴더는 분리돼 있다.
+기본 설치는 [Cutz Core 설치](../install/README.md)를 따른다. 개발용 Manager, 모듈과 단축어는 모두 `0.0.1`이다. [사전 점검용 코드](Cutz-Probe.js)와 Manager의 저장 폴더는 분리돼 있다.
 
 ## 서명한 Apple 단축어 확인
 
@@ -8,13 +8,14 @@
 
 | 동작 | 확인할 결과 |
 | --- | --- |
-| Scriptable을 설치한 뒤 [Cutz Manager](https://www.icloud.com/shortcuts/e3506bd5f24a45aabc499ece29ae2865)를 추가하고 실행한다. | 기존 `Cutz Test`가 없으면 설치본을 받아 저장한다. **Manager 설치** 승인 후 **Cutz Manager** 제목과 **둘러보기**, **내 단축어**, **업데이트**, **설정**만 보인다. |
-| 다운로드한 스크립트가 기기에 있는 상태에서 네트워크를 끄고 다시 실행한다. | GitHub 접근과 설치 안내 없이 기본 메뉴가 보인다. |
-| 이전 공개 테스트판에서 **기존 버전 열기**를 누른 뒤 다음 실행에서 **백업 후 설치**를 선택한다. | 처음에는 기존 스크립트를 유지한다. 승인 후에는 백업이 남고 새 버전에서 설치를 다시 승인한다. 직접 수정한 스크립트는 변경하지 않는다. |
-| Safari에서 `scriptable:///run/Cutz%20Test?menu=web`을 연다. | 네 탭이 보이는지 확인한다. 2분간 탭 이동과 대기를 섞어 화면 유지 여부를 기록한다. 닫고 다시 실행하면 기본 메뉴가 열린다. |
+| Scriptable을 설치한 뒤 [Cutz Manager](signed/dev/cutz-manager.shortcut)를 추가하고 실행한다. | 서명된 `Cutz Core`를 저장한다. **Manager 설치** 승인 후 **Cutz Manager** 제목과 **둘러보기**, **내 단축어**, **업데이트**, **설정**만 보인다. |
+| 같은 버전에서 단축어를 다시 실행한 뒤 네트워크를 끄고 한 번 더 실행한다. | 최신 버전이면 설치 정보만 확인한다. 오프라인에서는 연결 시도 후 기존 파일로 기본 메뉴가 보인다. |
+| 이전 공개판 `Cutz Test`와 소라고둥이 있는 기기에서 새 **Cutz Manager** 단축어를 실행한다. | 새 Core가 설치되고 기존 스크립트의 백업과 호환용 사본이 남는다. 기존 단축어와 **Run Script** 자동화가 업데이트 확인 없이 실행된다. |
+| Core의 다음 서명본이 게시된 뒤 **Cutz Manager**를 실행한다. | 새 파일과 `Cutz Core.js.backup`이 남는다. 기존 모듈과 설정은 유지된다. Manager와 모듈 JS는 승인 후 갱신된다. |
+| Safari에서 `scriptable:///run/Cutz%20Core?menu=web`을 연다. | 네 탭이 보이는지 확인한다. 2분간 탭 이동과 대기를 섞어 화면 유지 여부를 기록한다. 닫고 다시 실행하면 기본 메뉴가 열린다. |
 | 등록된 모듈이 없는 상태에서 **둘러보기**를 연다. | **등록된 모듈이 없습니다.** 안내가 보인다. 관리 도구와 공통 실행기는 숨겨진다. |
 | **내 단축어**, **업데이트**, **설정**을 차례로 연다. | 첫 설치에서는 추가한 항목이 없다는 안내가 보인다. 공개 테스트판은 업데이트에서 **GitHub 업데이트 확인**을 제공한다. 설정에는 **설치 상태 점검**과 **Manager 복구**만 표시된다. |
-| Safari에서 `scriptable:///run/Cutz%20Test?menu=tools`를 열어 **Cutz 목록 확인**을 추가하고 **이름 확인**을 누른다. | 이름만 대조한다. 실제 내용과 ID는 편집기에서 확인한다. |
+| Safari에서 `scriptable:///run/Cutz%20Core?menu=tools`를 열어 **Cutz 목록 확인**을 추가하고 **이름 확인**을 누른다. | 이름만 대조한다. 실제 내용과 ID는 편집기에서 확인한다. |
 
 공개 테스트판은 [GitHub 업데이트 확인](../install/README.md#github에서-업데이트하기)으로 목록을 불러온다. 직접 빌드한 [iCloud 개발 모듈](../scripts/README.md#js-모듈-작업)은 위 관리 도구에서 **개발 모듈 가져오기**를 선택한다.
 
@@ -26,6 +27,9 @@
 | 다시 받아 파일 앱에서 열고 가져오기 질문에 복사한 ID를 붙여넣는다. | 단축어 추가를 취소하면 **추가 확인 필요**로 남는다. **추가 대기 취소**로 대기만 해제된다. |
 | 같은 파일을 열어 표시된 이름으로 추가하고 Manager에서 추가 확인과 설치를 승인한다. | 단축어 앱에서 해당 기능만 실행된다. |
 | 다른 모듈이 있다면 별도 항목으로 추가한 뒤 번갈아 실행한다. | 첫 텍스트 동작의 ID가 서로 다르고 각 모듈의 설정과 실행 결과가 구별된다. |
+| [주사위 굴리기](../src/automations/roll-dice/README.md)를 오프라인으로 열고 d20을 1개 추가한다. 닫은 뒤 다시 열어 같은 구성으로 굴린다. | 처음 닫을 때는 결과가 없다. 다시 열면 기본값은 d6 2개다. d20 추가 후 세 눈과 합계가 한 번만 표시된다. |
+| **동작 줄이기**를 켜고 **Manager에서 실행**에서 20개를 선택한다. | 21번째 선택이 막히고 굴리면 곧바로 각 눈과 합계를 보여 준다. |
+| **Run Script**로 `roll-dice`에 `{"d6":2,"d20":1}`을 전달한다. | 입력창 없이 `sides`가 `[6,6,20]`이고 `rolls`의 합이 `total`과 같다. |
 | [모듈만 업데이트](../scripts/README.md) 후 이전 버전을 복원한다. | 단축어 추가 화면이 다시 열리지 않는다. 설정과 다른 모듈을 유지한다. |
 | **단축어 앱에서 편집**으로 이름을 바꾸고 이름 확인을 반복한다. | 이름 미확인으로 표시되고 기존 확인 기록은 남는다. 원래 이름을 복원한다. |
 | **추가 상태 초기화**를 누른다. | 해당 Apple 단축어와 JS는 각각 남는다. **추가됨**으로 기록을 다시 만들 수 있다. |
@@ -36,7 +40,7 @@
 
 1. Mac에서 `npm run build`를 실행한다.
 2. Finder에서 `dist/dev/CutzDev` 폴더를 iCloud Drive의 **Scriptable** 폴더 안에 복사한다. `Scriptable/CutzDev/index.json`과 `v0.0.1` 폴더가 보여야 한다. `.cutz/`는 보내지 않는다.
-3. `pbcopy < dist/dev/bootstrap.js`로 복사한 코드를 Scriptable의 **Cutz Test**에 넣는다. 첫 실행에서 `v0.0.1`을 선택하고 Manager를 설치한다. 같은 파일을 다시 가져오려면 Safari에서 `scriptable:///run/Cutz%20Test?menu=tools`를 열고 **개발 파일 가져오기**를 누른다.
+3. 공개판과 별도로 시험한다. 기존 **Cutz Core**가 있다면 먼저 다른 이름으로 보관한다. `pbcopy < dist/dev/bootstrap.js`로 복사한 코드를 Scriptable의 **Cutz Core**에 넣는다. 첫 실행에서 `v0.0.1`을 선택하고 Manager를 설치한다. 같은 파일을 다시 가져오려면 Safari에서 `scriptable:///run/Cutz%20Core?menu=tools`를 열고 **개발 파일 가져오기**를 누른다.
 4. 가져온 뒤에는 기기의 로컬 사본이 사용된다. 목록이 바뀌면 같은 빌드에서 만든 `bootstrap.js`와 `CutzDev` 폴더를 함께 교체한다. 이전 시험 데이터는 보존되며 새 목록의 Manager와 모듈은 따로 설치한다.
 
 반복 개발 시 동기화를 원하면 Mac에서 Scriptable 폴더의 실제 경로를 지정한다. 아래 `/path/to/Scriptable`은 Finder에서 확인한 폴더 경로로 바꾼다. 이 옵션을 사용하면 빌드할 때 해당 폴더 안의 `CutzDev`로 서명한 파일과 목록이 복사된다.
@@ -68,30 +72,30 @@ CUTZ_SYNC_DIR="/path/to/Scriptable" npm run dev
 
 ### 설치 뒤 검은 화면이 뜰 때
 
-1. 이전 빌드에서 검은 화면을 닫고 Safari 주소창에 `scriptable:///run/Cutz%20Test?menu=basic`을 입력한다. **Cutz Manager · 기본 메뉴**가 열리면 **설정**에서 **설치 상태 점검**을 선택한다.
-2. 위 주소로 기본 메뉴가 열리는 빌드는 **Cutz Test**의 마지막 줄 `await CutzBootstrap.start()`를 `await CutzBootstrap.start(true)`로 바꿔 저장하면 매번 기본 메뉴로 열린다. 기존 단축어와 설치 정보는 유지한다.
-3. 새 `standalone.js`는 처음부터 기본 메뉴로 열린다. Safari에서 `scriptable:///run/Cutz%20Test?menu=web`을 연 경우에만 WebView로 관리 화면을 표시한다. 준비와 첫 표시를 각각 최대 5초간 확인한다. 이미 열린 화면이 멈추면 먼저 닫는다. 실행이 끝났다면 Manager를 다시 실행한다. `basic.js`에서는 탭 화면 선택을 생략한다.
+1. 이전 빌드에서 검은 화면을 닫고 Safari 주소창에 `scriptable:///run/Cutz%20Core?menu=basic`을 입력한다. **Cutz Manager · 기본 메뉴**가 열리면 **설정**에서 **설치 상태 점검**을 선택한다.
+2. 공개 개발판의 **Cutz Core**는 직접 편집하면 서명이 일치하지 않아 자동 갱신이 중단된다. 로컬 빌드는 Scriptable에서 직접 연다.
+3. 새 `standalone.js`는 처음부터 기본 메뉴로 열린다. Safari에서 `scriptable:///run/Cutz%20Core?menu=web`을 연 경우에만 WebView로 관리 화면을 표시한다. 준비와 첫 표시를 각각 최대 5초간 확인한다. 이미 열린 화면이 멈추면 먼저 닫는다. 실행이 끝났다면 Manager를 다시 실행한다. `basic.js`에서는 탭 화면 선택을 생략한다.
 4. 기본 메뉴의 **둘러보기**에서 등록한 모듈이나 빈 목록 안내가 보이는지 확인한다. 등록된 모듈은 **받기**로 설치를 진행한다.
 
 ### 시간이 지나면 관리 메뉴가 사라질 때
 
-1. Scriptable에서 **Cutz Test**를 직접 실행한다. 평소 사라지는 시간보다 오래 둔 뒤 **둘러보기**와 **설정**을 번갈아 누른다. 단축어 앱에서 새 **Cutz Manager**를 열었을 때와 비교한다.
-2. 기존 **Cutz Dev**가 **Run Script**를 통해 관리 화면을 열고 있다면 `Cutz Manager.shortcut`을 사용한다. [Scriptable의 실행 URL](https://scriptable.app/docs/reference/urlscheme/)인 `scriptable:///run/Cutz%20Test`로 앱을 직접 연다. 스크립트 이름과 공백을 확인한다.
+1. Scriptable에서 **Cutz Core**를 직접 실행한다. 평소 사라지는 시간보다 오래 둔 뒤 **둘러보기**와 **설정**을 번갈아 누른다. 단축어 앱에서 새 **Cutz Manager**를 열었을 때와 비교한다.
+2. 기존 **Cutz Dev**가 **Run Script**를 통해 관리 화면을 열고 있다면 `Cutz Manager.shortcut`을 사용한다. [Scriptable의 실행 URL](https://scriptable.app/docs/reference/urlscheme/)인 `scriptable:///run/Cutz%20Core`로 앱을 직접 연다. 스크립트 이름과 공백을 확인한다.
 3. 실행 결과를 받아야 하는 자동화는 기존 **Run Script** 동작을 유지한다. [Allow Long Running](https://apps.apple.com/kr/app/scriptable/id1405459188)은 iOS 27 이상의 백그라운드 실행 시간을 늘리는 옵션이다.
 4. 앱에서도 닫힌다면 편집기에서 실행해 마지막 화면, 경과 시간과 콘솔 오류 유무를 기록한다. 첫 화면에서 아무것도 누르지 않아도 닫히는지, 메뉴를 옮길 때만 닫히는지 구분한다.
 
 ### 설치 오류
 
-**Manager 설치**를 누른 뒤 실패하고 다시 열었을 때 **Cutz 시작하기**가 반복되면 설치한 Manager가 활성화되지 않은 상태다. 단독 실행 파일을 사용 중이라면 [Cutz Test 설치](../install/README.md)에 따라 최신 빌드의 `standalone.js`로 재시도한다. **실행 파일 이동**, **실행 파일 불러오기**, **설치 상태 저장** 등 오류에 나온 단계와 버전을 함께 기록한다. 이 증상만으로 저장소를 초기화할 필요는 없다.
+**Manager 설치**를 누른 뒤 실패하고 다시 열었을 때 **Cutz 시작하기**가 반복되면 설치한 Manager가 활성화되지 않은 상태다. 단독 실행 파일을 사용 중이라면 [Cutz Core 설치](../install/README.md)에 따라 최신 빌드의 `standalone.js`로 재시도한다. **실행 파일 이동**, **실행 파일 불러오기**, **설치 상태 저장** 등 오류에 나온 단계와 버전을 함께 기록한다. 이 증상만으로 저장소를 초기화할 필요는 없다.
 
-초기 `0.0.1`에서 **설치 상태 저장 실패 · Error · 8행 913열**이 표시된 경우에는 기존 `state.json`이 있는 경로로 파일을 이동하는 과정에서 같은 오류가 재현됐다. 최신 `standalone.js`를 **Cutz Test**에 덮어쓰고 다시 설치한다. 단축어 설정과 기기 파일은 유지한다. 수정 후에도 버전은 `0.0.1`이다.
+초기 `0.0.1`에서 **설치 상태 저장 실패 · Error · 8행 913열**이 표시된 경우에는 기존 `state.json`이 있는 경로로 파일을 이동하는 과정에서 같은 오류가 재현됐다. 새 **Cutz Manager** 단축어를 실행해 **Cutz Core**를 설치한다. 단축어 설정과 기기 파일은 유지한다. 수정 후에도 버전은 `0.0.1`이다.
 
 | 결과 | 조치 |
 | --- | --- |
 | `SETUP_REQUIRED` | 입력 없이 직접 열어 출처와 버전을 승인한다. |
 | `NOT_INSTALLED` | 단축어와 ID를 확인한 다음 해당 항목에서 **추가됨** 또는 **연결**을 누른다. |
 | `INVALID_INPUT` | JSON 텍스트를 사전으로 변환했는지, 숫자·필드·공백을 확인한다. |
-| `INCOMPATIBLE` | 필요한 Manager와 모듈 API를 확인한다. 시작 코드 버전이 맞지 않으면 Scriptable에 저장한 코드를 교체한다. |
+| `INCOMPATIBLE` | 필요한 Manager와 모듈 API를 확인한다. 개발판의 시작 코드는 새 **Cutz Manager** 단축어로 갱신한다. |
 | `BUSY` | 기존 실행이 끝난 뒤 다시 확인한다. 강제 종료 후에도 계속되면 모든 Cutz 호출을 멈추고 직접 열어 잠금 해제를 승인한다. |
 | `VERIFY_FAILED` | 손상된 모듈은 **내 단축어**에서 복원하거나 재설치한다. Manager가 손상됐다면 입력 없이 열면 시작 코드의 복구 메뉴가 나온다. |
 | `RUN_FAILED` | 작업 일부가 이미 수행됐을 수 있다. 결과와 실행 기록을 먼저 확인한다. |

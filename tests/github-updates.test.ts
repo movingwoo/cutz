@@ -24,6 +24,13 @@ test("공개 테스트용 GitHub 목록과 모든 실행 파일이 단축어의 
   const registry: unknown = JSON.parse(envelope.registry)
   validateRegistry(registry)
   assert.equal(registry.devUpdate, 1)
+  for (const [hash, content] of Object.entries<{registry: string; signature: string}>(envelope.compatible ?? {})) {
+    assert.ok(verifier(decodeBase64(testInstallerKey))(Buffer.from(content.registry), decodeBase64(content.signature)))
+    const compatible: unknown = JSON.parse(content.registry)
+    validateRegistry(compatible)
+    assert.equal(hash, digest(Buffer.from(JSON.stringify(compatible.shortcuts))))
+    assert.deepEqual(compatible, { ...registry, shortcuts: compatible.shortcuts })
+  }
   for (const item of [registry.manager, ...registry.modules])
     verifyFile(await readFile("install/updates/" + item.sha256 + ".js"), item)
 })
@@ -34,6 +41,9 @@ test("GitHub 모듈 한 개만 갱신하면 Manager와 다른 모듈, 기존 JS�
   const key = temporaryKey()
   const dir = join(root, "updates"), assets = join(root, "assets")
   const base = await writeDev(root, key, await testSources(root, 1), [])
+  const earlier = structuredClone(base)
+  earlier.shortcuts![0].changes = "이전 실행기"
+  await writeDevUpdates(dir, earlier, key, join(root, "CutzDev", base.tag))
   const first = await writeDevUpdates(dir, base, key, join(root, "CutzDev", base.tag))
   const id = "test-text"
   const selected = await moduleFiles(root, key, assets, first.revision + 1, id, await testSources(root))
@@ -41,6 +51,9 @@ test("GitHub 모듈 한 개만 갱신하면 Manager와 다른 모듈, 기존 JS�
   assert.ok(second.revision > first.revision)
   assert.deepEqual(second.manager, first.manager)
   assert.deepEqual(second.shortcuts, first.shortcuts)
+  const envelope = JSON.parse(await readFile(join(dir, "registry.json"), "utf8"))
+  const entry = envelope.compatible[digest(Buffer.from(JSON.stringify(earlier.shortcuts)))]
+  assert.deepEqual(JSON.parse(entry.registry), { ...second, shortcuts: earlier.shortcuts })
   assert.deepEqual(second.modules.filter(m => m.id !== id), first.modules.filter(m => m.id !== id))
   const next = second.modules.find(m => m.id === id)!
   assert.notEqual(next.sha256, first.modules.find(m => m.id === id)!.sha256)
@@ -96,7 +109,7 @@ test("GitHub에서 서명된 개발판을 확인하고 개별 승인, 모두 업
     }
     Request.prototype.load=async function(){
       check(!files.has("/library/CutzDev/${hash}/state.lock"),"no lock during download")
-      check(this.onRedirect()===null && this.headers["User-Agent"]==="Cutz-Test","fixed host")
+      check(this.onRedirect()===null && this.headers["User-Agent"]==="Cutz-Core","fixed host")
       const name=this.url.split("?")[0].split("/").at(-1)
       requests.push(name)
       if(offline)throw Error("offline")
@@ -172,6 +185,7 @@ test("이전 테스트판에서 첫 Manager 업데이트를 취소하거나 실�
   const previous = await writeDev(root, key, await testSources(root, 1))
   const old = join(root, "CutzDev", previous.tag)
   delete previous.manager.githubUpdates
+  previous.shortcuts![0].changes = "Cutz Test에서 실행"
   // 예전 Manager는 moduleBase가 있으면 최초 목록 외에는 거부한다.
   // 복원 후에는 검증을 맡은 시작 코드에서 구형 Manager에 전달한 목록을 확인한다.
   const original = Buffer.concat([await readFile(join(old, previous.manager.asset)), Buffer.from(`
@@ -198,6 +212,7 @@ test("이전 테스트판에서 첫 Manager 업데이트를 취소하거나 실�
   const base = await writeDev(dir, key, await testSources(root), [digest(registry)])
   const current = await readFile(join(dir, "standalone.js"), "utf8")
   const out = join(root, "updates")
+  await writeDevUpdates(out, { ...base, shortcuts: previous.shortcuts }, key, join(dir, "CutzDev", base.tag))
   const updates = await writeDevUpdates(out, base, key, join(dir, "CutzDev", base.tag))
   const manifest = await readFile(join(out, "registry.json"), "base64")
   const js = await readFile(join(out, updates.manager.sha256 + ".js"), "base64")

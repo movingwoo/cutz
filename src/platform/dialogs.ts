@@ -2,7 +2,8 @@ import type { Dialogs } from "../core/contracts.ts"
 import { ensure } from "../core/errors.ts"
 import { inRange } from "../core/validation.ts"
 import { imagePage } from "./image.ts"
-import { duringStartup } from "./web.ts"
+import { nativeQuantities } from "../manager/ui/forms.ts"
+import { duringStartup, presentQuantities } from "./web.ts"
 
 function dialog(title: string, message: string) {
   const alert = new Alert()
@@ -39,6 +40,10 @@ export const dialogs: Dialogs = {
     const alert = dialog(title, message)
     alert.addAction("확인")
     await alert.presentAlert()
+  },
+  async quantities(prompt) {
+    if (typeof WebView === "undefined") return nativeQuantities(dialogs, prompt)
+    return presentQuantities(dialogs, prompt)
   },
   async number(title, field, value) {
     while (true) {

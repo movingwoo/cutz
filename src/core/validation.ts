@@ -4,6 +4,7 @@ import type {
   ManagerRequest,
   Manifest,
   NumberField,
+  QuantityPicker,
   Registry,
   ManagerInfo,
   ModuleInfo,
@@ -87,10 +88,28 @@ export function validFields(fields: NumberField[] = [], data: Dictionary): boole
   return Object.keys(data).length === fields.length && fields.every((f) => inRange(data[f.key], f))
 }
 
+// 수량 하나만 보내면 기본 종류로 해석한다. 종류별 수량을 보낸 경우 빠진 종류는 0개다.
+export function quantityCounts(
+  field: Pick<NumberField, "key" | "min" | "max">, picker: QuantityPicker, input: Dictionary
+) {
+  const entries = Object.entries(input)
+  const counts: Record<string, number> = {}
+  let total = 0
+  for (const [key, value] of entries) {
+    const option = entries.length === 1 && key === field.key ? picker.initial : key
+    if (!picker.options.includes(option) || !positive(value)) return undefined
+    counts[option] = value
+    total += value
+  }
+  return total >= field.min && total <= field.max ? counts : undefined
+}
+
 export function validateInput(info: Manifest, input: Dictionary, source: "id" | "dictionary") {
   if (source === "id") ensure(info.input === "none", "INVALID_INPUT")
   if (info.input === "text") {
     ensure(Object.keys(input).length === 1 && typeof input.text === "string" && input.text.trim(), "INVALID_INPUT")
+  } else if (info.quantityPicker) {
+    ensure(quantityCounts(info.inputFields![0], info.quantityPicker, input), "INVALID_INPUT")
   } else {
     ensure(validFields(info.inputFields, input), "INVALID_INPUT")
   }
@@ -137,6 +156,15 @@ export function validateManifest(m: unknown): asserts m is Manifest {
     fields(m.inputFields)
     ensure(Array.isArray(m.inputFields) && m.inputFields.length > 0)
   } else ensure(m.inputFields === undefined)
+  if (m.quantityPicker !== undefined) {
+    const picker = m.quantityPicker
+    ensure(Array.isArray(m.inputFields) && m.inputFields.length === 1 && m.launch === undefined)
+    const field = m.inputFields[0]
+    ensure(positive(field.min) && positive(field.max) && positive(field.default))
+    ensure(record(picker) && Array.isArray(picker.options) && text(picker.action))
+    ensure(picker.options.every(isId) && unique(picker.options) && !picker.options.includes(field.key))
+    ensure(text(picker.initial) && picker.options.includes(picker.initial))
+  }
   if (m.launch !== undefined) {
     ensure(m.launch === "copy-text" || m.launch === "battery-notification")
     if (m.launch === "copy-text") ensure(m.input === "text")

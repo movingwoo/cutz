@@ -68,7 +68,7 @@ async function dashboardScenario(fixture) {
   args.queryParameters = { menu: "web" }
   await call(undefined)
   args.queryParameters = {}
-  verifyCondition(!saved.length && /^https:\/\/www\.icloud\.com\/shortcuts\/[0-9a-f]{32}$/.test(opened.shift()), "Manager iCloud 링크")
+  verifyCondition(saved.join() === name + ".shortcut", "현재 Manager 서명 파일")
   verifyCondition(opened[0] === "shortcuts://open-shortcut?name=" + encodeURIComponent(name), "편집")
   verifyCondition(
     synced && responses.includes("설치 상태 점검") && !responses.includes("작업을 완료하지 못했습니다"),

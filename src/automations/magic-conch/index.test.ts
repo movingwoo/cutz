@@ -45,6 +45,7 @@ test("각 1/4 구간에서 원본 JPEG 한 장과 해당 대사만 선택한다"
       assert.deepEqual(data, { index: position + 1, text })
       assert.equal(images.length, 1)
       assert.equal(images[0].hideTitle, true)
+      assert.ok("jpeg" in images[0])
       assert.equal(createHash("sha256").update(images[0].jpeg, "base64").digest("hex"), hash)
     }
   }
@@ -67,15 +68,16 @@ test("설치한 단축어와 Manager에서 한 번만 표시하고 자동화에�
   const mock = await readFile("tests/fixtures/scriptable.js", "utf8")
   await runInNewContext(`${mock}
     async function runInline(){${bundle}}
-    const opened=[], Safari={open:url=>opened.push(url)},DocumentPicker={}
+    const saved=[], copied=[], Safari={open(){throw Error("이전 링크")}}
+    const DocumentPicker={exportData:async(_,file)=>{saved.push(file);return [file]}}
+    const Pasteboard={copyString:value=>copied.push(value)}
     const id="magic-conch",name="Cutz 마법의 소라고둥"
     const request={schema:1,op:"run",id,input:{text:"개인 질문"}}
     ;(async()=>{
       await call(undefined,"둘러보기",name,"받기")
-      verifyCondition(opened.length===1 && opened[0]===link,"테스트용 iCloud 링크")
+      verifyCondition(saved.join()===name+".shortcut" && copied.join()===id,"새 실행기와 ID")
       verifyCondition((await call(request)).error.code==="NOT_INSTALLED","추가 확인 전 실행 금지")
       await call(undefined,"내 단축어",name,"추가 확인")
-      verifyCondition(!events.some(e=>e.includes("붙여넣") || e.includes("ID를")),"별도 ID 입력 없음")
       let draws=0, prompts=0, shown=0, cancel=false, failure=false
       Math.random=()=>{draws++;return 0.6}
       const alert=Alert.prototype.presentAlert
@@ -115,5 +117,5 @@ test("설치한 단축어와 Manager에서 한 번만 표시하고 자동화에�
         verifyCondition(!log.includes(request.input.text) && !log.includes("그래.") && !log.includes("/9j/"),"기록")
       }
     })()
-  `, { link: manifest.devICloudURL, decodeBase64: (text: string) => Array.from(Buffer.from(text, "base64")) })
+  `, { decodeBase64: (text: string) => Array.from(Buffer.from(text, "base64")) })
 })

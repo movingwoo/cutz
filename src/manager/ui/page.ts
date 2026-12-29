@@ -1,4 +1,5 @@
 import { imageRenderer } from "../../platform/image.ts"
+import { quantityRenderer } from "../../platform/quantities.ts"
 
 // 목록의 문자열은 textContent로만 표시하고, 고정 아이콘에만 SVG 마크업을 사용한다.
 export const page = String.raw`<!doctype html>
@@ -89,6 +90,7 @@ nav .dot:after{position:absolute;width:7px;height:7px;border-radius:50%;backgrou
 <script>
 "use strict";
 ${imageRenderer}
+${quantityRenderer}
 const paths={
  grid:"M4 3h6v7H3V4zM14 3h6l1 1v6h-7zM3 14h7v7H4l-1-1zM14 14h7v6l-1 1h-6z",
  compass:"M22 12A10 10 0 1 1 2 12a10 10 0 0 1 20 0Zm-5-5-3 7-7 3 3-7z",
@@ -197,7 +199,7 @@ function showDetail(i){
    if(i.previous)add(box,"이전 파일 받기 · "+i.previous,"previous","history")
    if(i.found!=null||i.current)add(box,"추가 상태 초기화","forget","trash",true)
    root.append(box)
-   const note=i.kind==="standalone"?"추가 후에는 Scriptable 없이 실행됩니다.":"Scriptable에 저장한 ‘"+(data.dev?"Cutz Test":"Cutz")+"’를 엽니다."
+   const note=i.kind==="standalone"?"추가 후에는 Scriptable 없이 실행됩니다.":"Scriptable에 저장한 ‘"+(data.dev?"Cutz Core":"Cutz")+"’를 엽니다."
    root.append(el("p","note",note+" 단축어 자체는 단축어 앱에서 길게 눌러 삭제하세요."))
    if(i.template&&!i.linked)root.append(el("p","note",i.preconfigured
      ?"iCloud에서 단축어를 추가한 뒤 여기서 ‘추가 확인’을 누르세요. 이름과 ID는 설정되어 있습니다."
@@ -276,6 +278,14 @@ function draw(){
 }
 function promptUser(q){
  const form=el("div","dialog");form.setAttribute("role","dialog");form.setAttribute("aria-modal","true")
+ if(q.type==="quantities"){
+   form.setAttribute("aria-label",q.title)
+   form.style.padding="0"
+   form.style.maxHeight="none"
+   overlay.append(form)
+   showQuantities(form,q,send,true)
+   return
+ }
  if(q.type==="show"&&q.image?.hideTitle)form.setAttribute("aria-label",q.title)
  else form.append(el("h2","",q.title))
  if(q.type==="show"&&q.image){

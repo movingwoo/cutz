@@ -27,11 +27,14 @@ fs.mkdirSync(dir, { recursive: true })
     markup = html
     await page.setContent(html)
   }
-  const present = (fullscreen) => {
+  const present = (fullscreen, picker = false) => {
     opening = (async () => {
       assert.equal(fullscreen, false)
-      assert.ok(await page.locator("#app h1").isVisible())
-      assert.equal(await page.locator("nav button").count(), 4)
+      if (picker) assert.ok(await page.getByRole("dialog").isVisible())
+      else {
+        assert.ok(await page.locator("#app h1").isVisible())
+        assert.equal(await page.locator("nav button").count(), 4)
+      }
       // 표시 직전에 새 문서로 교체한다. 앱의 원본 HTML에는 비어 있는 컨테이너만 있다.
       await page.goto("about:blank")
       await page.setContent(markup)
@@ -175,7 +178,129 @@ fs.mkdirSync(dir, { recursive: true })
       await pick("Manager에서 실행")
       await modal("취소")
     }
+    const dice = modules.find((item) => item.id === "roll-dice")
+    if (dice) {
+      await pick("둘러보기")
+      await pick(dice.name)
+      await see("다이스 롤")
+      await pick("추가됨")
+      await modal("추가됨")
+      await modal("설치")
+      await modal("확인")
+      await pick("Manager에서 실행")
+      await modal("비우기")
+      assert.ok(await page.getByRole("button", { name: "굴리기", exact: true }).isDisabled())
+      await page.getByText("다른 종류", { exact: true }).click()
+      await modal("d19 늘리기")
+      await modal("취소")
+      await pick("Manager에서 실행")
+      await see("d6 × 2")
+      await modal("d6 줄이기")
+      await modal("d20 늘리기")
+      await page.emulateMedia({ reducedMotion: "reduce" })
+      await modal("굴리기")
+      const result = page.getByRole("dialog").locator("img")
+      await result.waitFor()
+      const svg = decodeURIComponent(await result.getAttribute("src"))
+      assert.match(svg, /<title>d6 · [1-6]<\/title>/)
+      assert.match(svg, /<title>d20 · \d+<\/title>/)
+      assert.doesNotMatch(svg, /@keyframes/)
+      assert.equal(await page.evaluate(() => document.body.scrollWidth <= innerWidth), true)
+      await screenshots("dice-manager")
+      await modal("확인")
+    }
     await finish()
+
+    if (dice) {
+      await page.goto("about:blank")
+      await page.setViewportSize({ width: 390, height: 780 })
+      await page.context().setOffline(true)
+      await page.emulateMedia({ reducedMotion: "no-preference" })
+      close = opening = undefined
+      tapped = true
+      const job = vm.runInNewContext(mock + `
+        async function runInline(){${read("dist/dev/standalone.js")}}
+        const Safari={}, DocumentPicker={}
+        WebView.prototype.loadHTML=load
+        WebView.prototype.present=present
+        WebView.prototype.evaluateJavaScript=evaluate
+        ;(async()=>{
+          await call(undefined,"둘러보기","주사위 굴리기","추가됨")
+          let draws=0
+          Math.random=()=>[2/6,4/6,.999][draws++]
+          args.queryParameters={cutz:"roll-dice"}
+          await call(undefined)
+          verifyCondition(draws===3 && !events.some(e=>e.includes("3 + 5 + 20")),"중복 실행과 표시 금지")
+        })()`, {
+        decodeBase64: (value) => Array.from(Buffer.from(value, "base64")),
+        load, present: full => present(full, true), evaluate,
+      })
+      await page.waitForFunction(() => window.cutzReply?.notify)
+      await modal("d20 늘리기")
+      await see("d6 × 2 + d20 × 1")
+      await screenshots("dice-picker")
+      const plus = page.getByRole("button", { name: "d20 늘리기" })
+      await plus.evaluate(button => { for (let i = 0; i < 20; i++) button.click() })
+      assert.ok(await plus.isDisabled())
+      await see("d6 × 2 + d20 × 18")
+      await page.getByRole("button", { name: "d20 줄이기" }).evaluate(button => {
+        for (let i = 0; i < 17; i++) button.click()
+      })
+      await page.getByRole("button", { name: "굴리기", exact: true }).evaluate(button => {
+        button.click()
+        button.click()
+      })
+      const result = page.getByRole("img", { name: "3 + 5 + 20 = 28", exact: true })
+      await result.waitFor()
+      assert.equal(await page.locator("img").count(), 1)
+      const svg = decodeURIComponent(await result.getAttribute("src"))
+      assert.match(svg, /@keyframes tumble/)
+      assert.deepEqual([...svg.matchAll(/<title>(.*?)<\/title>/g)].map(m => m[1]), ["d6 · 3", "d6 · 5", "d20 · 20"])
+      await page.waitForTimeout(1150)
+      await screenshots("dice-result")
+      close()
+      await job
+
+      // 미리보기에서는 Scriptable 대신 브라우저가 빌드한 모듈을 호출한다.
+      const { quantityPage } = await import("../src/platform/quantities.ts")
+      const code = read("dist/dev/CutzDev/v0.0.1/" + dice.asset)
+      const preview = quantityPage.replace("</body>", () => `<script>
+        const module={exports:{}};
+        ${code}
+        const promptData=${JSON.stringify({ title: dice.name, field: dice.inputFields[0], picker: dice.quantityPicker })}
+        function selectDice(){
+          window.Cutz.receive({type:"quantities",...promptData},input=>{
+            let image
+            const {text}=module.exports.run(input,{setImage:value=>image=value})
+            window.Cutz.receive({type:"show",title:promptData.title,message:text,image})
+            const back=document.createElement("button")
+            back.style="border:0;background:none;padding:16px;font:600 16px system-ui;color:#7aedd3;cursor:pointer"
+            back.textContent="다시 선택"
+            back.onclick=selectDice
+            document.querySelector("main").append(back)
+          })
+        }
+        selectDice()
+      </script></body>`)
+      fs.writeFileSync(dir + "/roll-dice.html", preview)
+      await page.goto("about:blank")
+      await page.setViewportSize({ width: 320, height: 568 })
+      await page.setContent(preview)
+      await modal("비우기")
+      await plus.evaluate(button => { for (let i = 0; i < 20; i++) button.click() })
+      await modal("굴리기")
+      const twenty = page.locator("img")
+      await twenty.waitFor()
+      const bounds = await twenty.boundingBox()
+      assert.ok(bounds.width >= 280 && bounds.height <= 568)
+      const [terms, total] = (await twenty.getAttribute("alt")).split(" = ")
+      const rolls = terms.split(" + ").map(Number)
+      assert.equal(rolls.length, 20)
+      assert.equal(rolls.reduce((a, b) => a + b), Number(total))
+      await pick("다시 선택")
+      await see("d6 × 2")
+      await page.context().setOffline(false)
+    }
 
     if (conch) {
       const { imagePage } = await import("../src/platform/image.ts")
@@ -221,7 +346,7 @@ fs.mkdirSync(dir, { recursive: true })
       assert.equal(await page.locator("img").count(), 0)
       await page.context().setOffline(false)
     }
-    const closePublic = await start(read("install/Cutz Test.js"))
+    const closePublic = await start(read("install/Cutz Core.js"))
     await pick("업데이트")
     await checkHeader()
     const count = downloads.length

@@ -2,8 +2,7 @@
   "revision": 1,
   "shortcuts": {
     "cutz-manager": {
-      "version": "0.1.0",
-      "devICloudURL": "https://www.icloud.com/shortcuts/e3506bd5f24a45aabc499ece29ae2865"
+      "version": "0.1.0"
     },
     "cutz-inventory": { "version": "0.1.0" },
     "cutz-module": { "version": "0.1.0" }

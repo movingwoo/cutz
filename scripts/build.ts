@@ -1,4 +1,4 @@
-import { createPrivateKey, type KeyObject } from "node:crypto"
+import { createHash, createPrivateKey, type KeyObject } from "node:crypto"
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -27,6 +27,10 @@ export async function writeDev(base: string, key: KeyObject, moduleRoot?: string
     await cp(join(target, file.asset), join(base, "Shortcuts", file.name + ".shortcut"))
   }
   const registry = await readFile(join(target, "registry.json"))
+  if (updateBases) {
+    const hash = createHash("sha256").update(registry).digest("hex")
+    updateBases = updateBases.filter(base => base !== hash)
+  }
   await writeFile(join(dir, "index.json"), json([current.tag]))
   const label = "Cutz Dev · 기기 내 서명된 개발 파일"
   await writeFile(join(base, "bootstrap.js"), await inline({ registry }, label, pub))

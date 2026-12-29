@@ -2,7 +2,7 @@ import { verify, type KeyObject } from "node:crypto"
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { Registry } from "../src/core/contracts.ts"
-import { verifyFile } from "../src/core/crypto.ts"
+import { digest, verifyFile } from "../src/core/crypto.ts"
 import { validateRegistry } from "../src/core/validation.ts"
 import { json, signedBytes } from "./pipeline.ts"
 
@@ -14,14 +14,18 @@ export async function writeDevUpdates(dir: string, base: Registry, key: KeyObjec
     if (error.code !== "ENOENT") throw error
   })
   let previous: Registry | undefined
+  const variants = new Map<string, Registry["shortcuts"]>()
   if (existing) {
-    const content = JSON.parse(existing)
-    if (!verify(null, Buffer.from(content.registry), key, Buffer.from(content.signature, "base64")))
-      throw Error("기존 GitHub 개발 목록의 서명이 다릅니다.")
-    const prior: unknown = JSON.parse(content.registry)
-    validateRegistry(prior)
-    if (!prior.devUpdate) throw Error("개발 업데이트 목록을 확인하세요.")
-    previous = prior
+    const envelope = JSON.parse(existing)
+    for (const content of [envelope, ...Object.values(envelope.compatible ?? {})]) {
+      if (!verify(null, Buffer.from(content.registry), key, Buffer.from(content.signature, "base64")))
+        throw Error("기존 GitHub 개발 목록의 서명이 다릅니다.")
+      const prior: unknown = JSON.parse(content.registry)
+      validateRegistry(prior)
+      if (!prior.devUpdate || !prior.shortcuts) throw Error("개발 업데이트 목록을 확인하세요.")
+      previous ??= prior
+      variants.set(JSON.stringify(prior.shortcuts), prior.shortcuts)
+    }
   }
   let catalog = base
   if (base.moduleBase) {
@@ -45,9 +49,14 @@ export async function writeDevUpdates(dir: string, base: Registry, key: KeyObjec
     if (selected) await writeFile(dest, bytes)
   }
   if (previous && json({ ...next, revision: previous.revision }) === json(previous)) return previous
-  const registry = json(next)
-  const signature = signedBytes(Buffer.from(registry), key).toString("base64")
-  await writeFile(path + ".tmp", json({ registry, signature }))
+  // 기존 기기의 Apple 실행기와 설치 기록은 유지한다. JS가 같은 목록을 실행기별로 따로 서명한다.
+  variants.delete(JSON.stringify(next.shortcuts))
+  function signed(shortcuts: Registry["shortcuts"]) {
+    const registry = json({ ...next, shortcuts })
+    return { registry, signature: signedBytes(Buffer.from(registry), key).toString("base64") }
+  }
+  const compatible = Object.fromEntries(Array.from(variants, ([text, shortcuts]) => [digest(Buffer.from(text)), signed(shortcuts)]))
+  await writeFile(path + ".tmp", json({ ...signed(next.shortcuts), ...(variants.size ? { compatible } : {}) }))
   await rename(path + ".tmp", path)
   return next
 }

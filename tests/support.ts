@@ -104,7 +104,7 @@ export function device(sample: Awaited<ReturnType<typeof fixtures>>) {
   }
   const p: Platform = {
     bootstrapApi: 1,
-    origin: "Cutz Test",
+    origin: "Cutz Core",
     storage: store,
     uuid: randomUUID,
     encode: bytes,

@@ -8,7 +8,7 @@ function showResultImage(host,image,message){
   style.textContent=[
     ":host{display:block;text-align:center;overflow:hidden;border-radius:22px}",
     "figure{position:relative;overflow:hidden;margin:0 auto;width:fit-content;max-width:100%;border-radius:22px}",
-    "img{display:block;width:auto;height:auto;max-width:100%;max-height:58vh}",
+    "img{display:block;width:auto;height:auto;max-width:100%;max-height:var(--image-height,58vh)}",
     "p{margin:0;padding:32px 8px;font-size:26px;font-weight:700}",
     image.css || "",
     "@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}figure::before,figure::after{content:none!important}}"
@@ -44,7 +44,12 @@ function showResultImage(host,image,message){
       requestAnimationFrame(()=>requestAnimationFrame(reveal))
     }catch{fail()}
   }
-  img.src="data:image/jpeg;base64,"+image.jpeg
+  if(image.svg){
+    // WebKit의 SVG 이미지에는 바깥 문서의 동작 줄이기 설정이 전달되지 않는다.
+    const animate=image.animation&&!matchMedia("(prefers-reduced-motion:reduce)").matches
+    const svg=animate?image.svg.replace("</svg>",()=>"<style>"+image.animation+"</style></svg>"):image.svg
+    img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg)
+  }else img.src="data:image/jpeg;base64,"+image.jpeg
 }
 `
 

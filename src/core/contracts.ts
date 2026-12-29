@@ -31,6 +31,17 @@ export interface NumberField {
   default?: number
 }
 
+export interface QuantityPicker {
+  options: string[]
+  initial: string
+  action: string
+}
+export interface QuantityPrompt {
+  title: string
+  field: NumberField
+  picker: QuantityPicker
+}
+
 export interface Manifest {
   id: string
   name: string
@@ -42,6 +53,7 @@ export interface Manifest {
   textDefault?: string
   launch?: "copy-text" | "battery-notification"
   inputFields?: NumberField[]
+  quantityPicker?: QuantityPicker
   settingsFields?: NumberField[]
   requiredApps: string[]
   permissions: string[]
@@ -136,6 +148,7 @@ export interface Dialogs {
   confirm(title: string, message: string, action: string, destructive?: boolean): Promise<boolean>
   show(title: string, message: string, image?: ResultImage): Promise<void>
   number(title: string, field: NumberField, value?: number): Promise<number | undefined>
+  quantities?(prompt: QuantityPrompt): Promise<{ input: Dictionary; show: Dialogs["show"] } | undefined>
   multiline(title: string, initial?: string): Promise<string | undefined>
 }
 export interface Dashboard {
@@ -180,8 +193,7 @@ export interface ManagerMain {
   (request: ManageRequest, services: ManagerServices): Promise<void>
   (request: RunRequest, services: ManagerServices): Promise<RunResult>
 }
-export interface ResultImage {
-  jpeg: string
+export type ResultImage = ({ jpeg: string } | { svg: string; animation?: string }) & {
   css?: string
   hideTitle?: boolean
 }

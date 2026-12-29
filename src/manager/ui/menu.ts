@@ -10,10 +10,11 @@ import { clearHistory, history } from "../logs.ts"
 import { reinstall, restoreModule } from "../recovery.ts"
 import { runInteractive } from "../runner.ts"
 import { updates } from "../updater.ts"
-import { form } from "./forms.ts"
+import { form, runQuantities } from "./forms.ts"
 import { shortcutList } from "../../core/shortcut-list.ts"
 
 export async function manual(p: ManagerServices, state: InstallState, item: ModuleInfo) {
+  if (item.quantityPicker) return runQuantities(p, item, state.generation)
   let input: Dictionary = {}
   if (item.input === "text") {
     const text = await p.ui.multiline(item.name, item.textDefault)

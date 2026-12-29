@@ -75,9 +75,10 @@ test("Apple 서명본 두 종류의 원본, 해시, 개발용 및 배포용 호�
     for (const { def } of signed) {
       const actions = workflow(def, dev).WFWorkflowActions
       const json = JSON.stringify(actions)
-      const url = "scriptable:///run/" + (dev ? "Cutz%20Test" : "Cutz")
+      const url = "scriptable:///run/" + (dev ? "Cutz%20Core" : "Cutz")
       assert.doesNotMatch(json, /test-text|test-value|입력 시험|설정 시험/)
       if (def.kind === "template") {
+        assert.doesNotMatch(json, /RunScriptInlineIntent|manager\.json|https?:/)
         const questions = workflow(def, dev).WFWorkflowImportQuestions
         assert.equal(questions.length, 1)
         assert.equal(JSON.parse(JSON.stringify(questions))[0].ActionIndex, 0)

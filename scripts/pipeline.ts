@@ -54,7 +54,7 @@ export const DEV_VERSION = "0.0.1"
 
 const defaultModuleRoot = "src/automations"
 
-// Cutz Test와 Cutz는 실행 URL이 다르다. 다른 환경의 링크를 대신 쓰지 않는다.
+// 개발용 Cutz Core와 배포용 Cutz는 실행 URL이 다르다. 다른 환경의 링크를 대신 쓰지 않는다.
 function shortcutLink(source: { devICloudURL?: unknown; iCloudURL?: unknown }, dev: boolean) {
   const { devICloudURL, iCloudURL } = source
   for (const url of [devICloudURL, iCloudURL]) {

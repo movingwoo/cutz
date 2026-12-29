@@ -4,7 +4,7 @@ import { ensure } from "../core/errors.ts"
 import { metadata } from "../core/registry.ts"
 import { currentState } from "../core/state.ts"
 import { isId } from "../core/validation.ts"
-import { form } from "../manager/ui/forms.ts"
+import { form, runQuantities } from "../manager/ui/forms.ts"
 
 // URL에는 고정된 기능 ID만 넣는다. 외부가 입력 본문이나 잔량을 지정할 수 없다.
 export async function launch(p: Platform, query: Record<string, string>) {
@@ -18,6 +18,7 @@ export async function launch(p: Platform, query: Record<string, string>) {
   const ref = state.modules[id]?.current
   if (!ref) return p.ui.show("Cutz", `Cutz Manager에서 ‘${id}’ 단축어의 추가를 확인하고 모듈을 먼저 설치하세요.`)
   const info = metadata(p, ref, id)
+  if (info.quantityPicker) return runQuantities(p, info, state.generation)
   const title = info.name
   let input: Dictionary = {}
   if (info.launch === "battery-notification") {

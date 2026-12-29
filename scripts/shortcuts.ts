@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { pathToFileURL } from "node:url"
 import { buildSync } from "esbuild"
+import { coreName } from "../src/bootstrap/test-installer.ts"
 
 export const definitions = [
   {
@@ -68,7 +69,7 @@ export function workflow(entry: Definition, dev: boolean) {
     WFSerializationType: "WFTextTokenString",
     Value: { string: prefix + "\uFFFC" + suffix, attachmentsByRange: { [`{${prefix.length}, 1}`]: output } },
   })
-  const target = "scriptable:///run/" + encodeURIComponent(dev ? "Cutz Test" : "Cutz")
+  const target = "scriptable:///run/" + encodeURIComponent(dev ? coreName : "Cutz")
   const questions: object[] = []
   if (entry.kind === "helper") {
     const list = add("getmyworkflows")

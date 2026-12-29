@@ -60,9 +60,13 @@ test("사전의 두 숫자는 필수다. 누락, 추가 키, 문자열, 범위 �
   for (const raw of invalid) assert.deepEqual(spec.validate(raw), { ok: false })
 })
 
-async function play(choices: (number | "all" | "cancel")[], overrides: Partial<LotsUI> = {}, failure?: RunError) {
-  const seen: number[][] = []
-  const cards: Ticket[] = []
+async function play(
+  overrides: Partial<LotsUI> = {},
+  choices: (number | "all" | "cancel")[] = [],
+  failure?: RunError,
+) {
+  const boards: Ticket[][] = []
+  const menus: { numbers: number[]; opened: Ticket[] }[] = []
   const summaries: Ticket[][] = []
   let calls = 0,
     draws = 0
@@ -83,17 +87,14 @@ async function play(choices: (number | "all" | "cancel")[], overrides: Partial<L
       assert.deepEqual(defaults, initial)
       return defaults
     },
-    async pick(numbers) {
-      seen.push(numbers)
-      assert.ok(choices.length, "선택 화면이 다시 열림")
+    async board(tickets) {
+      boards.push(tickets)
+      return "completed"
+    },
+    async pick(numbers, opened) {
+      menus.push({ numbers, opened })
+      assert.ok(choices.length, "예상하지 않은 선택 화면")
       return choices.shift()!
-    },
-    async reveal(ticket) {
-      cards.push({ ...ticket })
-      return "next"
-    },
-    async confirmAll() {
-      return "no"
     },
     async showAll(tickets) {
       summaries.push(tickets)
@@ -102,60 +103,50 @@ async function play(choices: (number | "all" | "cancel")[], overrides: Partial<L
   })
   assert.equal(choices.length, 0)
   assert.equal(draws, failure ? 0 : calls * 2)
-  return { exit, seen, cards, summaries, calls }
+  return { exit, boards, menus, summaries, calls }
 }
 
-test("2번부터 공개하고 중복 선택과 전체 보기 거절 후에도 처음 판을 유지한다", async () => {
-  const result = await play([2, 2, "all", 3, 1])
+test("입력 직후 한 번 섞은 카드판 하나만 열고 추가 메뉴나 결과 창을 띄우지 않는다", async () => {
+  assert.deepEqual(await play(), {
+    exit: { kind: "done" }, boards: [example.tickets], menus: [], summaries: [], calls: 1,
+  })
+})
+
+test("열린 판을 닫으면 남은 제비를 공개하거나 메뉴를 다시 열지 않는다", async () => {
+  const result = await play({ board: async () => "closed" })
+  assert.deepEqual(result.exit, { kind: "cancelled" })
+  assert.equal(result.calls, 1)
+  assert.deepEqual(result.menus, [])
+  assert.deepEqual(result.summaries, [])
+})
+
+const unavailable: Partial<LotsUI> = { board: async () => "unavailable" }
+
+test("화면을 열지 못해도 기본 메뉴에서 같은 번호와 결과를 유지하고 남은 번호만 고른다", async () => {
+  const result = await play(unavailable, [2, 2, 3, 1])
+  const [, b, c] = example.tickets
+  assert.deepEqual(result.menus, [
+    { numbers: [1, 2, 3], opened: [] },
+    { numbers: [1, 3], opened: [b] },
+    { numbers: [1, 3], opened: [b] },
+    { numbers: [1], opened: [b, c] },
+  ])
   assert.deepEqual(result.exit, { kind: "done" })
-  assert.deepEqual(result.seen, [[1, 2, 3], [1, 3], [1, 3], [1, 3], [1]])
-  const [a, b, c] = example.tickets
-  assert.deepEqual(result.cards, [b, c, a])
   assert.deepEqual(result.summaries, [example.tickets])
 })
 
-test("중간에 모두 공개하면 한 번 표시하고 종료한다", async () => {
-  const result = await play([2, "all"], {
-    async confirmAll() {
-      return "yes"
-    },
-  })
-  assert.deepEqual(result.exit, { kind: "done" })
-  assert.deepEqual(result.cards, [example.tickets[1]])
-  assert.deepEqual(result.summaries, [example.tickets])
+test("기본 메뉴에서도 전체 확인은 한 번에 공개하고 취소는 나머지를 숨긴다", async () => {
+  const all = await play(unavailable, [2, "all"])
+  assert.deepEqual(all.summaries, [example.tickets])
+  assert.equal(all.calls, 1)
+  const cancel = await play(unavailable, [2, "cancel"])
+  assert.deepEqual(cancel.exit, { kind: "cancelled" })
+  assert.deepEqual(cancel.summaries, [])
 })
 
 test("입력 취소 시 실행하지 않고, 실행이 실패하면 아무 화면도 열지 않는다", async () => {
-  const empty = { seen: [], cards: [], summaries: [] }
-  assert.deepEqual(
-    await play([], {
-      async ask() {
-        return null
-      },
-    }),
-    { ...empty, calls: 0, exit: { kind: "cancelled" } },
-  )
+  const empty = { boards: [], menus: [], summaries: [] }
+  assert.deepEqual(await play({ ask: async () => null }), { ...empty, calls: 0, exit: { kind: "cancelled" } })
   const error: RunError = { code: "BUSY", message: "사용 중" }
-  assert.deepEqual(await play([], {}, error), { ...empty, calls: 1, exit: { kind: "failed", error } })
-})
-
-test("번호 선택, 개별 공개, 전체 보기 확인에서 판을 취소하면 남은 결과를 숨긴다", async () => {
-  for (const r of [
-    await play([2, "cancel"]),
-    await play([2], {
-      async reveal() {
-        return "cancel"
-      },
-    }),
-    await play([2, "all"], {
-      async confirmAll() {
-        return "cancel"
-      },
-    }),
-  ]) {
-    assert.deepEqual(r.exit, { kind: "cancelled" })
-    assert.equal(r.calls, 1)
-    assert.deepEqual(r.summaries, [])
-    assert.ok(r.cards.every((c) => c.number === 2))
-  }
+  assert.deepEqual(await play({}, [], error), { ...empty, calls: 1, exit: { kind: "failed", error } })
 })

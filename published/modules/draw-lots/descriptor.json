@@ -1,19 +1,26 @@
 {
   "schema": 2,
-  "revision": 1,
+  "revision": 4,
   "manifest": {
     "kind": "module",
     "id": "draw-lots",
     "name": "Cutz 제비 뽑기",
-    "description": "한 사람씩 제비를 뽑고 마지막에 전체 결과를 확인합니다.",
+    "description": "제비 뽑기",
     "version": "0.0.1",
     "hostApi": 2,
     "requiredApps": [],
     "permissions": [],
     "networkHosts": [],
-    "changes": "개별 공개와 전체 보기를 지원합니다."
+    "changes": "전용 단축어를 추가했습니다. 한 화면에서 파란 카드를 골라 뒤집고 전체 확인으로 남은 카드만 한 번에 열 수 있습니다."
   },
-  "bytes": 7281,
-  "sha256": "6ce1ff85b69b301d16a3574d164a14bb4e74497821b234651871f3fdd238240c",
-  "hasSettings": false
+  "bytes": 13820,
+  "sha256": "4edd5c9cf21c81554a0bbb99a7778646628995241b912237ab9e3fd7b9306b3d",
+  "hasSettings": false,
+  "shortcut": {
+    "id": "draw-lots",
+    "name": "Cutz 제비 뽑기",
+    "version": "0.1.0",
+    "iCloudURL": "https://www.icloud.com/shortcuts/093d6349d55147b1934fc179a38f356a",
+    "sha256": "83d7a306a01bd6d2a5ff16b2e547595482fc7de998a18787cf57bb56f4022107"
+  }
 }

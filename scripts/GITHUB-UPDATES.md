@@ -1,6 +1,6 @@
 # Cutz GitHub 갱신
 
-개발용 **Cutz Manager** 단축어는 `movingwoo/cutz`의 `main`에서 `published/dev/host/`를 확인한다. 기기 사용법은 [설치 안내](../install/README.md)를 따른다.
+개발용 **Cutz Manager** 단축어는 `movingwoo/cutz`의 `main`에서 `published/dev/host/`를 확인한다. GitHub API로 커밋과 목록을 조회하고, 설명과 바이너리 서명, Core는 `raw.githubusercontent.com`에서 같은 커밋의 원본을 받는다. 해시로 식별하는 JS는 `main`에서 받아 검증한다. 기기 사용법은 [설치 안내](../install/README.md)를 따른다.
 
 ## 최초 설치와 전체 배포 준비
 

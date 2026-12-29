@@ -20,10 +20,11 @@ Request.prototype.load=async function(){
   if(url===prefix+"git/trees/"+sha+"?recursive=1")return Data.fromString(JSON.stringify({
     sha,truncated:false,tree:items.map(({id},i)=>({type:"tree",path:"published/dev/modules/"+id,sha:i===0?sha:(i+1).toString(16).padStart(40,"0")}))
   }))
-  const start=prefix+"contents/published/dev/"
-  checked(url.startsWith(start),"허용한 경로")
-  const path=url.slice(start.length).split("?")[0]
-  if(!path.startsWith("assets/"))checked(url.endsWith("?ref="+sha),"같은 커밋 확인 "+path)
+  const ref=url.includes("/assets/")?"main":sha
+  const start="https://raw.githubusercontent.com/"+repo+"/"+ref+"/published/dev/"
+  checked(url.startsWith(start),"같은 커밋의 원본 확인 "+url)
+  checked(this.headers.Accept==="application/octet-stream","바이너리 요청")
+  const path=url.slice(start.length)
   checked(payload[path],"배포 파일 누락 "+path)
   return Data.fromBase64String(payload[path])
 }

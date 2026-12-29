@@ -1,7 +1,7 @@
 {
   "schema": 2,
   "channel": "dev",
-  "revision": 6,
+  "revision": 7,
   "manifest": {
     "kind": "manager",
     "id": "manager",
@@ -14,7 +14,7 @@
     "changes": "단축어 파일을 받고 관리합니다. 연동 모듈의 설치, 실행, 설정, 업데이트와 복원도 지원합니다.",
     "hostApi": 2
   },
-  "bytes": 39654,
-  "sha256": "67fac207f5a2cab0eced4a685293ae888bbfffe4f48c23c2ce87e92469faa248",
+  "bytes": 39679,
+  "sha256": "10f1a872d528c327592c43a2b2816d1ddab4bda5b3ad2750705d9e479b10a520",
   "hasSettings": false
 }

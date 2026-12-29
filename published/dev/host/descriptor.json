@@ -1,7 +1,7 @@
 {
   "schema": 2,
   "channel": "dev",
-  "revision": 1,
+  "revision": 2,
   "manifest": {
     "kind": "host",
     "id": "host",
@@ -14,7 +14,7 @@
     "hostApi": 2,
     "changes": "설치된 모듈을 독립적으로 실행합니다."
   },
-  "bytes": 60315,
-  "sha256": "c19734afe81fc54e2c866cb82bfc6fa68e309043e6b62a8476a197cdbda2a7ee",
+  "bytes": 60340,
+  "sha256": "0d909089a89863b08877cec61e876e3fa6cf0132ef90b98bb4c7dbf9164dfeaf",
   "hasSettings": false
 }

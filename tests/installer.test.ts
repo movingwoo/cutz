@@ -45,7 +45,7 @@ test("개발 Manager만 새 Core를 확인한다. 다른 파일, 중단과 오�
       this.response={statusCode:200}
       if(this.url===prefix+"commits/main")return Data.fromString(JSON.stringify({sha}))
       const index=["descriptor.json","descriptor.sig","Cutz.js"].findIndex(k=>
-        this.url===prefix+"contents/published/dev/host/"+k+"?ref="+sha)
+        this.url==="https://raw.githubusercontent.com/movingwoo/cutz/"+sha+"/published/dev/host/"+k)
       checked(index>=0,"커밋 고정")
       if(index===2){pulls++;if(race)files.set(path,Data.fromString("수동 수정"))}
       return Data.fromBase64String(parts[index])

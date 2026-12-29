@@ -53,9 +53,10 @@ export async function read(p: Source, path: string, commit?: string, timeout = 2
     ensure(data)
     return new Uint8Array(data.getBytes())
   }
-  const ref = commit ? "?ref=" + commit : ""
-  const url = api(p) + "/contents/published/" + p.channel + "/" + path + ref
-  const data = await download(url, "application/vnd.github.raw+json", timeout)
+  // Contents API에서 문자 변환이 일어나면 바이너리 서명이 달라진다.
+  const base = "https://raw.githubusercontent.com/" + p.repository + "/" + (commit ?? "main")
+  const url = base + "/published/" + p.channel + "/" + path
+  const data = await download(url, "application/octet-stream", timeout)
   return new Uint8Array(data.getBytes())
 }
 export async function fetchSigned(p: Source, t: Target, commit?: string, timeout = 20): Promise<Signed> {

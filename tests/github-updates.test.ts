@@ -4,6 +4,34 @@ import { device, fixture } from "./support.ts"
 import { sample } from "./fixtures/modules.ts"
 import type { Admin } from "../src/contracts/manager.ts"
 import { catalog, refresh } from "../src/manager/catalog.ts"
+import { MANAGER } from "../src/contracts/package.ts"
+import { fetchSigned } from "../src/platform/transport.ts"
+
+test("GitHub에서 Manager 서명을 문자 변환 없이 64바이트 그대로 받는다", async () => {
+  const source = { channel: "dev", repository: "example/cutz" } as const
+  const sha = "a".repeat(40)
+  const signature = new Uint8Array(64).fill(0xc4)
+  const previous = globalThis.Request
+  class Mock {
+    url: string
+    response = { statusCode: 200 }
+    constructor(url: string) {
+      this.url = url
+    }
+    async load() {
+      if (this.url.includes("/contents/")) return { getBytes: () => Buffer.from("Ä".repeat(64)) }
+      assert.ok(this.url.startsWith("https://raw.githubusercontent.com/example/cutz/" + sha + "/published/dev/manager/"))
+      return { getBytes: () => (this.url.endsWith(".sig") ? signature : Buffer.from("{}")) }
+    }
+  }
+  Object.assign(globalThis, { Request: Mock })
+  try {
+    const signed = await fetchSigned(source, MANAGER, sha)
+    assert.deepEqual(signed.signature, signature)
+  } finally {
+    Object.assign(globalThis, { Request: previous })
+  }
+})
 
 test("GitHub 발행 시점 고정, 변경된 설명만 요청, 서명과 부분 응답 실패 시 캐시 유지", async () => {
   const d = device()
@@ -41,7 +69,7 @@ test("GitHub 발행 시점 고정, 변경된 설명만 요청, 서명과 부분 
                     ],
             }),
         }
-      assert.ok(url.endsWith("?ref=" + sha))
+      assert.ok(url.startsWith("https://raw.githubusercontent.com/example/cutz/" + sha + "/published/dev/modules/"))
       return {
         getBytes: () => (url.includes(".json") ? v.bytes : state === "bad" ? new Uint8Array(64) : v.signature),
       }

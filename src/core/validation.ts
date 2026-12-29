@@ -132,6 +132,7 @@ export function validateManifest(m: unknown): asserts m is Manifest {
       version(m.minManager)
   )
   ensure(m.input === "none" || m.input === "text" || m.input === "dictionary")
+  if (m.textDefault !== undefined) ensure(m.input === "text" && text(m.textDefault))
   if (m.input === "dictionary") {
     fields(m.inputFields)
     ensure(Array.isArray(m.inputFields) && m.inputFields.length > 0)

@@ -39,6 +39,7 @@ export interface Manifest {
   api: number
   minManager: string
   input: "none" | "text" | "dictionary"
+  textDefault?: string
   launch?: "copy-text" | "battery-notification"
   inputFields?: NumberField[]
   settingsFields?: NumberField[]
@@ -128,9 +129,9 @@ export interface DeviceStore {
 export interface Dialogs {
   choose(title: string, message: string, actions: string[]): Promise<number>
   confirm(title: string, message: string, action: string, destructive?: boolean): Promise<boolean>
-  show(title: string, message: string): Promise<void>
+  show(title: string, message: string, image?: ResultImage): Promise<void>
   number(title: string, field: NumberField, value?: number): Promise<number | undefined>
-  multiline(title: string): Promise<string | undefined>
+  multiline(title: string, initial?: string): Promise<string | undefined>
 }
 export interface Dashboard {
   ui: Dialogs
@@ -174,6 +175,15 @@ export interface ManagerMain {
   (request: ManageRequest, services: ManagerServices): Promise<void>
   (request: RunRequest, services: ManagerServices): Promise<RunResult>
 }
+export interface ResultImage {
+  jpeg: string
+  css?: string
+}
+export interface AutomationContext {
+  settings: Dictionary
+  apiKey: ApiKey
+  setImage?(image: ResultImage): void
+}
 export interface Automation {
-  run(input: Dictionary, context: { settings: Dictionary; apiKey: ApiKey }): Dictionary | Promise<Dictionary>
+  run(input: Dictionary, context: AutomationContext): Dictionary | Promise<Dictionary>
 }

@@ -1,4 +1,4 @@
-import { runModule } from "../core/runtime.ts"
+import { runInteractive } from "../core/runtime.ts"
 import type { Dictionary, Platform } from "../core/contracts.ts"
 import { ensure } from "../core/errors.ts"
 import { metadata } from "../core/registry.ts"
@@ -25,7 +25,7 @@ export async function launch(p: Platform, query: Record<string, string>) {
     ensure(Number.isFinite(level) && level >= 0 && level <= 1, "RUN_FAILED", "배터리 잔량을 확인할 수 없습니다.")
     input = { batteryPercent: Math.round(level * 100) }
   } else if (info.input === "text") {
-    const text = await p.ui.multiline(title)
+    const text = await p.ui.multiline(title, info.textDefault)
     if (!text?.trim()) return
     input = { text }
   } else if (info.input === "dictionary") {
@@ -33,7 +33,7 @@ export async function launch(p: Platform, query: Record<string, string>) {
     if (!values) return
     input = values
   } else if (!(await p.ui.confirm(title, info.description, "실행"))) return
-  const result = await runModule({ kind: "run", source: "dictionary", id, input }, p, state.generation)
+  const result = await runInteractive(p, id, input, state.generation)
   if (!result.ok) return p.ui.show(title, result.error.message)
   const data = result.data
   if (info.launch === "copy-text") {
@@ -49,12 +49,6 @@ export async function launch(p: Platform, query: Record<string, string>) {
     alert.body = data.message
     await alert.schedule()
   } else {
-    const message =
-      typeof data.text === "string"
-        ? data.text
-        : typeof data.message === "string"
-          ? data.message
-          : JSON.stringify(data, null, 2)
-    await p.ui.show(title, message)
+    await p.ui.show(title, result.message, result.image)
   }
 }

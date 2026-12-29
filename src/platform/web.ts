@@ -38,7 +38,7 @@ const firstFrame = `(function(done){
 })(completion)`
 
 // 최초 로딩과 응답 연결만 제한한다. 메뉴 탐색과 사용자 입력은 시간 제한이 없다.
-async function duringStartup(load: () => Promise<void>) {
+export async function duringStartup(load: () => Promise<void>) {
   if (typeof Timer === "undefined") return load()
   let timer: Timer | undefined
   const timeout = new Promise<never>((_, reject) => {
@@ -70,7 +70,7 @@ function present(html: string, native: Dialogs, mode: MenuMode): Dashboard {
   async function finishPage(message: string) {
     if (!closed && view) await view.evaluateJavaScript("window.Cutz.finish(" + JSON.stringify(message) + ")", false)
   }
-  async function exchange(data: unknown) {
+  async function exchange(data: unknown, fallback?: () => Promise<void>) {
     if (closed) return null
     try {
       if (!view) {
@@ -115,7 +115,8 @@ function present(html: string, native: Dialogs, mode: MenuMode): Dashboard {
       closed = false
       basic = true
       Object.assign(ui, native)
-      await native.show("Cutz 기본 메뉴", stage + " 단계에서 문제가 생겨 기본 메뉴로 전환합니다.")
+      if (fallback) await fallback()
+      else await native.show("Cutz 기본 메뉴", stage + " 단계에서 문제가 생겨 기본 메뉴로 전환합니다.")
       return null
     }
   }
@@ -129,8 +130,8 @@ function present(html: string, native: Dialogs, mode: MenuMode): Dashboard {
     async confirm(title, message, action, destructive) {
       return (await exchange({ type: "confirm", title, message, action, destructive })) === true
     },
-    async show(title, message) {
-      await exchange({ type: "show", title, message })
+    async show(title, message, image) {
+      await exchange({ type: "show", title, message, image }, image ? () => native.show(title, message) : undefined)
     },
     async number(title, field, value) {
       const text = await exchange({ type: "number", title, message: field.label, field, value })
@@ -139,8 +140,9 @@ function present(html: string, native: Dialogs, mode: MenuMode): Dashboard {
       ensure(inRange(n, field), "INVALID_INPUT")
       return n
     },
-    async multiline(title) {
-      const value = await exchange({ type: "multiline", title, message: "한 줄에 하나씩 입력하세요." })
+    async multiline(title, initial) {
+      const message = initial === undefined ? "한 줄에 하나씩 입력하세요." : "내용을 입력하세요."
+      const value = await exchange({ type: "multiline", title, message, value: initial })
       if (typeof value === "string" && value.trim()) return value
       return undefined
     },

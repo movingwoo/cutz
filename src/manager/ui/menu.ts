@@ -8,7 +8,7 @@ import { compatible } from "../../core/validation.ts"
 import { discover, editSettings, removeModule } from "../installer.ts"
 import { clearHistory, history } from "../logs.ts"
 import { reinstall, restoreModule } from "../recovery.ts"
-import { runModule } from "../runner.ts"
+import { runInteractive } from "../runner.ts"
 import { updates } from "../updater.ts"
 import { form } from "./forms.ts"
 import { shortcutList } from "../../core/shortcut-list.ts"
@@ -16,24 +16,17 @@ import { shortcutList } from "../../core/shortcut-list.ts"
 export async function manual(p: ManagerServices, state: InstallState, item: ModuleInfo) {
   let input: Dictionary = {}
   if (item.input === "text") {
-    const text = await p.ui.multiline(item.name)
-    if (text === undefined) return
+    const text = await p.ui.multiline(item.name, item.textDefault)
+    if (!text?.trim()) return
     input = { text }
   } else if (item.input === "dictionary") {
     const values = await form(p, item.name, item.inputFields)
     if (!values) return
     input = values
   }
-  const result = await runModule({ kind: "run", id: item.id, source: "dictionary", input }, p, state.generation)
+  const result = await runInteractive(p, item.id, input, state.generation)
   if (!result.ok) return p.ui.show(result.error.code, result.error.message)
-  const output = result.data
-  const message =
-    typeof output.text === "string"
-      ? output.text
-      : typeof output.message === "string"
-        ? output.message
-        : JSON.stringify(output, null, 2)
-  await p.ui.show(item.name, message)
+  await p.ui.show(item.name, result.message, result.image)
 }
 
 async function mine(p: ManagerServices) {

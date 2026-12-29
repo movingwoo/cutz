@@ -1,1 +1,1 @@
-export { runModule } from "../core/runtime.ts"
+export { runInteractive, runModule } from "../core/runtime.ts"

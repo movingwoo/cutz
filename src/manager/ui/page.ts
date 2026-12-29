@@ -1,9 +1,11 @@
+import { imageRenderer } from "../../platform/image.ts"
+
 // 목록의 문자열은 textContent로만 표시하고, 고정 아이콘에만 SVG 마크업을 사용한다.
 export const page = String.raw`<!doctype html>
 <html lang="ko"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Cutz Manager</title>
 <style>
 :root{color-scheme:light dark;--bg:#f4f6fa;--ink:#15203b;--soft:#5d6b82;--line:#e4e8f1;--card:white;--blue:#2755db;--tint:#eaf0ff;--red:#bd3142;--tab:rgba(255,255,255,.94);--gold:#94520e}
@@ -91,6 +93,7 @@ nav .dot:after{position:absolute;width:7px;height:7px;border-radius:50%;backgrou
 <main id="app"></main><nav aria-label="메뉴"></nav><div id="overlay"></div><div id="busy" role="progressbar" hidden></div>
 <script>
 "use strict";
+${imageRenderer}
 const paths={
  "cutz-inventory":"m3 6 1.8 2L8 4m3 2h10M3 13l1.8 2L8 11m3 2h10M3 20l1.8 2L8 18m3 2h10",
  grid:"M4 3h6v7H3V4zM14 3h6l1 1v6h-7zM3 14h7v7H4l-1-1zM14 14h7v6l-1 1h-6z",
@@ -301,11 +304,17 @@ function draw(){
 }
 function promptUser(q){
  const form=el("div","dialog");form.setAttribute("role","dialog");form.setAttribute("aria-modal","true")
- form.append(el("h2","",q.title),el("p","",q.message))
+ form.append(el("h2","",q.title))
+ if(q.type==="show"&&q.image){
+   const host=el("div")
+   form.append(host)
+   showResultImage(host,q.image,q.message)
+ }else form.append(el("p","",q.message))
  if(q.type==="choose")q.actions.forEach((a,i)=>form.append(button(a,()=>send(i),"action")))
  else if(q.type==="number"||q.type==="multiline"){
    const n=q.type==="number",field=el(n?"input":"textarea")
-   if(n){field.type="number";field.inputMode="decimal";field.min=q.field.min;field.max=q.field.max;field.step="any";field.value=q.value??""}
+   if(n){field.type="number";field.inputMode="decimal";field.min=q.field.min;field.max=q.field.max;field.step="any"}
+   field.value=q.value??""
    field.setAttribute("aria-label",q.message);field.required=true;form.append(field,button(n?"확인":"실행",()=>{if(field.reportValidity())send(field.value)},"action primary"))
  }else form.append(button(q.action||"확인",()=>send(true),q.destructive?"action red":"action primary"))
  if(q.type!=="show")form.append(button("취소",()=>send(q.type==="choose"?-1:false),"link"))

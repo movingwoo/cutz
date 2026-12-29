@@ -1,6 +1,8 @@
 import type { Dialogs } from "../core/contracts.ts"
 import { ensure } from "../core/errors.ts"
 import { inRange } from "../core/validation.ts"
+import { imagePage } from "./image.ts"
+import { duringStartup } from "./web.ts"
 
 function dialog(title: string, message: string) {
   const alert = new Alert()
@@ -23,7 +25,17 @@ export const dialogs: Dialogs = {
     alert.addCancelAction("취소")
     return (await alert.presentAlert()) === 0
   },
-  async show(title, message) {
+  async show(title, message, image) {
+    if (image && typeof WebView !== "undefined") {
+      try {
+        const view = new WebView()
+        await duringStartup(() => view.loadHTML(imagePage(title, message, image)))
+        await view.present(false)
+        return
+      } catch {
+        // 이미 뽑은 결과를 기본 창에 한 번만 표시한다.
+      }
+    }
     const alert = dialog(title, message)
     alert.addAction("확인")
     await alert.presentAlert()
@@ -40,7 +52,16 @@ export const dialogs: Dialogs = {
       await dialogs.show("잘못된 입력", `${field.min} 이상 ${field.max} 이하의 숫자를 입력하세요.`)
     }
   },
-  async multiline(title) {
+  async multiline(title, initial) {
+    if (initial !== undefined) {
+      const alert = dialog(title, "")
+      alert.addTextField("", initial)
+      alert.addAction("실행")
+      alert.addCancelAction("취소")
+      if ((await alert.presentAlert()) !== 0) return undefined
+      const text = alert.textFieldValue(0)
+      return text.trim() ? text : undefined
+    }
     const web = new WebView()
     await web.loadHTML(`<!doctype html><html lang="ko"><meta name="viewport" content="width=device-width, initial-scale=1">
       <style>:root{color-scheme:light dark}body{margin:20px;font:17px -apple-system}

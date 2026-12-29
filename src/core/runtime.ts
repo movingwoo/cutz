@@ -1,4 +1,4 @@
-import type { Automation, Platform, RunRequest, RunResult } from "./contracts.ts"
+import type { Automation, AutomationContext, Dictionary, Platform, ResultImage, RunRequest, RunResult } from "./contracts.ts"
 import { CutzError, ensure, failure } from "./errors.ts"
 import { importFile, metadata } from "./registry.ts"
 import { installedSettings } from "./settings.ts"
@@ -9,7 +9,8 @@ import { recordRun } from "../manager/logs.ts"
 export async function runModule(
   request: RunRequest,
   p: Platform,
-  expectedGeneration?: number
+  expectedGeneration?: number,
+  setImage?: AutomationContext["setImage"]
 ): Promise<RunResult> {
   const { id, input, source } = request
   let version: string | undefined
@@ -34,7 +35,9 @@ export async function runModule(
       return { run: exports.run as Automation["run"], settings }
     })
     running = true
-    const data = await run(input, { settings, apiKey: p.apiKey(id) })
+    const context: AutomationContext = { settings, apiKey: p.apiKey(id) }
+    if (setImage) context.setImage = setImage
+    const data = await run(input, context)
     ensure(dictionary(data), "RUN_FAILED")
     result = { ok: true, id, version: version!, data }
   } catch (error) {
@@ -52,4 +55,21 @@ export async function runModule(
     ...(result.ok ? {} : { code: result.error.code }),
   })
   return result
+}
+
+// URL 실행과 Manager 수동 실행에서만 화면 자료를 받는다. 사전 결과와 로그에는 넣지 않는다.
+export async function runInteractive(p: Platform, id: string, input: Dictionary, generation: number) {
+  let image: ResultImage | undefined
+  const result = await runModule({ kind: "run", source: "dictionary", id, input }, p, generation, (value) => {
+    image = value
+  })
+  if (!result.ok) return result
+  const { data } = result
+  const message =
+    typeof data.text === "string"
+      ? data.text
+      : typeof data.message === "string"
+        ? data.message
+        : JSON.stringify(data, null, 2)
+  return { ok: true as const, data, message, image }
 }

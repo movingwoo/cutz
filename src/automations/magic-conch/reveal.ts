@@ -1,8 +1,10 @@
+import { lightBlue, primaryBlue } from "../../sdk/ui/theme.ts"
+
 // 원본의 자막은 높이 약 80%에서 시작한다. 물결이 내려갈 때까지 가려 둔다.
 const wave = encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 108" preserveAspectRatio="none">
-<path fill="#93f2d8" d="M0 12 Q65 -6 126 11 T275 12 T420 9 V108 H0Z"/>
-<path fill="#257684" d="M0 19 Q65 0 126 15 T275 16 T420 13 V108 H0Z"/>
-<path fill="#113752" d="M0 21 Q67 8 134 26 T285 24 T420 27 V108 H0Z"/>
+<path fill="${lightBlue}" d="M0 12 Q65 -6 126 11 T275 12 T420 9 V108 H0Z"/>
+<path fill="${primaryBlue}" d="M0 19 Q65 0 126 15 T275 16 T420 13 V108 H0Z"/>
+<path fill="#12346c" d="M0 21 Q67 8 134 26 T285 24 T420 27 V108 H0Z"/>
 </svg>`)
 
 // 중심은 비워 두고 얇은 막과 두 군데의 반사광만 그린다. 좌표는 중심 x, y와 반지름이다.
@@ -53,7 +55,7 @@ figure::before,figure::after{position:absolute;pointer-events:none}
 figure::before{
   content:"•••";inset:auto -1% -2%;height:34%;display:grid;place-items:center;
   padding-top:4%;box-sizing:border-box;letter-spacing:.32em;text-indent:.32em;
-  font-size:22px;color:#c3fff4;background:url("data:image/svg+xml,${wave}") center/100% 100%;
+  font-size:22px;color:#d9ecff;background:url("data:image/svg+xml,${wave}") center/100% 100%;
   animation:uncover .38s .63s cubic-bezier(.5,0,.36,1) both
 }
 figure::after{

@@ -1,5 +1,6 @@
 import { duringStartup, localPage, payload } from "./web.ts"
 import { choose } from "./dialogs.ts"
+import { deepBlue, primaryBlue, screenBackground } from "./theme.ts"
 
 export type Card = { title: string; text: string; buttons: string[] }
 export function cardHTML(card: Card, urls: string[]) {
@@ -9,20 +10,21 @@ export function cardHTML(card: Card, urls: string[]) {
 <style>
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:24px;
-  font:17px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:#effffb;
-  background:radial-gradient(ellipse at 50% 0%,#245957 0%,transparent 72%),#0a1a2a}
+  font:17px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:#f7faff;
+  background:${screenBackground}}
 main{text-align:center;width:min(100%,340px)}
 section{position:relative;perspective:1100px;margin:0 0 26px}
 article,aside{display:grid;place-items:center;padding:32px 16px;border:1px solid #ffffff45;border-radius:24px;
   min-height:min(52svh,380px);box-shadow:0 12px 24px #040f1840}
 aside{position:absolute;inset:0;visibility:hidden;animation:cover .36s ease-in .06s backwards;
-  background:repeating-linear-gradient(45deg,#14625e 0px,#14625e 8px,#166b65 8px,#166b65 10px);font-size:48px}
-article{animation:flip .33s ease-out .42s backwards;background:#fff6df;color:#122e37;overflow-wrap:anywhere}
-h1{font-size:19px;font-weight:600;margin:0;color:#26685d}strong{font-size:clamp(36px,13vw,58px);letter-spacing:-.06em}
-hr{width:34px;margin:0;border:1px solid #ce994a}
-button{display:block;width:100%;min-height:50px;border:0;background:none;color:#effffb;font:inherit;cursor:pointer;
+  background:repeating-linear-gradient(45deg,#124a9e 0px,#124a9e 8px,#1857b1 8px,#1857b1 10px);font-size:48px}
+article{animation:flip .33s ease-out .42s backwards;background:#f3f7ff;color:#102443;overflow-wrap:anywhere}
+h1{font-size:19px;font-weight:600;margin:0;color:${deepBlue}}strong{font-size:clamp(36px,13vw,58px);letter-spacing:-.06em}
+hr{width:34px;margin:0;border:1px solid ${primaryBlue}}
+button{display:block;width:100%;min-height:50px;border:0;background:none;color:white;font:inherit;cursor:pointer;
   border-radius:15px;font-weight:600;margin:8px 0;touch-action:manipulation}
-button:first-child{background:#82ecd2;color:#0d3134}button:disabled{opacity:.45}
+button:first-child{background:${primaryBlue};font-size:19px;font-weight:700}
+button:first-child:enabled:active{background:${deepBlue}}button:disabled{opacity:.45}
 /* 두 면을 각각 90도씩 회전하고, 보이지 않는 면은 그리지 않는다. */
 @keyframes cover{from{visibility:visible;transform:rotateY(0)}to{visibility:hidden;transform:rotateY(90deg)}}
 @keyframes flip{from{visibility:hidden;transform:rotateY(-90deg)}to{visibility:visible;transform:rotateY(0)}}

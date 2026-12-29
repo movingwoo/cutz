@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "revision": 1,
+  "revision": 2,
   "manifest": {
     "id": "roll-dice",
     "name": "Cutz 주사위 굴리기",
@@ -11,10 +11,10 @@
     "networkHosts": [],
     "kind": "module",
     "hostApi": 2,
-    "changes": "독립 모듈 실행과 화면 없는 사전 호출을 지원합니다."
+    "changes": "결과 화면의 배경, 합계와 다시 굴리기 버튼을 파란색으로 바꿨습니다."
   },
-  "bytes": 15308,
-  "sha256": "f51dc5a67d6a8ca0c7444b50c2f7fe7c51d2d756f8c753c596f72149735c1ef7",
+  "bytes": 15350,
+  "sha256": "ed8ffe82207557663570c88303786addb82c93b29d52b2425d693fc86bf0692d",
   "hasSettings": false,
   "shortcut": {
     "id": "roll-dice",

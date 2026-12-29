@@ -1,5 +1,6 @@
 import { duringStartup, localPage } from "./web.ts"
 import { show } from "./dialogs.ts"
+import { deepBlue, primaryBlue, screenBackground } from "./theme.ts"
 
 export type ResultImage = ({ jpeg: string } | { svg: string; animation?: string }) & {
   css?: string
@@ -18,8 +19,8 @@ function showResultImage(host,image,message,repeat){
     "figure{position:relative;overflow:hidden;margin:0 auto;width:fit-content;max-width:100%;border-radius:22px}",
     "img{display:block;width:auto;height:auto;max-width:100%;max-height:var(--image-height,58vh)}",
     "p{margin:0;padding:32px 8px;font-size:26px;font-weight:700}",
-    "button{display:block;width:100%;min-height:50px;margin-top:12px;border:0;border-radius:15px;background:#7aedd3;color:#092b34;font:700 18px -apple-system,system-ui,sans-serif;cursor:pointer;touch-action:manipulation}",
-    "button:disabled{opacity:.45;cursor:default}button:active:enabled{background:#4fdbbf}",
+    "button{display:block;width:100%;min-height:50px;margin-top:12px;border:0;border-radius:15px;background:${primaryBlue};color:white;font:700 19px -apple-system,system-ui,sans-serif;cursor:pointer;touch-action:manipulation}",
+    "button:disabled{opacity:.45;cursor:default}button:active:enabled{background:${deepBlue}}",
     image.css || "",
     "@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}figure::before,figure::after{content:none!important}}"
   ].join("\n")
@@ -94,7 +95,7 @@ export function imagePage(title: string, message: string, image?: ResultImage, r
 <style>
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:20px;color:#f7faff;
-  background:radial-gradient(ellipse at 45% -20%,#26767c,transparent 66%),linear-gradient(145deg,#0a2939,#071528);
+  background:${screenBackground};
   font:16px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif}
 main{width:min(100%,460px);min-width:0;text-align:center}
 h1{font-size:clamp(23px,6vw,30px);letter-spacing:-.045em;margin:0 0 22px}

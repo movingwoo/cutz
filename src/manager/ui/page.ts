@@ -1,12 +1,13 @@
 import { payload } from "../../sdk/ui/web.ts"
+import { deepBlue, lightBlue } from "../../sdk/ui/theme.ts"
 
 export function page(model: unknown) {
   return `<!doctype html><html lang="ko"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
 <style>
-:root{color-scheme:light dark;--t:#08775f;--bg:#f2f5f5;--card:white;--sub:#59646a}
-@media(prefers-color-scheme:dark){:root{--t:#74e5c8;--bg:#10191d;--card:#1c282f;--sub:#b6c4c9}}
+:root{color-scheme:light dark;--t:${deepBlue};--bg:#f2f4f8;--card:white;--sub:#586478}
+@media(prefers-color-scheme:dark){:root{--t:${lightBlue};--bg:#101622;--card:#1c2637;--sub:#b6c5dc}}
 body{margin:0 auto;padding:24px 18px 120px;max-width:580px;background:var(--bg);font:17px -apple-system,system-ui}
 small,span{display:block;color:var(--sub);font-weight:450;margin:6px 0;line-height:1.5;font-size:14px}
 h1{font-size:30px;margin:8px 0 22px;letter-spacing:-.04em}button{font:inherit;font-weight:600;border:0;cursor:pointer;color:inherit;background:none;min-height:48px}

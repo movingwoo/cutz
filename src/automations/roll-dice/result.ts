@@ -1,4 +1,5 @@
 import type { ResultImage } from "../../sdk/ui/animation.ts"
+import { lightBlue, secondaryText } from "../../sdk/ui/theme.ts"
 
 // 각 칸의 중심을 원점으로 삼고 한 변이 100인 좌표계에서 그린다.
 function cubeFace(value: number) {
@@ -30,7 +31,7 @@ function polyhedron(sides: number, value: number) {
     12: ["M0 -52 31 -42 50 -16 50 16 31 42 0 52 -31 42 -50 16 -50 -16 -31 -42Z",
       "M0 -52V-31L31 -9 19 26H-19L-31 -9 0 -31M31 -9 50 -16M19 26 31 42M-19 26 -31 42M-31 -9 -50 -16", "#c8aaff"],
     20: ["M0 -53 47 -27V27L0 53 -47 27V-27Z",
-      "M-47 -27H47L31 27 -31 27ZM-47 27H47M-31 27 0 -27 31 27M0 -53V-27", "#64ebce"],
+      "M-47 -27H47L31 27 -31 27ZM-47 27H47M-31 27 0 -27 31 27M0 -53V-27", "#65c8ff"],
   }
   const [shape, edges, color] = faces[sides] ?? [
     "M-21 -48H21L48 -21V21L21 48H-21L-48 21V-21Z",
@@ -53,7 +54,7 @@ const paint = `<defs>
     <stop stop-color="#fff" stop-opacity=".48"/><stop offset=".45" stop-color="white" stop-opacity=".05"/>
     <stop offset="1" stop-color="#051926" stop-opacity=".26"/>
   </linearGradient>
-  <radialGradient id="felt" cy="0%" r="95%"><stop stop-color="#1b4a53"/><stop offset="1" stop-color="#102836"/></radialGradient>
+  <radialGradient id="felt" cy="0%" r="95%"><stop stop-color="#1b4888"/><stop offset="1" stop-color="#10274d"/></radialGradient>
 </defs>`
 
 const revealDelay = 930
@@ -120,7 +121,7 @@ export function resultImage(sides: number[], rolls: number[], total: number) {
         <ellipse cy="46" rx="43" ry="9" fill="#001421" opacity=".45"/>
         <g class="die" style="--delay:${i % 5 * 35}ms">${face}</g>
       </g>
-      <text y="${size / 2 + 24}" font-size="18" font-weight="600" fill="#b1cdd1">d${sides[i]}</text>
+      <text y="${size / 2 + 24}" font-size="18" font-weight="600" fill="${secondaryText}">d${sides[i]}</text>
     </g>`
   })
 
@@ -130,7 +131,7 @@ export function resultImage(sides: number[], rolls: number[], total: number) {
     for (let i = 0; i < count; i += 6) {
       const terms = rolls.slice(i, i + 6).join(" + ")
       const equals = i + 6 >= count ? " =" : ""
-      lines.push(`<text y="${divider + 38 + lines.length * 26}" fill="#c4dade" font-size="21">${i ? "+ " : ""}${terms}${equals}</text>`)
+      lines.push(`<text y="${divider + 38 + lines.length * 26}" fill="#d1e4ff" font-size="21">${i ? "+ " : ""}${terms}${equals}</text>`)
     }
   }
   const bottom = divider + lines.length * 26 + 110
@@ -139,10 +140,10 @@ export function resultImage(sides: number[], rolls: number[], total: number) {
     ${paint}
     <rect width="100%" height="100%" rx="24" fill="url(#felt)"/>
     ${dice.join("")}
-    <path d="M25 ${divider}H375" stroke="#96cbc8" stroke-opacity=".28"/>
+    <path d="M25 ${divider}H375" stroke="${secondaryText}" stroke-opacity=".28"/>
     <g class="score">
       <g transform="translate(200 0)">${lines.join("")}</g>
-      <text x="200" y="${bottom - 29}" font-size="58" font-weight="800" fill="#75f3d4">${total}</text>
+      <text x="200" y="${bottom - 29}" font-size="58" font-weight="800" fill="${lightBlue}">${total}</text>
     </g>
   </svg>`
   return { svg, animation, hideTitle: true, repeat: { label: "다시 굴리기", delayMs: revealDelay + revealDuration } }

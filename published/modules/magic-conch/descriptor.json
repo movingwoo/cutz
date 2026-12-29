@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "revision": 1,
+  "revision": 2,
   "manifest": {
     "id": "magic-conch",
     "name": "Cutz 마법의 소라고둥",
@@ -11,10 +11,10 @@
     "networkHosts": [],
     "kind": "module",
     "hostApi": 2,
-    "changes": "독립 모듈 실행과 화면 없는 사전 호출을 지원합니다."
+    "changes": "결과 화면의 배경과 물결을 파란색으로 바꿨습니다."
   },
-  "bytes": 284015,
-  "sha256": "9d7509ad28ae399e11dd99457106dfa7c7f83d810d9e5512e92fd259ab716b7c",
+  "bytes": 284052,
+  "sha256": "aa2501e1bb38ec9b75be46ed3719771ea9f034fd944c18a68c7c5ef93953578c",
   "hasSettings": false,
   "shortcut": {
     "id": "magic-conch",

@@ -49,7 +49,14 @@ GitHub 연동 시작 코드와 `moduleFeed: 1`이 표시된 Manager용 Release�
 4. `shortcuts/signed/{dev,release}/`의 서명본과 `index.json`을 함께 보관한다. 명령은 정의와 파일 해시가 같은 기존 서명본을 유지한다. 일반 빌드와 CI는 서명 명령을 호출하지 않는다. Apple 서명과 아래 목록 서명은 별개다.
 5. `npm run package:dev`로 ZIP을 만들고 `Shortcuts/`에 있는 표시 이름 파일로 설치한다. `npm run build`만 실행해도 `dist/dev/Shortcuts/`에 같은 파일이 생긴다. `npx playwright install webkit`을 한 번 실행한 뒤 `npm run test:web`으로 화면과 저장 경로를 시험한다.
 
-정식 버전은 `release.json`의 각 단축어에 검증한 `iCloudURL`을 선택적으로 지정할 수 있다. `https://www.icloud.com/shortcuts/` 뒤에 32자리 16진수 식별자가 오는 링크만 허용한다. 링크를 지정하면 해당 링크를 열고 사용자가 내용을 확인한다. 생략하면 서명한 파일을 받아 해시와 크기를 확인한 후 내보낸다. iCloud 공개 공유 링크를 자동 생성하지 않는다.
+### 모듈별 iCloud 링크
+
+1. 해당 환경의 공통 실행기를 단축어 앱에 추가한다. 첫 텍스트를 모듈 ID로 지정하고 단축어 이름은 manifest의 `name`과 일치시킨다. 공개용 사본의 **설정**에서 가져오기 질문을 제거한다. 질문을 남기면 [공유할 때 해당 값이 지워진다](https://support.apple.com/ko-kr/guide/shortcuts-mac/apdf330fd3a0/mac).
+2. [iCloud 링크 복사](https://support.apple.com/ko-kr/guide/shortcuts-mac/apdf01f8c054/mac)로 공유한 단축어의 이름, ID, 실행 URL과 질문이 없는지 확인한다. 공개 링크에는 누구나 볼 수 있는 실행기만 담는다. 링크는 `https://www.icloud.com/shortcuts/` 뒤에 32자리 16진수 식별자가 오는 형식이다.
+3. 모듈의 `manifest.json`에 개발용 **Cutz Test** 링크는 `devICloudURL`, 배포용 **Cutz** 링크는 `iCloudURL`로 지정한다. 대상 환경의 링크만 모듈 설명의 `iCloudURL`로 서명한다. 정식으로 공개한 모듈의 링크를 변경할 때도 모듈 버전을 올린다. JS만 변경할 때 링크는 그대로 둔다.
+4. 모듈별 링크가 있으면 **받기**로 바로 연다. 없으면 `release.json`의 공통 실행기 링크 또는 서명한 파일을 사용하며 ID와 이름을 직접 입력한다. 공통 단축어도 동일한 두 링크 필드를 사용한다. 스크립트가 iCloud 공유 링크를 자동 생성하지는 않는다.
+
+테스트 기간에는 `env -u CUTZ_SYNC_DIR npm run package:dev -- --install`로 [설치 파일](../install/README.md)을 갱신하고 소스와 함께 `main`에 반영한다. 일반 개발 빌드와 CI는 `install/`을 변경하지 않는다. 테스트 설치본은 서명한 개발 목록을 포함하며 정식 배포와 분리된다.
 
 ## 공개 버전
 

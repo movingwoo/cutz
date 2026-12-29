@@ -4,7 +4,7 @@ import { readFile, writeFile, mkdir, readdir, access } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { runInNewContext } from "node:vm"
 import type { ModuleInfo, Registry } from "../src/core/contracts.ts"
-import { compatible, compare, isId, validateManifest, validateModule, validateRegistry, version } from "../src/core/validation.ts"
+import { compatible, compare, isId, validCloudLink, validateManifest, validateModule, validateRegistry, version } from "../src/core/validation.ts"
 import { verifyFile } from "../src/core/crypto.ts"
 import { verifier } from "../src/bootstrap/signature.ts"
 import { signedFiles } from "./shortcuts.ts"
@@ -54,6 +54,16 @@ export const DEV_VERSION = "0.0.1"
 
 const defaultModuleRoot = "src/automations"
 
+// Cutz Test와 Cutz는 실행 URL이 다르다. 다른 환경의 링크를 대신 쓰지 않는다.
+function shortcutLink(source: { devICloudURL?: unknown; iCloudURL?: unknown }, dev: boolean) {
+  const { devICloudURL, iCloudURL } = source
+  for (const url of [devICloudURL, iCloudURL]) {
+    if (url !== undefined && !validCloudLink(url)) throw Error("iCloud 단축어 링크 형식을 확인하세요.")
+  }
+  const selected = dev ? devICloudURL : iCloudURL
+  return validCloudLink(selected) ? { iCloudURL: selected } : {}
+}
+
 export type BuildPlan = { dir: string; key?: KeyObject; moduleRoot?: string } & (
   | { mode?: "release" }
   | { mode: "development" }
@@ -63,12 +73,15 @@ export type BuildPlan = { dir: string; key?: KeyObject; moduleRoot?: string } & 
 
 export async function compileModule(
   id: string,
-  options: { version?: string; moduleRoot?: string } = {}
+  options: { version?: string; moduleRoot?: string; development?: boolean } = {}
 ) {
   if (!isId(id) || ["manager", "cutz-module", "cutz-inventory", "cutz-manager"].includes(id))
     throw Error("유효한 모듈 ID가 필요합니다.")
   const dir = join(options.moduleRoot ?? defaultModuleRoot, id)
-  const manifest = await readJSON(join(dir, "manifest.json"))
+  const { devICloudURL, iCloudURL, ...manifest } = await readJSON(join(dir, "manifest.json"))
+  const link = shortcutLink({ devICloudURL, iCloudURL }, !!options.development)
+  if (devICloudURL && devICloudURL.toLowerCase() === iCloudURL?.toLowerCase())
+    throw Error("모듈의 개발용 링크와 배포용 링크를 구분하세요.")
   validateManifest(manifest)
   if (manifest.id !== id) throw Error(`모듈 ID 확인 필요 · ${id}`)
   await Promise.all(["README.md", "index.test.ts"].map((f) => access(join(dir, f))))
@@ -78,6 +91,7 @@ export async function compileModule(
   const changes = "changes" in manifest ? manifest.changes : config.changes[id] ?? manifest.description
   const item = {
     ...manifest,
+    ...link,
     version,
     asset: `${id}-${version}.js`,
     bytes: code.length,
@@ -127,7 +141,7 @@ export async function makeRelease(plan: BuildPlan) {
       .map((entry) => entry.name)
     if (select) data.modules = select.previous.filter((m) => m.id !== select.id)
     for (const id of ids) {
-      const { item, code } = await compileModule(id, { version: override, moduleRoot })
+      const { item, code } = await compileModule(id, { version: override, moduleRoot, development: dev })
       if (dev) {
         // 원본의 버전과 API 조건을 먼저 확인한 다음 개발 목록 안에서만 최소 버전을 맞춘다.
         compatible({ ...manager, version: config.manager.version }, item)
@@ -161,7 +175,7 @@ export async function makeRelease(plan: BuildPlan) {
         bytes: file.length,
         sha256,
         changes: source.changes ?? description,
-        ...(!dev && source.iCloudURL ? { iCloudURL: source.iCloudURL } : {}),
+        ...shortcutLink(source, dev),
       })
     }
   }

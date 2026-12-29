@@ -43,17 +43,20 @@ export async function deliver(p: ManagerServices, generation: number, id: string
     return selected(p, tx.state, id, ref)
   })
   const link = file.iCloudURL
-  const template = usesTemplate(file)
+  const template = usesTemplate(file) && !file.preconfigured
   const destination = link
     ? "iCloud에서 단축어 동작을 검토하고 추가하세요."
     : "파일 앱에 저장하고 저장한 .shortcut 파일을 탭해 단축어 추가를 누르세요."
-  const detail = template
-    ? `${destination}\n\n가져오기 질문에 복사한 ID ‘${id}’를 붙여넣으세요. 이름은 ‘${file.name}’으로 지정하세요. 다른 모듈을 덮어쓰지 마세요.`
-    : destination
-  const title = file.name + " · " + file.version
-  const action = link ? "iCloud 열기" : "파일 저장"
-  if (!(await p.ui.confirm(title, file.changes + "\n\n" + detail, template ? action + " · ID 복사" : action)))
-    return
+  // 전용 링크는 ‘받기’로 바로 연다. 단축어 추가와 JS 설치는 각각 확인한다.
+  if (!file.preconfigured) {
+    const detail = template
+      ? `${destination}\n\n가져오기 질문에 복사한 ID ‘${id}’를 붙여넣으세요. 이름은 ‘${file.name}’으로 지정하세요. 다른 모듈을 덮어쓰지 마세요.`
+      : destination
+    const title = file.name + " · " + file.version
+    const action = link ? "iCloud 열기" : "파일 저장"
+    if (!(await p.ui.confirm(title, file.changes + "\n\n" + detail, template ? action + " · ID 복사" : action)))
+      return
+  }
   transaction(p, (tx) => tx.expect(generation))
   if (link) {
     ensure(validCloudLink(link))
@@ -76,18 +79,21 @@ export async function deliver(p: ManagerServices, generation: number, id: string
       "파일 저장 완료",
       (template
         ? `① 파일 앱에서 ‘${file.name}.shortcut’을 여세요.\n② 가져오기 질문에 ${id}를 붙여넣으세요.\n③ ‘${file.name}’ 이름으로 추가하세요.`
-        : detail) + "\n추가 후 여기서 ‘추가 확인’을 누르세요."
+        : destination) + "\n추가 후 여기서 ‘추가 확인’을 누르세요."
     )
 }
 
 export async function confirmInstall(p: ManagerServices, state: InstallState, id: string) {
   const pending = state.shortcuts?.[id]?.pending
   const { file, registry, moduleRef } = selected(p, state, id, pending)
+  const question = file.preconfigured
+    ? `단축어 앱에 ‘${file.name}’을 추가했나요?`
+    : `단축어 앱에 ‘${file.name}’을 추가하고 ID를 ‘${id}’로 지정했나요?`
   if (
     !(await p.ui.confirm(
       "단축어 추가 확인",
       usesTemplate(file)
-        ? `단축어 앱에 ‘${file.name}’을 추가하고 ID를 ‘${id}’로 지정했나요?\n확인 후 모듈을 연결할 수 있습니다.`
+        ? question + "\n확인 후 모듈을 연결할 수 있습니다."
         : `단축어 앱에 ‘${file.name}’ ${file.version}을 추가했나요?\n이 버전을 기기에 기록합니다.`,
       "추가했어요"
     ))

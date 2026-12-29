@@ -197,7 +197,7 @@ function showDetail(i){
  if(i.kind!=="module"){
    root.append(el("h2","","Apple 단축어"))
    const box=el("div","box")
-   if(i.template)add(box,"모듈 ID 복사 · "+i.id,"copyID","grid")
+   if(i.template&&!i.preconfigured)add(box,"모듈 ID 복사 · "+i.id,"copyID","grid")
    if(action!=="get")add(box,i.cloud?"iCloud에서 받기":"단축어 파일 받기","get","down")
    if(action!=="confirm"&&(!i.current||i.found===false||i.fileUpdate))add(box,"이미 추가했어요","confirm","check")
    if(i.pending)add(box,"추가 대기 취소","cancelPending","back")
@@ -208,7 +208,9 @@ function showDetail(i){
    root.append(box)
    const note=i.kind==="standalone"?"추가 후에는 Scriptable 없이 실행됩니다.":i.kind==="helper"?"단축어 이름만 대조합니다. 내용과 버전은 확인하지 않습니다.":"Scriptable에 저장한 ‘"+(data.dev?"Cutz Test":"Cutz")+"’를 엽니다."
    root.append(el("p","note",note+" 단축어 자체는 단축어 앱에서 길게 눌러 삭제하세요."))
-   if(i.template&&!i.linked)root.append(el("p","note","최초 한 번, 가져오기 질문에 ID를 붙여넣고 ‘"+i.name+"’으로 추가하세요. 추가 확인 후 모듈을 설치합니다."))
+   if(i.template&&!i.linked)root.append(el("p","note",i.preconfigured
+     ?"iCloud에서 단축어를 추가한 뒤 여기서 ‘추가 확인’을 누르세요. 이름과 ID는 설정되어 있습니다."
+     :"최초 한 번, 가져오기 질문에 ID를 붙여넣고 ‘"+i.name+"’으로 추가하세요. 추가 확인 후 모듈을 설치합니다."))
    if(i.battery)root.append(el("p","note","Scriptable 알림을 허용하세요. 잠금 중에도 쓰려면 개인용 자동화에서 배터리 잔량을 사전으로 전달하세요."))
  }
  if((i.kind==="linked"||i.kind==="module")&&(!i.template||i.linked)){

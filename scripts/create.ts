@@ -24,7 +24,7 @@ const files = {
   "index.ts": 'export function run() {\n  return { text: "완료" }\n}\n',
   "index.test.ts":
     'import { test } from "node:test"\nimport assert from "node:assert/strict"\nimport { run } from "./index.ts"\n\ntest("기본 실행", () => {\n  assert.deepEqual(run(), { text: "완료" })\n})\n',
-  "README.md": `# ${id}\n\nCutz Manager에서 받은 단축어의 가져오기 질문에 모듈 ID \`${id}\`를 입력하고 추가를 확인한다. iPhone·iPad의 Cutz와 Scriptable이 필요하다. 별도 권한, 네트워크, 트리거, 저장 데이터는 없다.\n`,
+  "README.md": `# ${id}\n\nCutz Manager에서 **받기**를 누른다. iCloud가 열리면 단축어를 추가한다. 공통 실행기 파일을 받았다면 가져오기 질문에 \`${id}\`를 입력하고 표시 이름을 지정한다. Manager에서 **추가 확인**을 누르고 모듈 설치를 승인한다.\n`,
 }
 for (const [name, content] of Object.entries(files)) await writeFile(join(dir, name), content, { flag: "wx" })
 console.log(dir)

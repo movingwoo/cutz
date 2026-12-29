@@ -22,7 +22,7 @@ function itemActions(item: Item): Choice[] {
     if (added && (item.kind === "standalone" || (item.kind === "linked" && item.linked)))
       actions.push(["단축어 실행", "run"])
     actions.push([item.fileUpdate ? "갱신" : added || item.pending ? "다시 받기" : "받기", "get"])
-    if (item.template) actions.push(["모듈 ID 복사 · " + item.id, "copyID"])
+    if (item.template && !item.preconfigured) actions.push(["모듈 ID 복사 · " + item.id, "copyID"])
     if (!item.pending && (!item.current || !added || item.fileUpdate))
       actions.push(["이미 추가했어요", "confirm"])
     if (item.pending) actions.push(["추가 대기 취소", "cancelPending"])

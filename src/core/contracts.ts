@@ -54,7 +54,7 @@ export interface Artifact {
   changes: string
 }
 export type ManagerInfo = Artifact & { version: string; bootstrapApi: number; moduleApis: number[] }
-export type ModuleInfo = Artifact & Manifest
+export type ModuleInfo = Artifact & Manifest & { iCloudURL?: string }
 export type ShortcutInfo = Artifact & {
   id: string
   name: string

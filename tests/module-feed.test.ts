@@ -14,6 +14,33 @@ import { testSources } from "./fixtures/modules.ts"
 const origin = "https://github.com/cutz-test/manager"
 const api = "https://api.github.com/repos/cutz-test/manager"
 const contents = api + "/contents/published/"
+const shortcutURL = "https://www.icloud.com/shortcuts/" + "a".repeat(32)
+
+test("개발용과 배포용 링크 중 대상에 맞는 링크만 서명하며 다른 환경으로 대체하지 않는다", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "cutz-links-"))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const moduleRoot = await testSources(dir)
+  const path = join(moduleRoot, textID, "manifest.json")
+  const manifest = JSON.parse(await readFile(path, "utf8"))
+  const devICloudURL = "https://www.icloud.com/shortcuts/" + "b".repeat(32)
+  const write = (links: object) => writeFile(path, json({ ...manifest, ...links }))
+  const build = (development = false) => compileModule(textID, { moduleRoot, development })
+  await write({ devICloudURL, iCloudURL: shortcutURL })
+  const dev = await build(true)
+  const release = await build()
+  assert.equal(dev.item.iCloudURL, devICloudURL)
+  assert.equal(release.item.iCloudURL, shortcutURL)
+  assert.deepEqual(dev.code, release.code)
+  assert.ok(!JSON.stringify(release.item).includes(devICloudURL))
+  await write({ devICloudURL })
+  assert.equal((await build()).item.iCloudURL, undefined)
+  await write({ iCloudURL: shortcutURL })
+  assert.equal((await build(true)).item.iCloudURL, undefined)
+  await write({ devICloudURL, iCloudURL: devICloudURL })
+  await assert.rejects(build(), /구분/)
+  await write({ devICloudURL: shortcutURL + "?url=other" })
+  await assert.rejects(build(true), /iCloud/)
+})
 
 async function workspace(t: TestContext) {
   const base = await mkdtemp(join(tmpdir(), "cutz-feed-"))
@@ -21,6 +48,7 @@ async function workspace(t: TestContext) {
   const dir = join(base, "published")
   const moduleRoot = await testSources(base)
   const { item, code } = await compileModule(textID, { moduleRoot })
+  item.iCloudURL = shortcutURL
   const other = await compileModule(valueID, { moduleRoot })
   await stageModule(dir, key, item, code)
   await stageModule(dir, key, other.item, other.code)
@@ -95,8 +123,8 @@ test("GitHub 모듈 새로고침은 Release를 건드리지 않고 변경한 설
     async function runInline(){${bootstrap}}
     args.queryParameters={menu:"basic"}
     let index=0, corrupt=false
-    const requests=[], saved=[], copied=[]
-    const Safari={open(){}}
+    const requests=[], saved=[], copied=[], opened=[]
+    const Safari={open:url=>opened.push(url)}
     const Pasteboard={copyString:id=>copied.push(id)}
     const DocumentPicker={exportData:async(data,name)=>{ saved.push(name); return [name] }}
     const check=verifyCondition
@@ -115,7 +143,10 @@ test("GitHub 모듈 새로고침은 Release를 건드리지 않고 변경한 설
     }
     const refresh=()=>call(undefined,"업데이트","모듈 새로고침")
     ;(async()=>{
-      await call(undefined,"둘러보기","입력 시험","받기","내 단축어","입력 시험","추가 확인",
+      await call(undefined,"둘러보기","입력 시험","받기")
+      check(opened.length===1 && opened[0]==="${shortcutURL}" && !copied.length && !saved.length,"서명된 모듈 링크")
+      check(!state().modules["test-text"] && state().shortcuts["test-text"].pending,"추가 승인 대기")
+      await call(undefined,"내 단축어","입력 시험","추가 확인",
         "둘러보기","설정 시험","받기","내 단축어","설정 시험","추가 확인")
       const before=state()
       check(before.modules["test-text"] && before.modules["test-value"],"두 모듈 설치")
@@ -142,7 +173,7 @@ test("GitHub 모듈 새로고침은 Release를 건드리지 않고 변경한 설
       for(const field of ["manager","shortcuts","latestVerified"])
         check(JSON.stringify(before[field])===JSON.stringify(updated[field]),field+" 유지")
       check(JSON.stringify(before.modules["test-value"])===JSON.stringify(updated.modules["test-value"]),"다른 모듈 유지")
-      check(saved.length===2 && copied.length===2,"단축어 재설치 없음")
+      check(saved.length===1 && copied.length===1 && copied[0]==="test-value" && opened.length===1,"단축어 재설치 없음")
       requests.length=0
       index=2
       await refresh()

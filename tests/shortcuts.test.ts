@@ -27,10 +27,12 @@ function attach(d: ReturnType<typeof device>, registry: Registry, version: strin
   })
 }
 
-async function setup(cloud?: string) {
+async function setup(cloud?: string, moduleLink?: string, templateLink?: string) {
   const d = device(sample)
   attach(d, d.feed.data, "0.0.1")
   if (cloud) d.feed.data.shortcuts!.find((s) => s.id === launcher)!.iCloudURL = cloud
+  if (moduleLink) d.feed.data.modules.find((m) => m.id === textID)!.iCloudURL = moduleLink
+  if (templateLink) d.feed.data.shortcuts!.find((s) => s.kind === "template")!.iCloudURL = templateLink
   await d.manage()
   const saved: string[] = []
   const ids: string[] = []
@@ -151,6 +153,55 @@ test("공통 서명본을 다른 이름으로 각각 저장하고 추가 확인 
   await act("remove", valueID)
   assert.ok(!d.state().modules[valueID])
   assert.ok(status(valueID)?.current)
+})
+
+test("모듈별 링크는 ID나 파일을 건네지 않고 추가 확인과 설치 승인을 기다린다", async () => {
+  const link = "https://www.icloud.com/shortcuts/" + "1".repeat(32)
+  const { d, act, ids, saved, opened, status, native } = await setup(undefined, link)
+  const before = d.dialogs.length
+  const calls = d.calls.length
+  await act("get", textID)
+  assert.deepEqual(opened, [link])
+  assert.deepEqual(saved, [])
+  assert.deepEqual(ids, [])
+  assert.equal(d.dialogs.length, before)
+  assert.equal(d.calls.length, calls)
+  assert.ok(status(textID)?.pending && !status(textID)?.current)
+  await assert.rejects(act("copyID", textID), { code: "INVALID_INPUT" })
+  await assert.rejects(act("module", textID), { code: "NOT_INSTALLED" })
+  d.confirmations.push(false)
+  await act("confirm", textID)
+  assert.ok(status(textID)?.pending && !d.state().modules[textID])
+  d.confirmations.push(true, false)
+  await act("confirm", textID)
+  assert.ok(status(textID)?.current && !d.state().modules[textID])
+  assert.doesNotMatch(d.dialogs.slice(before).join(" "), /ID를|붙여넣|가져오기 질문/)
+  await act("module", textID)
+  assert.ok((await d.run()).ok)
+  await act("get", valueID)
+  assert.deepEqual(ids, [valueID])
+  assert.deepEqual(saved, ["설정 시험.shortcut"])
+  await act("forget", textID)
+  native.open = () => { throw Error("열기 실패") }
+  await assert.rejects(act("get", textID), /열기 실패/)
+  assert.equal(status(textID), undefined)
+})
+
+test("개별 링크가 공통 iCloud 실행기보다 우선하고 공통 링크에는 ID를 복사한다", async () => {
+  const prefix = "https://www.icloud.com/shortcuts/"
+  const perModule = prefix + "a".repeat(32)
+  const common = prefix + "b".repeat(32)
+  const { d, act, ids, saved, opened } = await setup(undefined, perModule, common)
+  await act("get", textID)
+  await act("get", valueID)
+  assert.deepEqual(opened, [perModule, common])
+  assert.deepEqual(saved, [])
+  assert.deepEqual(ids, [valueID])
+  for (const invalid of [perModule + "?next=x", perModule + "#a", "scriptable:///run/Cutz", common.replace(".com/", ".com.example/"), null]) {
+    const bad = structuredClone(d.feed.data)
+    Object.assign(bad.modules.find((m) => m.id === textID)!, { iCloudURL: invalid })
+    assert.throws(() => validateRegistry(bad))
+  }
 })
 
 test("손상, 파일 저장 취소, 지난 화면의 요청은 추가 기록을 남기지 않는다", async () => {

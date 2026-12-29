@@ -166,6 +166,7 @@ function artifact(value: unknown, name: string, extension = "js") {
 export function validateModule(m: unknown): asserts m is ModuleInfo {
   validateManifest(m)
   ensure(m.id !== "manager")
+  ensure(!("devICloudURL" in m) && (!("iCloudURL" in m) || validCloudLink(m.iCloudURL)))
   artifact(m, m.id)
 }
 

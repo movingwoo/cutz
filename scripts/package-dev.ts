@@ -1,10 +1,11 @@
+import { execFileSync } from "node:child_process"
 import { mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { unzipSync, zipSync } from "fflate"
 import { validateRegistry } from "../src/core/validation.ts"
 import { verifyFile } from "../src/core/crypto.ts"
 import { buildDev } from "./build.ts"
-import { DEV_VERSION } from "./pipeline.ts"
+import { DEV_VERSION, json } from "./pipeline.ts"
 
 // 작업 폴더에 남은 구버전, 키, 임의 파일은 포장하지 않는다.
 await buildDev()
@@ -35,6 +36,31 @@ try {
   }
   await rename(zip, "dist/Cutz-Dev.zip")
   console.log(`dist/Cutz-Dev.zip · 단축어 ${registry.shortcuts.length}개`)
+  // 평소 개발 빌드와 CI는 GitHub에 올리는 테스트 설치본을 변경하지 않는다.
+  if (process.argv.includes("--install")) {
+    const bytes = files["Cutz-Dev/standalone.js"]
+    const script = bytes.toString("utf8")
+    const name = "Cutz Test"
+    const document = json({
+      always_run_in_app: false,
+      icon: { color: "blue", glyph: "magic" },
+      name,
+      script,
+      share_sheet_inputs: [],
+    })
+    // 설치 예제도 이 빌드의 Git 객체에 고정한다. 나중에 main이 바뀌어도 같은 파일을 받는다.
+    const blob = execFileSync("git", ["hash-object", "--stdin"], { input: bytes, encoding: "utf8" }).trim()
+    const guide = (await readFile("install/README.md", "utf8"))
+      .replace(/const blob = "[0-9a-f]{40}"/, `const blob = "${blob}"`)
+      .replace(/data\.getBytes\(\)\.length !== \d+/, `data.getBytes().length !== ${bytes.length}`)
+    if (!guide.includes(blob) || !guide.includes("data.getBytes().length !== " + bytes.length))
+      throw Error("install/README.md의 다운로드 예제를 확인하세요.")
+    for (const [path, body] of [[name + ".js", script], [name + ".scriptable", document], ["README.md", guide]]) {
+      await writeFile(join(work, path), body)
+      await rename(join(work, path), join("install", path))
+    }
+    console.log("install/Cutz Test.js · install/Cutz Test.scriptable")
+  }
 } finally {
   await rm(work, { recursive: true, force: true })
 }

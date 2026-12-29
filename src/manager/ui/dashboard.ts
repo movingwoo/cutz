@@ -40,6 +40,7 @@ function model(p: ManagerServices, state: InstallState, registry?: Registry) {
       description: file?.description ?? module?.description ?? "설치된 모듈의 목록을 확인하세요.",
       kind: file?.kind ?? "module",
       template: !!file && usesTemplate(file),
+      preconfigured: !!file?.preconfigured,
       battery: module?.launch === "battery-notification",
       version: module?.version ?? file?.version ?? installed?.version,
       fileVersion: file?.version,
@@ -131,7 +132,7 @@ export async function perform(p: ManagerServices, generation: number, command: u
   ensure(file && registry, "INVALID_INPUT")
   switch (action) {
     case "copyID":
-      ensure(usesTemplate(file) && p.shortcuts, "INVALID_INPUT")
+      ensure(usesTemplate(file) && !file.preconfigured && p.shortcuts, "INVALID_INPUT")
       p.shortcuts.copyModuleID(file.id)
       await p.ui.show(
         "모듈 ID 복사 완료",

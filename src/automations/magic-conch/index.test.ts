@@ -66,11 +66,15 @@ test("설치한 단축어와 Manager에서 한 번만 표시하고 자동화에�
   const mock = await readFile("tests/fixtures/scriptable.js", "utf8")
   await runInNewContext(`${mock}
     async function runInline(){${bundle}}
-    const Safari={open(){}},DocumentPicker={}
+    const opened=[], Safari={open:url=>opened.push(url)},DocumentPicker={}
     const id="magic-conch",name="Cutz 마법의 소라고둥"
     const request={schema:1,op:"run",id,input:{text:"개인 질문"}}
     ;(async()=>{
-      await call(undefined,"둘러보기",name,"이미 추가했어요")
+      await call(undefined,"둘러보기",name,"받기")
+      verifyCondition(opened.length===1 && opened[0]===link,"테스트용 iCloud 링크")
+      verifyCondition((await call(request)).error.code==="NOT_INSTALLED","추가 확인 전 실행 금지")
+      await call(undefined,"내 단축어",name,"추가 확인")
+      verifyCondition(!events.some(e=>e.includes("붙여넣") || e.includes("ID를")),"별도 ID 입력 없음")
       let draws=0, prompts=0, shown=0, cancel=false, failure=false
       Math.random=()=>{draws++;return 0.6}
       const alert=Alert.prototype.presentAlert
@@ -110,5 +114,5 @@ test("설치한 단축어와 Manager에서 한 번만 표시하고 자동화에�
         verifyCondition(!log.includes(request.input.text) && !log.includes("그래.") && !log.includes("/9j/"),"기록")
       }
     })()
-  `, { decodeBase64: (text: string) => Array.from(Buffer.from(text, "base64")) })
+  `, { link: manifest.devICloudURL, decodeBase64: (text: string) => Array.from(Buffer.from(text, "base64")) })
 })

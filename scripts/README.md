@@ -1,5 +1,7 @@
 # 배포 파일 준비
 
+로컬 개발과 GitHub Actions는 [`.node-version`](../.node-version)에 지정한 Node.js 26을 사용한다. fnm 사용자는 프로젝트 루트에서 `fnm install`과 `fnm use`를 차례로 실행한다. 최소 지원 버전은 `package.json`의 `22.18.0`이다.
+
 `npm run release`는 `dist/release/`에 Manager, Apple 서명 단축어와 `registry.json`을 준비한다. 배포용 시작 코드는 공식 저장소와 공개 키를 모두 지정해야 만들어진다. 모듈은 각각 `published/`에 따로 준비한다.
 
 ## JS 모듈 작업

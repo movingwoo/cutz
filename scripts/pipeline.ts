@@ -9,11 +9,10 @@ import { digest, verifyFile } from "../src/packages/crypto.ts"
 import { checkAdvance, checkExports, verify } from "../src/packages/verify.ts"
 import { isId, pathFor, validateManifest, validCloudLink } from "../src/packages/format.ts"
 import { dictionary, record } from "../src/sdk/validation.ts"
-import type { Channel, Descriptor, Manifest, Target, Trust, Verified } from "../src/contracts/package.ts"
+import type { Descriptor, Manifest, Target, Trust } from "../src/contracts/package.ts"
 import { signedModuleFile, validateModuleName } from "./shortcuts.ts"
 
-export const DEV_VERSION = "0.0.1"
-export const devDir = "dist/dev/CutzPackages/dev"
+export const localDir = "dist/CutzPackages"
 export const readJSON = async (path: string) => JSON.parse(await readFile(path, "utf8"))
 export const json = (value: unknown) => JSON.stringify(value, null, 2) + "\n"
 export function temporaryKey() {
@@ -24,11 +23,10 @@ export function publicBase64(key: KeyObject) {
   if (jwk.crv !== "Ed25519" || !jwk.x) throw Error("Ed25519 키가 필요합니다.")
   return Buffer.from(jwk.x, "base64url").toString("base64")
 }
-export function trust(pub: string, channel: Channel): Trust {
+export function trust(pub: string): Trust {
   const raw = Buffer.from(pub, "base64")
   if (raw.length !== 32 || raw.toString("base64") !== pub) throw Error("공개 키 형식 오류")
   return {
-    channel,
     verifySignature: verifier(raw),
     encode: (s) => Buffer.from(s),
     decode: (d) => Buffer.from(d).toString("utf8"),
@@ -107,35 +105,23 @@ async function bundle(t: Target, entry: string, root: string, defaultTitle?: str
   if (/\b(?:importModule|require|import)\s*\(/.test(file.text)) throw Error("런타임 import 금지")
   return { code: file.contents, inputs }
 }
-export async function compileModule(
-  id: string,
-  channel: Channel = "dev",
-  root = "src/automations",
-): Promise<Product> {
+export async function compileModule(id: string, root = "src/automations"): Promise<Product> {
   if (!isId(id)) throw Error("유효한 모듈 ID가 필요합니다.")
   const dir = join(root, id)
-  const { devICloudURL, iCloudURL, shortcutVersion = "0.1.0", ...m } = await readJSON(join(dir, "manifest.json"))
+  const { iCloudURL, shortcutVersion = "0.1.0", ...m } = await readJSON(join(dir, "manifest.json"))
   validateManifest(m)
   validateModuleName(m.name)
   if (m.kind !== "module" || m.id !== id) throw Error("모듈 ID 확인 필요 · " + id)
-  for (const url of [devICloudURL, iCloudURL]) {
-    if (url !== undefined && !validCloudLink(url)) throw Error("iCloud 단축어 링크 형식을 확인하세요.")
-  }
-  if (devICloudURL && devICloudURL.toLowerCase() === iCloudURL?.toLowerCase())
-    throw Error("채널별 링크를 분리하세요.")
-  const dev = channel === "dev",
-    url = dev ? devICloudURL : iCloudURL
-  const shortcut = url
+  if (iCloudURL !== undefined && !validCloudLink(iCloudURL)) throw Error("iCloud 단축어 링크 형식을 확인하세요.")
+  const shortcut = iCloudURL
     ? {
         id,
         name: m.name,
         version: shortcutVersion,
-        iCloudURL: url,
-        sha256: digest(await signedModuleFile(m, dev)),
+        iCloudURL,
+        sha256: digest(await signedModuleFile(m)),
       }
     : undefined
-  if (!dev && !shortcut && root === "src/automations")
-    throw Error("배포용 Apple 서명본과 iCloud 링크가 필요합니다.")
   await Promise.all(["README.md", "index.test.ts"].map((f) => access(join(dir, f))))
   const entry = join(dir, "index.ts")
   let result = await bundle(m, entry, root)
@@ -158,16 +144,15 @@ export async function compileModule(
   }
   const hasSettings = typeof spec.settings === "function"
   checkExports(inspectCode(result.code), { manifest: m, hasSettings })
-  return { ...result, manifest: { ...m, version: dev ? DEV_VERSION : m.version }, hasSettings, shortcut }
+  return { ...result, manifest: m, hasSettings, shortcut }
 }
 
 export async function compileBase(
   kind: "host" | "manager",
-  channel: Channel,
   pub: string,
   repository = "",
 ): Promise<Product> {
-  const cfg = (await readJSON("release.json"))[kind]
+  const cfg = (await readJSON("scripts/base.json"))[kind]
   const manifest: Manifest = {
     kind,
     id: kind,
@@ -177,7 +162,6 @@ export async function compileBase(
     permissions: [],
     networkHosts: [],
     ...cfg,
-    version: channel === "dev" ? DEV_VERSION : cfg.version,
   }
   validateManifest(manifest)
   if (kind === "manager") {
@@ -185,8 +169,8 @@ export async function compileBase(
     checkExports(inspectCode(result.code), { manifest, hasSettings: false })
     return { ...result, manifest, hasSettings: false }
   }
-  trust(pub, channel)
-  if ((repository || channel === "release") && !/^[a-zA-Z0-9-]+\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/.test(repository))
+  trust(pub)
+  if (repository && !/^[a-zA-Z0-9-]+\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/.test(repository))
     throw Error("저장소 형식은 owner/repo입니다.")
   const b = await build({
     entryPoints: ["src/host/entry.ts"],
@@ -201,7 +185,6 @@ export async function compileBase(
     legalComments: "none",
     footer: { js: "await Cutz.start()" },
     define: {
-      __CHANNEL__: JSON.stringify(channel),
       __PUBLIC_KEY__: JSON.stringify(pub),
       __REPOSITORY__: JSON.stringify(repository),
     },
@@ -222,15 +205,9 @@ export async function readPackage(dir: string, t: Target, p: Trust) {
 }
 export const assetPath = (d: Descriptor) =>
   d.manifest.kind === "host" ? "host/Cutz.js" : "assets/" + d.sha256 + ".js"
-export async function writePackage(
-  dir: string,
-  channel: Channel,
-  key: KeyObject,
-  product: Product,
-  revision?: number,
-) {
+export async function writePackage(dir: string, key: KeyObject, product: Product) {
   const { code, manifest, hasSettings, shortcut } = product
-  const p = trust(publicBase64(key), channel)
+  const p = trust(publicBase64(key))
   const base = join(dir, pathFor(manifest))
   const exists = await access(join(base, "descriptor.json")).then(
     () => true,
@@ -239,7 +216,6 @@ export async function writePackage(
   const old = exists ? await readPackage(dir, manifest, p) : undefined
   const descriptor: Descriptor = {
     schema: 2,
-    channel,
     revision: old?.descriptor.revision ?? 1,
     manifest,
     bytes: code.length,
@@ -248,7 +224,7 @@ export async function writePackage(
     shortcut,
   }
   if (old && digest(Buffer.from(json(descriptor))) === old.hash) return old
-  descriptor.revision = revision ?? (old ? old.descriptor.revision + 1 : 1)
+  if (old) descriptor.revision++
   const bytes = Buffer.from(json(descriptor))
   const signature = signedBytes(bytes, key)
   const next = verify(p, manifest, { bytes, signature })

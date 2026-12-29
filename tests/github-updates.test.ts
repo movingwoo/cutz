@@ -8,7 +8,7 @@ import { MANAGER } from "../src/contracts/package.ts"
 import { fetchSigned } from "../src/platform/transport.ts"
 
 test("GitHub에서 Manager 서명을 문자 변환 없이 64바이트 그대로 받는다", async () => {
-  const source = { channel: "dev", repository: "example/cutz" } as const
+  const source = { repository: "example/cutz" } as const
   const sha = "a".repeat(40)
   const signature = new Uint8Array(64).fill(0xc4)
   const previous = globalThis.Request
@@ -20,7 +20,7 @@ test("GitHub에서 Manager 서명을 문자 변환 없이 64바이트 그대로 
     }
     async load() {
       if (this.url.includes("/contents/")) return { getBytes: () => Buffer.from("Ä".repeat(64)) }
-      assert.ok(this.url.startsWith("https://raw.githubusercontent.com/example/cutz/" + sha + "/published/dev/manager/"))
+      assert.ok(this.url.startsWith("https://raw.githubusercontent.com/example/cutz/" + sha + "/published/manager/"))
       return { getBytes: () => (this.url.endsWith(".sig") ? signature : Buffer.from("{}")) }
     }
   }
@@ -62,14 +62,14 @@ test("GitHub 발행 시점 고정, 변경된 설명만 요청, 서명과 부분 
                   ? []
                   : [
                       {
-                        path: "published/dev/modules/" + sample.id,
+                        path: "published/modules/" + sample.id,
                         type: "tree",
                         sha: (state === "bad" ? "3" : "2").repeat(40),
                       },
                     ],
             }),
         }
-      assert.ok(url.startsWith("https://raw.githubusercontent.com/example/cutz/" + sha + "/published/dev/modules/"))
+      assert.ok(url.startsWith("https://raw.githubusercontent.com/example/cutz/" + sha + "/published/modules/"))
       return {
         getBytes: () => (url.includes(".json") ? v.bytes : state === "bad" ? new Uint8Array(64) : v.signature),
       }

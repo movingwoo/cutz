@@ -1,4 +1,4 @@
-import type { Channel, Platform } from "../contracts/package.ts"
+import type { Platform } from "../contracts/package.ts"
 import { CutzError, failure, messages } from "../packages/errors.ts"
 import { isId } from "../packages/format.ts"
 import { record } from "../sdk/validation.ts"
@@ -8,9 +8,9 @@ import { route } from "./route.ts"
 import { openInteractive, runOnce } from "./execute.ts"
 import { openManager } from "./manage.ts"
 
-declare const __CHANNEL__: Channel, __PUBLIC_KEY__: string, __REPOSITORY__: string
+declare const __PUBLIC_KEY__: string, __REPOSITORY__: string
 
-export async function start(factory: () => Platform = () => device(__CHANNEL__, __PUBLIC_KEY__, __REPOSITORY__)) {
+export async function start(factory: () => Platform = () => device(__PUBLIC_KEY__, __REPOSITORY__)) {
   try {
     const input = args.shortcutParameter
     let output

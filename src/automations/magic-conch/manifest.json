@@ -1,9 +1,9 @@
 {
   "id": "magic-conch",
   "name": "Cutz 마법의 소라고둥",
-  "devICloudURL": "https://www.icloud.com/shortcuts/9994e7b9dae048aab46b9b0b49540639",
+  "iCloudURL": "https://www.icloud.com/shortcuts/9994e7b9dae048aab46b9b0b49540639",
   "description": "전지전능한 마법의 소라고둥님이 대답해주신다",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "permissions": [],
   "requiredApps": [],
   "networkHosts": [],

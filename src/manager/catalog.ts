@@ -35,7 +35,7 @@ export function catalog(p: Platform) {
 }
 // GitHub와 개발 동기화 폴더에 같은 ID가 있으면 서명된 발행 번호로 비교한다.
 async function fromFolder(p: Platform, t: Target, remote?: Verified) {
-  const local = verify(p, t, await fetchSigned({ channel: "dev", repository: "" }, t))
+  const local = verify(p, t, await fetchSigned({ repository: "" }, t))
   if (!remote) return local
   if (local.descriptor.revision === remote.descriptor.revision) ensure(local.hash === remote.hash)
   return local.descriptor.revision > remote.descriptor.revision ? local : remote
@@ -82,7 +82,7 @@ export async function refresh(admin: Admin) {
 export async function checkManager(admin: Admin, commit?: string) {
   const p = admin.platform
   let v = verify(p, MANAGER, await fetchSigned(p, MANAGER, commit))
-  if (p.channel === "dev" && p.repository && localFile("manager/descriptor.json"))
+  if (p.repository && localFile("manager/descriptor.json"))
     v = await fromFolder(p, MANAGER, v)
   transaction(p, MANAGER, (tx) => {
     expectState(tx.state, admin.session)

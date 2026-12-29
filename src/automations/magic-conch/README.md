@@ -15,7 +15,7 @@
 
 ## 다른 단축어나 개인용 자동화에서 호출
 
-원하는 트리거를 정하고 다음 사전을 Scriptable의 **Run Script**에 전달합니다. 개발용 스크립트 이름은 `Cutz Core`, 배포용은 `Cutz`입니다. 공백뿐인 질문이나 ID만 전달하면 `INVALID_INPUT`을 반환합니다.
+원하는 트리거를 정하고 다음 사전을 Scriptable의 **Run Script**에 전달합니다. 스크립트 이름은 `Cutz Core`입니다. 공백뿐인 질문이나 ID만 전달하면 `INVALID_INPUT`을 반환합니다.
 
 ```json
 {

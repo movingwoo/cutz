@@ -21,7 +21,7 @@ test("Scriptable 파일 교체 중 예외와 중단 시 원본 및 .swap 복구"
         "\n" +
         code.outputFiles[0].text +
         `
-    const d=storage.deviceStore("Cutz/dev")
+    const d=storage.deviceStore("Cutz")
     const target="modules/a/state.json"
     const source="modules/a/staging/temp"
     d.write(target,new Uint8Array([1]))

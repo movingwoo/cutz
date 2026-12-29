@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
-import { assetPath, devDir, ids, readJSON } from "../scripts/pipeline.ts"
+import { assetPath, localDir, ids, readJSON } from "../scripts/pipeline.ts"
 
 export async function exportedFiles(dir: string, list: string[], manager = true) {
   const payload: Record<string, string> = {}
@@ -11,12 +11,12 @@ export async function exportedFiles(dir: string, list: string[], manager = true)
   }
   return payload
 }
-export async function harness(dir = devDir) {
+export async function harness(dir = localDir) {
   const mock = await readFile("tests/fixtures/scriptable.js", "utf8")
   const code = await readFile(join(dir, "host/Cutz.js"), "utf8")
   return mock + "\nasync function runInline(){\n" + code + "\n}\n"
 }
-export async function scenarios(dir = devDir, list?: string[]) {
+export async function scenarios(dir = localDir, list?: string[]) {
   const selected = list ?? (await ids())
   const items = await Promise.all(
     selected.map(async (id) => (await readJSON(join(dir, "modules", id, "descriptor.json"))).manifest),

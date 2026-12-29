@@ -1,0 +1,26 @@
+{
+  "schema": 2,
+  "revision": 1,
+  "manifest": {
+    "id": "magic-conch",
+    "name": "Cutz 마법의 소라고둥",
+    "description": "전지전능한 마법의 소라고둥님이 대답해주신다",
+    "version": "0.0.1",
+    "permissions": [],
+    "requiredApps": [],
+    "networkHosts": [],
+    "kind": "module",
+    "hostApi": 2,
+    "changes": "독립 모듈 실행과 화면 없는 사전 호출을 지원합니다."
+  },
+  "bytes": 284015,
+  "sha256": "9d7509ad28ae399e11dd99457106dfa7c7f83d810d9e5512e92fd259ab716b7c",
+  "hasSettings": false,
+  "shortcut": {
+    "id": "magic-conch",
+    "name": "Cutz 마법의 소라고둥",
+    "version": "0.1.0",
+    "iCloudURL": "https://www.icloud.com/shortcuts/9994e7b9dae048aab46b9b0b49540639",
+    "sha256": "31e1b9f8023dbb606309af7210b7fe3ce0666effc68860c576457691d27de4aa"
+  }
+}

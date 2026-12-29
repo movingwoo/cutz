@@ -83,8 +83,8 @@ export function validateShortcut(v: unknown): asserts v is Shortcut {
   )
 }
 export function validateDescriptor(d: unknown): asserts d is Descriptor {
-  ensure(record(d) && d.schema === 2 && (d.channel === "dev" || d.channel === "release"))
-  const keys = ["schema", "channel", "revision", "manifest", "hasSettings", "bytes", "sha256"]
+  ensure(record(d) && d.schema === 2)
+  const keys = ["schema", "revision", "manifest", "hasSettings", "bytes", "sha256"]
   if (d.shortcut !== undefined) keys.push("shortcut")
   ensure(
     exact(d, keys) &&
@@ -95,7 +95,6 @@ export function validateDescriptor(d: unknown): asserts d is Descriptor {
   )
   validateManifest(d.manifest)
   if (d.manifest.kind !== "module") ensure(!d.shortcut && !d.hasSettings)
-  if (d.channel === "dev") ensure(d.manifest.version === "0.0.1")
   if (d.shortcut !== undefined) {
     validateShortcut(d.shortcut)
     ensure(d.shortcut.id === d.manifest.id && d.shortcut.name === d.manifest.name)

@@ -8,10 +8,10 @@ import assert from "node:assert/strict"
 import { digest } from "../src/packages/crypto.ts"
 import { isId } from "../src/packages/format.ts"
 import { moduleTarget } from "../src/contracts/package.ts"
-import { developmentKey } from "./build.ts"
-import { githubDir, hasPackage } from "./dev-delivery.ts"
+import { localSigningKey } from "./build.ts"
+import { githubDir, hasPackage } from "./delivery.ts"
 import {
-  devDir,
+  localDir,
   ids,
   json,
   publicBase64,
@@ -37,7 +37,7 @@ async function hashes() {
       .filter((f) => f && existsSync(f)),
   )
   for (const name of ["AGENTS.md", "DESIGN.md", "TODO.md", "README.md"]) if (existsSync(name)) files.add(name)
-  for (const dir of [devDir, "dist/dev/graphs", "dist/dev/Shortcuts"]) {
+  for (const dir of [localDir, "dist/graphs", "dist/Shortcuts"]) {
     for (const entry of await readdir(dir, { recursive: true, withFileTypes: true }))
       if (entry.isFile()) files.add(join(entry.parentPath, entry.name))
   }
@@ -57,9 +57,9 @@ async function scenario(id: string) {
 async function capture() {
   const list = await ids()
   const items = await Promise.all(
-    list.map(async (id) => (await readJSON(join(devDir, "modules", id, "descriptor.json"))).manifest),
+    list.map(async (id) => (await readJSON(join(localDir, "modules", id, "descriptor.json"))).manifest),
   )
-  const files = await exportedFiles(devDir, list)
+  const files = await exportedFiles(localDir, list)
   const device = await simulate(
     `
     seed(source)
@@ -78,26 +78,24 @@ async function check(id: string) {
   const base: Baseline = await readJSON(location)
   assert.ok(isId(id) && !base.ids.includes(id))
   assert.deepEqual(await ids(), [...base.ids, id].sort())
-  const key = await developmentKey()
-  const v = await readPackage(devDir, moduleTarget(id), trust(publicBase64(key), "dev"))
+  const key = await localSigningKey()
+  const v = await readPackage(localDir, moduleTarget(id), trust(publicBase64(key)))
   const { manifest } = v.descriptor
   const before = base.hashes,
     after = await hashes()
   const allowed = new Set([
-    devDir + "/modules/" + id + "/descriptor.json",
-    devDir + "/modules/" + id + "/descriptor.sig",
-    devDir + "/" + assetPath(v.descriptor),
-    "dist/dev/graphs/" + id + ".json",
-    ...[".shortcut", ".unsigned.json"].map((ext) => "dist/dev/Shortcuts/" + manifest.name + ext),
-    ...["dev", "release"].flatMap((channel) =>
-      [".shortcut", ".json"].map((ext) => "shortcuts/signed/" + channel + "/modules/" + id + ext),
-    ),
+    localDir + "/modules/" + id + "/descriptor.json",
+    localDir + "/modules/" + id + "/descriptor.sig",
+    localDir + "/" + assetPath(v.descriptor),
+    "dist/graphs/" + id + ".json",
+    ...[".shortcut", ".unsigned.json"].map((ext) => "dist/Shortcuts/" + manifest.name + ext),
+    ...[".shortcut", ".json"].map((ext) => "shortcuts/signed/modules/" + id + ext),
   ])
   const target = moduleTarget(id)
   const staged = hasPackage(githubDir, target)
   if (staged) {
-    const published = await readPackage(githubDir, target, trust(publicBase64(key), "dev"))
-    assert.equal(published.hash, v.hash, "개발판과 GitHub 게시용 설명이 다릅니다.")
+    const published = await readPackage(githubDir, target, trust(publicBase64(key)))
+    assert.equal(published.hash, v.hash, "로컬과 GitHub 게시용 설명이 다릅니다.")
     for (const path of [
       "modules/" + id + "/descriptor.json",
       "modules/" + id + "/descriptor.sig",
@@ -111,9 +109,9 @@ async function check(id: string) {
       !Object.hasOwn(before, path) && !path.startsWith("src/automations/" + id + "/") && !allowed.has(path),
   )
   assert.deepEqual({ changed, extra }, { changed: [], extra: [] })
-  const source = await exportedFiles(devDir, [id], false)
+  const source = await exportedFiles(localDir, [id], false)
   const code = Buffer.concat([
-    await readFile(join(devDir, assetPath(v.descriptor))),
+    await readFile(join(localDir, assetPath(v.descriptor))),
     Buffer.from("\n// test update\n"),
   ])
   const update = { ...v.descriptor, revision: v.descriptor.revision + 1, bytes: code.length, sha256: digest(code) }
@@ -167,7 +165,7 @@ async function check(id: string) {
       updated: update.sha256,
       initialSerial: base.serial,
       persisted: base.installed,
-      oldSource: await exportedFiles(devDir, base.ids),
+      oldSource: await exportedFiles(localDir, base.ids),
       addition: source,
       patch,
     },

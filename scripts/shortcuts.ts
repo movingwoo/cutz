@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { pathToFileURL } from "node:url"
 import { buildSync } from "esbuild"
-import { coreName } from "../src/host/test-installer.ts"
+import { coreName } from "../src/host/installer.ts"
 import { isId, validateManifest } from "../src/packages/format.ts"
 
 export const definitions = [
@@ -40,7 +40,7 @@ const hash = (data: string | Uint8Array) => createHash("sha256").update(data).di
 let installer: string | undefined
 function inlineInstaller() {
   return (installer ??= buildSync({
-    entryPoints: ["src/host/test-installer.ts"],
+    entryPoints: ["src/host/installer.ts"],
     bundle: true,
     write: false,
     platform: "neutral",
@@ -55,7 +55,7 @@ function inlineInstaller() {
 
 type ModuleShortcut = { id: string; name: string }
 
-export function workflow(entry: Definition, dev: boolean, module?: ModuleShortcut) {
+export function workflow(entry: Definition, module?: ModuleShortcut) {
   const actions: object[] = []
   function add(action: string, params: Record<string, unknown> = {}) {
     const hex = hash(entry.id + "/" + actions.length)
@@ -72,7 +72,7 @@ export function workflow(entry: Definition, dev: boolean, module?: ModuleShortcu
     WFSerializationType: "WFTextTokenString",
     Value: { string: prefix + "\uFFFC" + suffix, attachmentsByRange: { [`{${prefix.length}, 1}`]: output } },
   })
-  const target = "scriptable:///run/" + encodeURIComponent(dev ? coreName : "Cutz")
+  const target = "scriptable:///run/" + encodeURIComponent(coreName)
   const questions: object[] = []
   if (entry.kind === "helper") {
     const list = add("getmyworkflows")
@@ -103,16 +103,14 @@ export function workflow(entry: Definition, dev: boolean, module?: ModuleShortcu
     })
     add("openurl", { WFInput: text(id, "", target + "?cutz=") })
   } else {
-    if (dev) {
-      add("dk.simonbs.Scriptable.RunScriptInlineIntent", {
-        script: {
-          WFSerializationType: "WFTextTokenString",
-          Value: { string: inlineInstaller(), attachmentsByRange: {} },
-        },
-        runInApp: true,
-        ShowWhenRun: false,
-      })
-    }
+    add("dk.simonbs.Scriptable.RunScriptInlineIntent", {
+      script: {
+        WFSerializationType: "WFTextTokenString",
+        Value: { string: inlineInstaller(), attachmentsByRange: {} },
+      },
+      runInApp: true,
+      ShowWhenRun: false,
+    })
     add("openurl", { WFInput: target })
   }
   return {
@@ -128,7 +126,7 @@ export function workflow(entry: Definition, dev: boolean, module?: ModuleShortcu
   }
 }
 
-const folder = (dev: boolean) => "shortcuts/signed/" + (dev ? "dev" : "release")
+const folder = "shortcuts/signed"
 type RecordEntry = { source: string; sha256: string }
 
 export const moduleNamePrefix = "Cutz "
@@ -142,10 +140,10 @@ export function validateModuleName(name: string) {
     throw Error("단축어 이름의 길이와 사용할 수 없는 문자를 확인하세요.")
 }
 
-export function moduleWorkflow(module: ModuleShortcut, dev: boolean) {
+export function moduleWorkflow(module: ModuleShortcut) {
   if (!isId(module.id)) throw Error("단축어의 모듈 ID를 확인하세요.")
   validateModuleName(module.name)
-  return workflow(definitions.find((d) => d.kind === "template")!, dev, module)
+  return workflow(definitions.find((d) => d.kind === "template")!, module)
 }
 
 async function verifiedFile(base: string, entry: ModuleShortcut, source: string, record?: RecordEntry) {
@@ -155,43 +153,43 @@ async function verifiedFile(base: string, entry: ModuleShortcut, source: string,
   return data
 }
 
-export async function signedModuleFile(module: ModuleShortcut, dev: boolean) {
-  const source = JSON.stringify(moduleWorkflow(module, dev))
-  const base = join(folder(dev), "modules")
+export async function signedModuleFile(module: ModuleShortcut) {
+  const source = JSON.stringify(moduleWorkflow(module))
+  const base = join(folder, "modules")
   const record = JSON.parse(await readFile(join(base, module.id + ".json"), "utf8"))
   return verifiedFile(base, module, source, record)
 }
 
-export function managerWorkflow(dev: boolean) {
-  return workflow(definitions.find((def) => def.id === "cutz-manager")!, dev)
+export function managerWorkflow() {
+  return workflow(definitions.find((def) => def.id === "cutz-manager")!)
 }
-export async function signedManager(dev: boolean) {
-  const base = folder(dev)
+export async function signedManager() {
+  const base = folder
   const entry = definitions.find((def) => def.id === "cutz-manager")!
   const records = JSON.parse(await readFile(join(base, "index.json"), "utf8"))
-  return verifiedFile(base, entry, JSON.stringify(managerWorkflow(dev)), records[entry.id])
+  return verifiedFile(base, entry, JSON.stringify(managerWorkflow()), records[entry.id])
 }
-export async function signedFiles(dev: boolean) {
-  const base = folder(dev)
+export async function signedFiles() {
+  const base = folder
   const index: Record<string, RecordEntry> = JSON.parse(await readFile(join(base, "index.json"), "utf8"))
   return Promise.all(
     definitions
       .filter((def) => def.kind !== "template")
       .map(async (def) => {
-        const data = await verifiedFile(base, def, JSON.stringify(workflow(def, dev)), index[def.id])
+        const data = await verifiedFile(base, def, JSON.stringify(workflow(def)), index[def.id])
         return { def, data, sha256: index[def.id].sha256 }
       }),
   )
 }
 
 // Apple 검증은 명시적인 서명 명령에서만 실행한다. 일반 빌드는 로컬 서명본을 재사용한다.
-async function signShortcuts(dev: boolean, module?: ModuleShortcut, managerOnly = false) {
-  const base = module ? join(folder(dev), "modules") : folder(dev)
+async function signShortcuts(module?: ModuleShortcut, managerOnly = false) {
+  const base = module ? join(folder, "modules") : folder
   const entries = module
-    ? [{ id: module.id, name: module.name, workflow: moduleWorkflow(module, dev) }]
+    ? [{ id: module.id, name: module.name, workflow: moduleWorkflow(module) }]
     : definitions
         .filter((def) => (managerOnly ? def.id === "cutz-manager" : def.kind !== "template"))
-        .map((def) => ({ ...def, workflow: workflow(def, dev) }))
+        .map((def) => ({ ...def, workflow: workflow(def) }))
   await mkdir(base, { recursive: true })
   const recordPath = join(base, module ? module.id + ".json" : "index.json")
   const saved = JSON.parse(
@@ -220,16 +218,11 @@ async function signShortcuts(dev: boolean, module?: ModuleShortcut, managerOnly 
           continue
         }
       }
-      if (!dev && "kind" in entry && JSON.stringify(workflow(entry, true)) === json) {
-        const cached = (await signedFiles(true)).find((i) => i.def.id === entry.id)!
-        await writeFile(output, cached.data)
-      } else {
-        execFileSync("plutil", ["-convert", "binary1", "-o", input, "--", "-"], { input: json })
-        execFileSync("shortcuts", ["sign", "--mode", "anyone", "--input", input, "--output", output], {
-          timeout: 60000,
-          stdio: "inherit",
-        })
-      }
+      execFileSync("plutil", ["-convert", "binary1", "-o", input, "--", "-"], { input: json })
+      execFileSync("shortcuts", ["sign", "--mode", "anyone", "--input", input, "--output", output], {
+        timeout: 60000,
+        stdio: "inherit",
+      })
       const data = await readFile(output)
       if (data.subarray(0, 4).toString() !== "AEA1") throw Error(entry.name + " 서명 실패")
       staged.set(target, data)
@@ -239,27 +232,26 @@ async function signShortcuts(dev: boolean, module?: ModuleShortcut, managerOnly 
     if (!staged.size) return
     for (const [target, data] of staged) await writeFile(target, data)
     await writeFile(recordPath, JSON.stringify(module ? index[module.id] : index, null, 2) + "\n")
-    if (module) await signedModuleFile(module, dev)
-    else if (managerOnly) await signedManager(dev)
-    else await signedFiles(dev)
+    if (module) await signedModuleFile(module)
+    else if (managerOnly) await signedManager()
+    else await signedFiles()
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const args = process.argv.slice(2).filter((arg) => arg !== "--release")
-  const dev = !process.argv.includes("--release")
-  if (args.length === 1 && args[0] === "--manager") await signShortcuts(dev, undefined, true)
-  else if (!args.length) await signShortcuts(dev)
+  const args = process.argv.slice(2)
+  if (args.length === 1 && args[0] === "--manager") await signShortcuts(undefined, true)
+  else if (!args.length) await signShortcuts()
   else {
     const [flag, id] = args
     if (flag !== "--module" || args.length !== 2 || !isId(id))
-      throw Error("npm run shortcuts:sign -- --module <id> [--release]")
-    const { devICloudURL, iCloudURL, shortcutVersion, ...manifest } = JSON.parse(
+      throw Error("npm run shortcuts:sign -- --module <id>")
+    const { iCloudURL, shortcutVersion, ...manifest } = JSON.parse(
       await readFile(join("src/automations", id, "manifest.json"), "utf8"),
     )
     validateManifest(manifest)
     if (manifest.id !== id) throw Error("모듈 ID와 폴더 이름을 확인하세요.")
-    await signShortcuts(dev, manifest)
+    await signShortcuts(manifest)
   }
 }

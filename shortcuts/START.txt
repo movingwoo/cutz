@@ -1,4 +1,4 @@
-Cutz 개발판 0.0.1
+Cutz 0.0.1
 
 기존 테스트판을 쓰던 경우 처음 한 번만 기존 Cutz Core를 다른 이름으로 보관하고 Manager 단축어를 교체하세요. 구판 설정과 설치 정보는 이관하지 않습니다.
 
@@ -9,7 +9,7 @@ GitHub에서 설치
 
 로컬 시험용 ZIP으로 설치
 1. Shortcuts에 Cutz Manager.shortcut이 없는 로컬 빌드에만 해당합니다. CutzPackages 폴더를 Scriptable 문서에 복사합니다. iCloud 사용 시 iCloud Drive의 Scriptable 폴더입니다.
-2. CutzPackages/dev/host/Cutz.js 내용을 Scriptable에 Cutz Core로 저장합니다. 직접 열고 Manager 설치를 승인합니다. 로컬 시험용 Core는 Scriptable 문서에서만 패키지를 찾습니다.
+2. CutzPackages/host/Cutz.js 내용을 Scriptable에 Cutz Core로 저장합니다. 직접 열고 Manager 설치를 승인합니다. 로컬 시험용 Core는 Scriptable 문서에서만 패키지를 찾습니다.
 
 모듈 설치와 실행
 1. 둘러보기에서 목록 새로고침을 누릅니다. 원하는 항목의 받기로 iCloud 단축어를 추가한 후 내 단축어에서 추가 확인을 누르고 JS 설치를 승인하세요.

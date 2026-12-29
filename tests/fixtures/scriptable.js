@@ -224,8 +224,8 @@ const screens = [],
   prompts = [],
   reads = [],
   imports = []
-const root = "/library/Cutz/dev/"
-const remote = "/cloud/CutzPackages/dev/"
+const root = "/library/Cutz/"
+const remote = "/cloud/CutzPackages/"
 const request = (id, input) => ({ schema: 2, op: "run", id, input })
 const checked = verifyCondition
 const invocations = []

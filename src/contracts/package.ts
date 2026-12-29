@@ -1,5 +1,4 @@
 export const HOST_API = 2
-export type Channel = "dev" | "release"
 export type Kind = "host" | "manager" | "module"
 export type Target = { id: string; kind: Kind }
 export type Manifest = Target & {
@@ -16,7 +15,6 @@ export type Artifact = { bytes: number; sha256: string }
 export type Shortcut = { id: string; name: string; version: string; iCloudURL: string; sha256: string }
 export type Descriptor = Artifact & {
   schema: 2
-  channel: Channel
   revision: number
   manifest: Manifest
   hasSettings: boolean
@@ -49,7 +47,6 @@ export interface DeviceStore {
   importVerified(path: string, expected: string): unknown
 }
 export interface Trust {
-  channel: Channel
   verifySignature(data: Uint8Array, signature: Uint8Array): boolean
   decode(data: Uint8Array): string
   encode(text: string): Uint8Array

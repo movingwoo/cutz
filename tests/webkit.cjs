@@ -6,15 +6,15 @@ const dir = "dist/previews"
 fs.mkdirSync(dir, { recursive: true })
 ;(async () => {
   const { harness, exportedFiles } = await import("./bundle.ts")
-  const { ids, devDir, readJSON } = await import("../scripts/pipeline.ts")
+  const { ids, localDir, readJSON } = await import("../scripts/pipeline.ts")
   const list = await ids()
   const items = await Promise.all(
-    list.map(async (id) => (await readJSON(devDir + "/modules/" + id + "/descriptor.json")).manifest),
+    list.map(async (id) => (await readJSON(localDir + "/modules/" + id + "/descriptor.json")).manifest),
   )
   const context = vm.createContext({ decodeBase64: (s) => Buffer.from(s, "base64") })
   const run = (source) => vm.runInContext("(async()=>{" + source + "})()", context)
   vm.runInContext(await harness(), context)
-  await run(`seed(${JSON.stringify(await exportedFiles(devDir, list))});await setup(${JSON.stringify(items)})`)
+  await run(`seed(${JSON.stringify(await exportedFiles(localDir, list))});await setup(${JSON.stringify(items)})`)
   const browser = await webkit.launch()
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })

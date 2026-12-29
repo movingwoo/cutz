@@ -31,14 +31,13 @@ export function fixture(t: Target = sample, revision = 1, source?: string, extra
   const manifest = { ...fixtureManifest(t), ...extra }
   const descriptor: Descriptor = {
     schema: 2,
-    channel: "dev",
     revision,
     manifest,
     hasSettings: text(code).includes("settings:"),
     sha256: digest(code),
     bytes: code.length,
   }
-  const candidate = verify(trust(pub, "dev"), t, signed(descriptor))
+  const candidate = verify(trust(pub), t, signed(descriptor))
   return { candidate, code, t }
 }
 export function device() {
@@ -87,7 +86,7 @@ export function device() {
     },
   }
   const p: Platform = {
-    ...trust(pub, "dev"),
+    ...trust(pub),
     storage,
     uuid: randomUUID,
     repository: "",

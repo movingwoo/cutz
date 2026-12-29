@@ -16,7 +16,7 @@ export async function list(p: Platform): Promise<Listing> {
     const body: unknown = JSON.parse(result.toRawString("UTF-8") ?? "null")
     const sha = (s: unknown): s is string => typeof s === "string" && /^[0-9a-f]{40}$/.test(s)
     ensure(record(body) && !body.truncated && sha(body.sha) && Array.isArray(body.tree))
-    const prefix = "published/" + p.channel + "/modules/"
+    const prefix = "published/modules/"
     for (const file of body.tree) {
       ensure(record(file) && typeof file.path === "string")
       if (!file.path.startsWith(prefix) || file.type !== "tree") continue
@@ -25,7 +25,7 @@ export async function list(p: Platform): Promise<Listing> {
       entries.set(id, { id, key: file.sha })
     }
   }
-  if (p.channel === "dev" && typeof FileManager !== "undefined") {
+  if (typeof FileManager !== "undefined") {
     const { fm, base } = localFolder()
     const dir = fm.joinPath(base, "modules")
     if (fm.fileExists(dir))

@@ -1,0 +1,14 @@
+{
+  "cutz-module": {
+    "source": "8c565b012c79981cc64b61dfb8cf950b7ad1293cc17a1893852a3a5c893b615d",
+    "sha256": "7c02e6b6bfeed9006547ddd3767b2a53c1ee44aed6fc0180731370f62e2a8d97"
+  },
+  "cutz-inventory": {
+    "source": "19ff9003eaa2fd4987da544da84f39061aabbddd9e119a9bcf09df5770557fbe",
+    "sha256": "f0208bf40d7ef0bb6f6b29841a31c1545a21c203bb7adbf4475425e68e66b0cb"
+  },
+  "cutz-manager": {
+    "source": "ad1d02fe70875f58c6828f6de4596584b0893474714f1b41b10b8b740111c787",
+    "sha256": "ea9eec83ef51813291b2aa7836cb6c46474d249838203140d45237e8f3996ec8"
+  }
+}

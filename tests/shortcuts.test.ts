@@ -11,17 +11,15 @@ import { verify } from "../src/packages/verify.ts"
 import { remember } from "../src/packages/activate.ts"
 import { transaction } from "../src/packages/state.ts"
 
-test("기존 서명 기록을 ID별로 확인하고 개발·정식 대상과 이름을 구분한다", async () => {
+test("모듈마다 하나의 Cutz Core 실행 주소와 이름, 서명 기록을 확인한다", async () => {
   for (const id of await ids()) {
     const m = await readJSON("src/automations/" + id + "/manifest.json")
-    for (const dev of [false, true]) {
-      const workflow = moduleWorkflow(m, dev)
-      assert.deepEqual(workflow.WFWorkflowImportQuestions, [])
-      assert.equal(workflow.WFWorkflowName, m.name)
-      assert.ok(JSON.stringify(workflow).includes(dev ? "Cutz%20Core?cutz=" : "Cutz?cutz="))
-      assert.ok(JSON.stringify(workflow).includes('"' + id + '"'))
-      if (dev ? m.devICloudURL : m.iCloudURL) assert.ok((await signedModuleFile(m, dev)).length)
-    }
+    const workflow = moduleWorkflow(m)
+    assert.deepEqual(workflow.WFWorkflowImportQuestions, [])
+    assert.equal(workflow.WFWorkflowName, m.name)
+    assert.ok(JSON.stringify(workflow).includes("Cutz%20Core?cutz="))
+    assert.ok(JSON.stringify(workflow).includes('"' + id + '"'))
+    if (m.iCloudURL) assert.ok((await signedModuleFile(m)).length)
   }
   for (const name of ["기능", "Cutz Cutz 기능", "Cutz ", "Cutz a/b"]) assert.throws(() => validateModuleName(name))
 })

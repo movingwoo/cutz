@@ -1,24 +1,24 @@
 # Cutz 설치와 업데이트
 
-iPhone과 iPad의 [Scriptable](https://apps.apple.com/kr/app/scriptable/id1405459188)에서 쓰는 개발판 `0.0.1`입니다. 첫 설치와 업데이트 확인에는 인터넷이 필요합니다. 설치한 모듈은 오프라인에서도 실행됩니다.
+iPhone과 iPad의 [Scriptable](https://apps.apple.com/kr/app/scriptable/id1405459188)에서 쓰는 Cutz `0.0.1`입니다. 첫 설치와 업데이트 확인에는 인터넷이 필요합니다. 설치한 모듈은 오프라인에서도 실행됩니다.
 
 ## 첫 설치
 
-이 안내의 다운로드는 새 Manager와 `published/dev/` 패키지가 GitHub `main`에 함께 게시된 뒤 사용하세요. 파일을 로컬에서만 준비한 상태라면 [개발 설치 안내](../shortcuts/START.txt)를 확인하세요.
+첫 설치는 **Cutz Manager** 단축어 하나로 시작합니다. 이후에는 GitHub `main`에 올라온 서명된 패키지로 갱신합니다.
 
-1. Scriptable을 설치하고 한 번 엽니다. 이전 테스트판을 쓰던 기기라면 기존 **Cutz Core** 스크립트를 다른 이름으로 보관하세요. iCloud에 이미 새 설치본이 있다면 그대로 두세요.
-2. [Cutz Manager 단축어](https://raw.githubusercontent.com/movingwoo/cutz/main/shortcuts/signed/dev/cutz-manager.shortcut)를 받아 동작을 확인하고 추가하세요. 이미 같은 이름의 단축어가 있다면 한 번 교체합니다.
+1. Scriptable을 설치하고 한 번 엽니다. 이전 설치 파일을 쓰던 기기라면 기존 **Cutz Core** 스크립트를 다른 이름으로 보관하세요. iCloud에 이미 새 설치본이 있다면 그대로 두세요.
+2. [Cutz Manager 단축어](https://raw.githubusercontent.com/movingwoo/cutz/main/shortcuts/signed/cutz-manager.shortcut)를 받아 동작을 확인하고 추가하세요. 이미 같은 이름의 단축어가 있다면 한 번 교체합니다.
 3. **Cutz Manager**를 실행해 Scriptable과 GitHub 접근을 허용합니다. 단축어가 서명과 파일을 검증한 후 **Cutz Core**를 저장하고 엽니다. **Manager 설치**를 승인하세요.
 4. **둘러보기**에서 **목록 새로고침**을 누릅니다. 원하는 모듈을 골라 **받기**를 누르고 iCloud에서 해당 단축어를 추가합니다. **내 단축어**에서 **추가 확인**을 누르고 JS 설치를 승인합니다.
 5. 전용 링크가 없는 모듈은 **설치**를 누르면 됩니다. **내 단축어**에서 **실행**을 누르면 단축어 앱에 추가하지 않아도 바로 사용할 수 있습니다.
 
-설치 승인과 설정은 기기마다 따로 보관합니다. 이전 테스트판의 상태와 설정은 가져오지 않습니다. 이미 **Cutz Core**를 여는 모듈 단축어가 있다면 실행 주소와 ID를 확인하고 **기존 단축어 연결**을 선택한 뒤 **내 단축어**에서 **설치**를 누르세요. 개인용 자동화는 아래의 새 사전으로 바꾸세요.
+설치 승인과 설정은 기기마다 따로 보관합니다. 이전 설치본의 상태와 설정은 가져오지 않습니다. 이미 **Cutz Core**를 여는 모듈 단축어가 있다면 실행 주소와 ID를 확인하고 **기존 단축어 연결**을 선택한 뒤 **내 단축어**에서 **설치**를 누르세요. 개인용 자동화는 아래의 새 사전으로 바꾸세요.
 
 ## 모듈 사용법
 
 [모듈별 안내](../src/automations/)에서 해당 폴더의 README를 확인하세요. 전용 링크가 없어도 **내 단축어**에서 실행할 수 있습니다.
 
-선택 사항인 [Cutz 목록 확인](https://raw.githubusercontent.com/movingwoo/cutz/main/shortcuts/signed/dev/cutz-inventory.shortcut)을 추가하면 **설정**의 **단축어 이름 확인**을 사용할 수 있습니다.
+선택 사항인 [Cutz 목록 확인](https://raw.githubusercontent.com/movingwoo/cutz/main/shortcuts/signed/cutz-inventory.shortcut)을 추가하면 **설정**의 **단축어 이름 확인**을 사용할 수 있습니다.
 
 ## 업데이트와 복원
 

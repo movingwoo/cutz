@@ -8,10 +8,8 @@
 
 # Local Cutz keys, recovery copies and device exports
 .cutz/
-/CutzDev/
-/CutzModules/
-/Cutz-Dev/
-/Cutz-Dev.zip
+/Cutz*/
+/Cutz*.zip
 
 # Local configuration and signing credentials
 .env*

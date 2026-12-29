@@ -3,7 +3,7 @@
   "id": "draw-lots",
   "name": "Cutz 제비 뽑기",
   "description": "한 사람씩 제비를 뽑고 마지막에 전체 결과를 확인합니다.",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "hostApi": 2,
   "requiredApps": [],
   "permissions": [],

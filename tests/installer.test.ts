@@ -5,24 +5,23 @@ import { runInNewContext } from "node:vm"
 import { pub, key } from "./support.ts"
 import { signedBytes, json } from "../scripts/pipeline.ts"
 import { digest } from "../src/packages/crypto.ts"
-import { testInstallerKey } from "../src/host/test-installer.ts"
+import { installerKey } from "../src/host/installer.ts"
 import { fixtureManifest } from "./fixtures/modules.ts"
 import { workflow, definitions } from "../scripts/shortcuts.ts"
 
-test("개발 Manager만 새 Core를 확인한다. 다른 파일, 중단과 오프라인, 같은 발행 번호를 구별한다", async () => {
+test("Manager가 새 Core를 확인한다. 다른 파일, 중단과 오프라인, 같은 발행 번호를 구별한다", async () => {
   const def = definitions.find((d) => d.id === "cutz-manager")!
-  const actions = JSON.parse(JSON.stringify(workflow(def, true))).WFWorkflowActions
+  const actions = JSON.parse(JSON.stringify(workflow(def))).WFWorkflowActions
   assert.match(actions[0].WFWorkflowActionIdentifier, /RunScriptInlineIntent/)
   assert.equal(actions[1].WFWorkflowActionParameters.WFInput, "scriptable:///run/Cutz%20Core")
-  assert.doesNotMatch(JSON.stringify(workflow(def, false)), /RunScriptInlineIntent/)
-  const script = actions[0].WFWorkflowActionParameters.script.Value.string.replace(testInstallerKey, pub)
+  assert.equal(actions.length, 2)
+  const script = actions[0].WFWorkflowActionParameters.script.Value.string.replace(installerKey, pub)
   const mock = await readFile("tests/fixtures/scriptable.js", "utf8")
   function source(revision: number) {
     const code = Buffer.from("// Cutz " + revision)
     const data = Buffer.from(
       json({
         schema: 2,
-        channel: "dev",
         manifest: fixtureManifest({ kind: "host", id: "host" }),
         revision,
         bytes: code.length,
@@ -45,7 +44,7 @@ test("개발 Manager만 새 Core를 확인한다. 다른 파일, 중단과 오�
       this.response={statusCode:200}
       if(this.url===prefix+"commits/main")return Data.fromString(JSON.stringify({sha}))
       const index=["descriptor.json","descriptor.sig","Cutz.js"].findIndex(k=>
-        this.url==="https://raw.githubusercontent.com/movingwoo/cutz/"+sha+"/published/dev/host/"+k)
+        this.url==="https://raw.githubusercontent.com/movingwoo/cutz/"+sha+"/published/host/"+k)
       checked(index>=0,"커밋 고정")
       if(index===2){pulls++;if(race)files.set(path,Data.fromString("수동 수정"))}
       return Data.fromBase64String(parts[index])

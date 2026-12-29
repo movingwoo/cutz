@@ -8,7 +8,7 @@
 2. Manager의 **둘러보기**에서 **목록 새로고침**을 누릅니다. **Cutz 제비 뽑기**의 **설치**를 승인합니다.
 3. **내 단축어**에서 **Cutz 제비 뽑기**를 선택하고 **실행**을 누릅니다.
 
-단축어 앱에서 직접 열려면 **URL**과 **URL 열기** 동작을 차례로 넣고 이름을 `Cutz 제비 뽑기`로 지정합니다. 개발판 주소는 `scriptable:///run/Cutz%20Core?cutz=draw-lots`입니다. 정식판의 주소는 `scriptable:///run/Cutz?cutz=draw-lots`입니다. 개발 ZIP의 `Shortcuts/Cutz 제비 뽑기.unsigned.json`은 로컬 검토용 원본이므로 단축어 앱으로 가져올 수 없습니다.
+단축어 앱에서 직접 열려면 **URL**과 **URL 열기** 동작을 차례로 넣고 이름을 `Cutz 제비 뽑기`로 지정합니다. 주소는 `scriptable:///run/Cutz%20Core?cutz=draw-lots`입니다. ZIP의 `Shortcuts/Cutz 제비 뽑기.unsigned.json`은 로컬 검토용 원본이므로 단축어 앱으로 가져올 수 없습니다.
 
 ## 한 판 진행하기
 
@@ -32,7 +32,7 @@ Scriptable의 **Run Script**에 다음 사전을 전달합니다. `count`와 `wi
 }
 ```
 
-화면 없이 전체 결과를 한 번 반환합니다. 아래는 개발판에서 2번이 당첨된 예입니다. 결과를 다른 사람에게 보내는 자동화에서는 공개 범위를 확인하세요.
+화면 없이 전체 결과를 한 번 반환합니다. 아래는 2번이 당첨된 예입니다. 결과를 다른 사람에게 보내는 자동화에서는 공개 범위를 확인하세요.
 
 ```json
 {
@@ -52,4 +52,4 @@ Scriptable의 **Run Script**에 다음 사전을 전달합니다. `count`와 `wi
 
 ## 개발 검증
 
-저장소 루트에서 `node --test src/automations/draw-lots/index.test.ts`로 번호와 당첨 수, 중복 선택, 중간 공개와 취소를 검사합니다. 개발 패키지 준비 후 `npm run test:jsc`에서 URL·Manager·사전 실행과 오프라인 동작을, `npm run test:web`에서 카드 전환과 동작 줄이기를 확인합니다.
+저장소 루트에서 `node --test src/automations/draw-lots/index.test.ts`로 번호와 당첨 수, 중복 선택, 중간 공개와 취소를 검사합니다. 패키지 준비 후 `npm run test:jsc`에서 URL·Manager·사전 실행과 오프라인 동작을, `npm run test:web`에서 카드 전환과 동작 줄이기를 확인합니다.

@@ -16,7 +16,7 @@ const files = {
     id,
     name,
     description: id,
-    version: "0.1.0",
+    version: "0.0.1",
     hostApi: 2,
     requiredApps: [],
     permissions: [],

@@ -8,7 +8,7 @@ import { remember, latest, restore } from "../src/packages/activate.ts"
 import { transaction } from "../src/packages/state.ts"
 import { changes } from "../src/manager/updater.ts"
 
-const release = trust(pub, "release")
+const source = trust(pub)
 const d = fixture().candidate.descriptor
 const shortcut = {
   id: d.manifest.id,
@@ -17,36 +17,41 @@ const shortcut = {
   sha256: "1".repeat(64),
   iCloudURL: "https://www.icloud.com/shortcuts/" + "1".repeat(32),
 }
-const item = { ...d, channel: "release" as const, manifest: { ...d.manifest, version: "0.1.0" }, shortcut }
-const old = verify(release, sample, signed(item))
-test("정식 단축어만 교체한 설명은 같은 JS를 재설치하지 않는다", () => {
+const item = { ...d, manifest: { ...d.manifest, version: "0.1.0" }, shortcut }
+const old = verify(source, sample, signed(item))
+test("단축어만 교체한 설명은 같은 JS를 재설치하지 않는다", () => {
   const updated = {
     ...shortcut,
     version: "0.1.1",
     sha256: "2".repeat(64),
     iCloudURL: shortcut.iCloudURL.replace(/1/g, "2"),
   }
-  const next = verify(release, sample, signed({ ...item, revision: 2, shortcut: updated }))
+  const next = verify(source, sample, signed({ ...item, revision: 2, shortcut: updated }))
   checkAdvance(old, next)
   assert.ok(sameExecution(item, next.descriptor))
   assert.deepEqual(changes(old, { current: shortcut }, next), { module: false, shortcut: true })
   assert.deepEqual(changes(old, { current: updated }, next), { module: false, shortcut: false })
   assert.deepEqual(changes(old, { current: shortcut, pending: updated }, next), { module: false, shortcut: false })
   const both = verify(
-    release,
+    source,
     sample,
     signed({ ...next.descriptor, manifest: { ...item.manifest, version: "0.1.1" }, sha256: "5".repeat(64) }),
   )
   assert.deepEqual(changes(old, { current: shortcut }, both), { module: true, shortcut: true })
   assert.deepEqual(changes(old, { current: updated }, both), { module: true, shortcut: false })
 })
-test("같은 발행 번호 변조, 실행 내용과 단축어 동일 버전 교체 금지", () => {
+test("같은 버전에서도 발행 번호를 높이면 JS만 갱신한다", () => {
+  const next = verify(source, sample, signed({ ...item, revision: 2, sha256: "f".repeat(64) }))
+  checkAdvance(old, next)
+  assert.deepEqual(changes(old, { current: shortcut }, next), { module: true, shortcut: false })
+})
+test("발행 번호 재사용, 버전 하향, 단축어 동일 버전 교체 금지", () => {
   for (const invalid of [
     { ...item, sha256: "f".repeat(64) },
-    { ...item, revision: 2, sha256: "f".repeat(64) },
+    { ...item, revision: 2, manifest: { ...item.manifest, version: "0.0.9" } },
     { ...item, revision: 2, shortcut: { ...shortcut, sha256: "3".repeat(64) } },
   ]) {
-    assert.throws(() => checkAdvance(old, verify(release, sample, signed(invalid))))
+    assert.throws(() => checkAdvance(old, verify(source, sample, signed(invalid))))
   }
 })
 test("동일 후보 재조회는 쓰지 않으며 롤백 이후에도 하향 발행을 거부한다", () => {

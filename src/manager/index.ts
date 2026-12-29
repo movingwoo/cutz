@@ -7,7 +7,7 @@ import { basic } from "./ui/basic.ts"
 import { web } from "./ui/web.ts"
 
 export const main: ManagerMain = async (admin) => {
-  let useWeb = admin.platform.channel === "release"
+  let useWeb = false
   while (true) {
     const tabs = actions(admin)
     let command

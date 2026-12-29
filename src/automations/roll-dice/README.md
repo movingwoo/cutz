@@ -19,7 +19,7 @@
 
 ## 다른 단축어나 개인용 자동화에서 호출
 
-원하는 트리거에 Scriptable **Run Script**를 추가하고 개발용 `Cutz Core` 또는 배포용 `Cutz`에 다음 사전을 전달합니다. 입력창과 결과창은 열리지 않습니다.
+원하는 트리거에 Scriptable **Run Script**를 추가하고 `Cutz Core`에 다음 사전을 전달합니다. 입력창과 결과창은 열리지 않습니다.
 
 ```json
 {

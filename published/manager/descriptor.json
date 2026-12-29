@@ -1,0 +1,19 @@
+{
+  "schema": 2,
+  "revision": 1,
+  "manifest": {
+    "kind": "manager",
+    "id": "manager",
+    "name": "Cutz Manager",
+    "description": "단축어 파일을 받고 관리합니다. 연동 모듈의 설치, 실행, 설정, 업데이트와 복원도 지원합니다.",
+    "requiredApps": [],
+    "permissions": [],
+    "networkHosts": [],
+    "version": "0.0.1",
+    "changes": "단축어 파일을 받고 관리합니다. 연동 모듈의 설치, 실행, 설정, 업데이트와 복원도 지원합니다.",
+    "hostApi": 2
+  },
+  "bytes": 39331,
+  "sha256": "68dd4e7a3c69eaf93df9398afd5df8b3187b780f116aed1905f633de2d10db92",
+  "hasSettings": false
+}

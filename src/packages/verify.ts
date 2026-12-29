@@ -11,7 +11,7 @@ export function verify(p: Trust, target: Target, raw: Signed): Verified {
   ensure(raw.signature.length === 64 && p.verifySignature(raw.bytes, raw.signature))
   const d = parse(p, raw.bytes)
   validateDescriptor(d)
-  ensure(d.channel === p.channel && d.manifest.id === target.id && d.manifest.kind === target.kind)
+  ensure(d.manifest.id === target.id && d.manifest.kind === target.kind)
   compatible(d)
   return { ...raw, hash: digest(raw.bytes), descriptor: d }
 }
@@ -38,12 +38,10 @@ export function checkAdvance(old: Verified, next: Verified) {
   if (old.hash === next.hash) return
   const a = old.descriptor,
     b = next.descriptor
-  ensure(a.channel === b.channel && a.manifest.id === b.manifest.id && b.revision > a.revision)
-  if (a.channel === "release") {
-    if (!sameExecution(a, b)) ensure(compare(b.manifest.version, a.manifest.version) > 0)
-    if (a.shortcut && !sameShortcut(a.shortcut, b.shortcut))
-      ensure(b.shortcut && compare(b.shortcut.version, a.shortcut.version) > 0)
-  }
+  ensure(a.manifest.id === b.manifest.id && a.manifest.kind === b.manifest.kind && b.revision > a.revision)
+  ensure(compare(b.manifest.version, a.manifest.version) >= 0)
+  if (a.shortcut && !sameShortcut(a.shortcut, b.shortcut))
+    ensure(b.shortcut && compare(b.shortcut.version, a.shortcut.version) > 0)
 }
 
 export function installDir(target: Target, ref: Ref) {

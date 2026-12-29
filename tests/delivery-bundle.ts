@@ -1,9 +1,9 @@
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
-import { githubDir, verifyDevelopment } from "../scripts/dev-delivery.ts"
+import { githubDir, verifyPublished } from "../scripts/delivery.ts"
 import { managerWorkflow } from "../scripts/shortcuts.ts"
 import { readJSON } from "../scripts/pipeline.ts"
-import { developmentRepository } from "../src/host/test-installer.ts"
+import { githubRepository } from "../src/host/installer.ts"
 import { harness, exportedFiles } from "./bundle.ts"
 
 // 실제 설치기에 포함된 요청만 모의 처리한다. 테스트 중에는 GitHub나 iCloud로 연결하지 않는다.
@@ -18,10 +18,10 @@ Request.prototype.load=async function(){
   this.response={statusCode:200}
   if(url===prefix+"commits/main")return Data.fromString(JSON.stringify({sha}))
   if(url===prefix+"git/trees/"+sha+"?recursive=1")return Data.fromString(JSON.stringify({
-    sha,truncated:false,tree:items.map(({id},i)=>({type:"tree",path:"published/dev/modules/"+id,sha:i===0?sha:(i+1).toString(16).padStart(40,"0")}))
+    sha,truncated:false,tree:items.map(({id},i)=>({type:"tree",path:"published/modules/"+id,sha:i===0?sha:(i+1).toString(16).padStart(40,"0")}))
   }))
   const ref=url.includes("/assets/")?"main":sha
-  const start="https://raw.githubusercontent.com/"+repo+"/"+ref+"/published/dev/"
+  const start="https://raw.githubusercontent.com/"+repo+"/"+ref+"/published/"
   checked(url.startsWith(start),"같은 커밋의 원본 확인 "+url)
   checked(this.headers.Accept==="application/octet-stream","바이너리 요청")
   const path=url.slice(start.length)
@@ -31,14 +31,14 @@ Request.prototype.load=async function(){
 `
 
 export async function distributionScenario() {
-  const ids = await verifyDevelopment()
+  const ids = await verifyPublished()
   const payload = await exportedFiles(githubDir, ids)
   for (const file of ["host/Cutz.js", "host/descriptor.json", "host/descriptor.sig"])
     payload[file] = await readFile(join(githubDir, file), "base64")
   const descriptors = await Promise.all(
     ids.map((id) => readJSON(join(githubDir, "modules", id, "descriptor.json"))),
   )
-  const actions = JSON.parse(JSON.stringify(managerWorkflow(true))).WFWorkflowActions
+  const actions = JSON.parse(JSON.stringify(managerWorkflow())).WFWorkflowActions
   return (
     (await harness(githubDir)) +
     "\nconst {payload, descriptors, items, repo}=" +
@@ -46,7 +46,7 @@ export async function distributionScenario() {
       payload,
       descriptors,
       items: descriptors.map((d) => d.manifest),
-      repo: developmentRepository,
+      repo: githubRepository,
     }) +
     "\n" +
     github +

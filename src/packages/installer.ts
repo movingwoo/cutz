@@ -6,9 +6,7 @@ import { transaction } from "./state.ts"
 export function approval(p: Platform, v: Verified, old?: Verified) {
   const { manifest: m, revision } = v.descriptor
   const lines = [
-    p.channel === "dev"
-      ? [p.repository, "Scriptable · CutzPackages/dev"].filter(Boolean).join(" · ")
-      : p.repository,
+    [p.repository, "Scriptable · CutzPackages"].filter(Boolean).join(" · "),
     m.name + " " + m.version + " · 발행 " + revision,
     m.changes,
   ]

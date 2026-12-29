@@ -66,6 +66,14 @@ test("GitHub 모듈 한 개만 갱신하면 Manager와 다른 모듈, 기존 JS�
   assert.deepEqual(await writeDevUpdates(dir, selected, key, assets, id), second)
 })
 
+// Core에 포함된 파일과 해시가 같으면 다운로드 없이 설치되므로 서버 쪽 사본만 변경한다.
+async function changeRemoteAsset(assets: string, item: Registry["manager"] | Registry["modules"][number]) {
+  const path = join(assets, item.asset)
+  const code = Buffer.concat([await readFile(path), Buffer.from("\n// next")])
+  await writeFile(path, code)
+  Object.assign(item, { sha256: digest(code), bytes: code.length })
+}
+
 test("GitHub에서 서명된 개발판을 확인하고 개별 승인, 모두 업데이트, 오프라인 복원을 처리한다", async t => {
   const root = await mkdtemp(join(tmpdir(), "cutz-github-"))
   t.after(() => rm(root, { recursive: true, force: true }))
@@ -76,14 +84,8 @@ test("GitHub에서 서명된 개발판을 확인하고 개별 승인, 모두 업
   const updateDir = join(root, "updates")
   const base = await writeDev(next, key, await testSources(root), [])
   const assets = join(next, "CutzDev", base.tag)
-  const change = async (item: Registry["manager"] | Registry["modules"][number]) => {
-    const path = join(assets, item.asset)
-    const code = Buffer.concat([await readFile(path), Buffer.from("\n// next")])
-    await writeFile(path, code)
-    Object.assign(item, { sha256: digest(code), bytes: code.length })
-  }
-  await change(base.manager)
-  await change(base.modules.find(m => m.id === "test-value")!)
+  await changeRemoteAsset(assets, base.manager)
+  await changeRemoteAsset(assets, base.modules.find(m => m.id === "test-value")!)
   const list = await writeDevUpdates(updateDir, base, key, assets)
   assert.deepEqual(await writeDevUpdates(updateDir, base, key, assets), list)
   const remote: Record<string, string> = {}
@@ -216,8 +218,10 @@ test("이전 테스트판에서 첫 Manager 업데이트를 취소하거나 실�
   const base = await writeDev(dir, key, await testSources(root), [digest(registry)])
   const current = await readFile(join(dir, "standalone.js"), "utf8")
   const out = join(root, "updates")
-  await writeDevUpdates(out, { ...base, shortcuts: previous.shortcuts }, key, join(dir, "CutzDev", base.tag))
-  const updates = await writeDevUpdates(out, base, key, join(dir, "CutzDev", base.tag))
+  const assets = join(dir, "CutzDev", base.tag)
+  await changeRemoteAsset(assets, base.manager)
+  await writeDevUpdates(out, { ...base, shortcuts: previous.shortcuts }, key, assets)
+  const updates = await writeDevUpdates(out, base, key, assets)
   const manifest = await readFile(join(out, "registry.json"), "base64")
   const js = await readFile(join(out, updates.manager.sha256 + ".js"), "base64")
   await runInNewContext(`${mock}
@@ -251,6 +255,7 @@ test("이전 테스트판에서 첫 Manager 업데이트를 취소하거나 실�
       decline=false
       broken=true
       await call(undefined,"GitHub 업데이트 확인")
+      check(requests.at(-1)?.endsWith("/${updates.manager.sha256}.js"),"Manager 다운로드 시도")
       check(JSON.stringify(state())===JSON.stringify(before),"failed first update")
       broken=false
       await call(undefined,"GitHub 업데이트 확인")

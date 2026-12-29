@@ -13,6 +13,6 @@ export function run(input: Dictionary, context?: AutomationContext) {
   if (typeof input.text !== "string" || !input.text.trim()) throw Error("질문을 입력하세요.")
   const position = Math.floor(Math.random() * answers.length)
   const { file, text } = answers[position]
-  context?.setImage?.({ jpeg: images[file], css: reveal })
+  context?.setImage?.({ jpeg: images[file], css: reveal, hideTitle: true })
   return { index: position + 1, text }
 }

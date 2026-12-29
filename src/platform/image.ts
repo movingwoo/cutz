@@ -62,10 +62,11 @@ body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center
 main{width:min(100%,460px);min-width:0;text-align:center}
 h1{font-size:clamp(23px,6vw,30px);letter-spacing:-.045em;margin:0 0 22px}
 #result{box-shadow:0 12px 34px #05152555}
-</style></head><body><main><h1></h1><div id="result"></div></main>
+</style></head><body><main>${image.hideTitle ? "" : "<h1></h1>"}<div id="result"></div></main>
 <script>${imageRenderer}
 const data=${payload}
-document.querySelector("h1").textContent=data.title
+if(data.image.hideTitle)document.querySelector("main").setAttribute("aria-label",data.title)
+else document.querySelector("h1").textContent=data.title
 showResultImage(document.getElementById("result"),data.image,data.message)
 </script></body></html>`
 }

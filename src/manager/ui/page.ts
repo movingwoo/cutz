@@ -306,7 +306,8 @@ function draw(){
 }
 function promptUser(q){
  const form=el("div","dialog");form.setAttribute("role","dialog");form.setAttribute("aria-modal","true")
- form.append(el("h2","",q.title))
+ if(q.type==="show"&&q.image?.hideTitle)form.setAttribute("aria-label",q.title)
+ else form.append(el("h2","",q.title))
  if(q.type==="show"&&q.image){
    const host=el("div")
    form.append(host)

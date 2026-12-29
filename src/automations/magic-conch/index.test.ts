@@ -44,6 +44,7 @@ test("각 1/4 구간에서 원본 JPEG 한 장과 해당 대사만 선택한다"
       const data = run({ text: "야식 먹어도 될까요?" }, { ...context, setImage: (image) => images.push(image) })
       assert.deepEqual(data, { index: position + 1, text })
       assert.equal(images.length, 1)
+      assert.equal(images[0].hideTitle, true)
       assert.equal(createHash("sha256").update(images[0].jpeg, "base64").digest("hex"), hash)
     }
   }

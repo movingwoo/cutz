@@ -36,12 +36,12 @@ iPhone과 iPad용 테스트판 `0.0.1`입니다. 처음 설치할 때 인터넷 
 const local = FileManager.local()
 const fm = local.isFileStoredIniCloud(module.filename) ? FileManager.iCloud() : local
 const path = fm.joinPath(fm.documentsDirectory(), "Cutz Test.js")
-const blob = "f1c30972f754f8414cc72868911c1f5204b9c89a"
+const blob = "cdf32852a20f185bd441b914bb4ba84cfa11cd8f"
 const req = new Request("https://api.github.com/repos/movingwoo/cutz/git/blobs/" + blob)
 req.headers = { Accept: "application/vnd.github.raw+json" }
 req.onRedirect = () => null
 const data = await req.load()
-if (req.response.statusCode !== 200 || data.getBytes().length !== 670268)
+if (req.response.statusCode !== 200 || data.getBytes().length !== 673234)
   throw Error("Cutz Test를 받지 못했습니다.")
 if (fm.fileExists(path)) throw Error("Cutz Test가 이미 있습니다.")
 fm.write(path, data)

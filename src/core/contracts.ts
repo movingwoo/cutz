@@ -178,6 +178,7 @@ export interface ManagerMain {
 export interface ResultImage {
   jpeg: string
   css?: string
+  hideTitle?: boolean
 }
 export interface AutomationContext {
   settings: Dictionary

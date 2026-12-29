@@ -104,7 +104,7 @@ test("Apple 서명본 두 종류의 원본, 해시, 개발용 및 배포용 호�
   }
 })
 
-test("관리용 실행기는 JS 모듈 설치 없이 받고 직접 확인해야 등록된다. 관리 기록 삭제는 앱을 열지 않는다", async () => {
+test("관리용 실행기는 JS 모듈 설치 없이 받고 직접 확인해야 등록된다. 추가 상태 초기화는 앱을 열지 않는다", async () => {
   const { act, status, d, saved, opened } = await setup()
   await act("get")
   assert.deepEqual(saved, ["Cutz Manager.shortcut"])

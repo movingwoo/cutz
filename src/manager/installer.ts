@@ -64,8 +64,8 @@ export async function discover(p: ManagerServices) {
   while (true) {
     const available = registry?.modules.filter((m) => !state.modules[m.id]) ?? []
     const choice = await p.ui.choose(
-      "자동화 찾기",
-      registry ? `${registry.tag} · 설치 가능 ${available.length}개` : "목록을 새로고침하세요.",
+      "Cutz Manager",
+      registry ? (available.length ? "" : "설치 가능한 모듈이 없습니다.") : "목록을 새로고침하세요.",
       ["목록 새로고침", ...available.map((m) => `${m.name} · ${m.version}`)]
     )
     if (choice < 0) return

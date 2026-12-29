@@ -5,10 +5,20 @@ import { parse, replace } from "./io.ts"
 import { withModule } from "./module-feed.ts"
 import { compare, isId, isUUID, positive, validateRegistry, version } from "./validation.ts"
 
+export function managerUpdate(p: Platform, registry: Registry, current: InstalledFile) {
+  const item = registry.manager
+  if (item.version !== current.version) return compare(item.version, current.version) > 0
+  return !!(
+    p.moduleBase && p.source.devUpdates && registry.devUpdate &&
+    registry.revision > current.revision && item.sha256 !== current.sha256
+  )
+}
+
 export function moduleUpdate(p: Platform, registry: Registry, item: ModuleInfo, current: InstalledFile) {
   if (item.version !== current.version) return compare(item.version, current.version) > 0
-  if (!registry.moduleBase || registry.moduleBase !== p.moduleBase || registry.revision <= current.revision)
-    return false
+  const github = registry.devUpdate && p.source.devUpdates && p.moduleBase
+  if (!github && (!registry.moduleBase || registry.moduleBase !== p.moduleBase)) return false
+  if (registry.revision <= current.revision) return false
   if (item.sha256 !== current.sha256) return true
   try {
     return JSON.stringify(item) !== JSON.stringify(metadata(p, current, item.id))
@@ -22,26 +32,27 @@ export function inspect(p: Platform, raw: SignedRegistry): Registry {
   const value = parse(p, raw.registry)
   validateRegistry(value)
   if (value.moduleFeed) ensure(!p.moduleBase && value.modules.length === 0)
-  if (value.moduleBase !== undefined) {
-    ensure(p.moduleBase === value.moduleBase, "VERIFY_FAILED", "현재 설치본에 맞는 개발 모듈 목록이 아닙니다.")
+  if (value.moduleBase !== undefined || value.devUpdate) {
+    ensure(p.moduleBase && (value.devUpdate ? p.source.devUpdates : p.moduleBase === value.moduleBase),
+      "VERIFY_FAILED", "현재 설치본에 맞는 개발 업데이트 목록이 아닙니다.")
     const base = p.source.baseRegistry?.(value.tag)
     ensure(base && digest(base) === p.moduleBase)
     const trusted = parse(p, base)
     validateRegistry(trusted)
     ensure(trusted.tag === value.tag && trusted.revision === 1 && !trusted.moduleBase)
     ensure(
-      JSON.stringify(value.manager) === JSON.stringify(trusted.manager) &&
+      (value.devUpdate || JSON.stringify(value.manager) === JSON.stringify(trusted.manager)) &&
         JSON.stringify(value.shortcuts) === JSON.stringify(trusted.shortcuts),
       "VERIFY_FAILED",
-      "모듈 파일로 Manager와 Apple 단축어를 교체할 수 없습니다."
+      value.devUpdate ? "Apple 단축어가 달라 이 설치본에 적용할 수 없습니다." : "모듈 파일로 Manager와 Apple 단축어를 교체할 수 없습니다."
     )
   } else if (p.moduleBase) ensure(digest(raw.registry) === p.moduleBase)
   return value
 }
 
-export async function fetchRegistry(p: Platform) {
-  let raw = await p.source.readRegistry()
-  if (!p.verifySignature(raw.registry, raw.signature)) raw = await p.source.readRegistry()
+export async function fetchRegistry(p: Platform, source: Pick<Platform["source"], "readRegistry"> = p.source) {
+  let raw = await source.readRegistry()
+  if (!p.verifySignature(raw.registry, raw.signature)) raw = await source.readRegistry()
   return { raw, data: inspect(p, raw) }
 }
 

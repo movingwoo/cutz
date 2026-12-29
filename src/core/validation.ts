@@ -184,6 +184,11 @@ export function validateRegistry(r: unknown): asserts r is Registry {
       unique(manager.moduleApis)
   )
   for (const m of r.modules) validateModule(m)
+  if (r.devUpdate !== undefined) {
+    ensure(r.devUpdate === 1 && r.moduleBase === undefined && r.moduleFeed === undefined)
+    ensure(r.revision > 1 && r.tag === "v0.0.1" && manager.version === "0.0.1" && manager.githubUpdates === 1)
+    ensure(r.modules.every((m) => m.version === "0.0.1" && m.minManager === "0.0.1"))
+  }
   if (r.moduleFeed !== undefined) {
     ensure(r.moduleFeed === 1 && r.moduleBase === undefined)
     ensure(Array.isArray(r.shortcuts) && r.shortcuts.some((item) => record(item) && item.kind === "template"))

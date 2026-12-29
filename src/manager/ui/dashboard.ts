@@ -1,16 +1,16 @@
 import type { ManagerServices, Registry, InstallState } from "../../core/contracts.ts"
 import { catalog, refresh, refreshModules } from "../../core/catalog.ts"
 import { describe, ensure } from "../../core/errors.ts"
-import { metadata, moduleUpdate } from "../../core/registry.ts"
-import { currentState, prune } from "../../core/state.ts"
+import { managerUpdate, metadata, moduleUpdate } from "../../core/registry.ts"
+import { currentState } from "../../core/state.ts"
 import { compare, isId, record } from "../../core/validation.ts"
 import { shortcutList, usesTemplate } from "../../core/shortcut-list.ts"
 import { approveModule, editSettings, removeModule } from "../installer.ts"
-import { clearHistory, history } from "../logs.ts"
+import { basicCommand } from "../../platform/basic.ts"
 import { reinstall, restoreModule } from "../recovery.ts"
 import { cancelPending, confirmInstall, deliver, forget, openShortcut, syncInventory } from "../shortcuts.ts"
-import { updates } from "../updater.ts"
-import { inspect, manual, menu } from "./menu.ts"
+import { updateManager, updates } from "../updater.ts"
+import { showInspection, manual, menu } from "./menu.ts"
 import { page } from "./page.ts"
 
 function model(p: ManagerServices, state: InstallState, registry?: Registry) {
@@ -61,16 +61,16 @@ function model(p: ManagerServices, state: InstallState, registry?: Registry) {
   return {
     version: p.loadedManager.version,
     update:
-      registry && compare(registry.manager.version, p.loadedManager.version) > 0
-        ? registry.manager.version
+      registry && managerUpdate(p, registry, p.loadedManager)
+        ? registry.devUpdate ? registry.manager.sha256.slice(0, 8) : registry.manager.version
         : undefined,
+    githubUpdates: !!(p.source.devUpdates || p.source.modules),
     origin: p.origin,
     dev: !!p.importReleases,
     moduleImport: !!p.importModules,
     moduleFeed: !!registry?.moduleFeed,
     unavailable: !registry,
     items,
-    logs: history(p),
   }
 }
 
@@ -84,23 +84,23 @@ export async function perform(p: ManagerServices, generation: number, command: u
       await refreshModules(p)
       return
     case "refresh":
-      await refresh(p)
+      await refresh(p, true)
       return
     case "sync":
       await syncInventory(p, state)
       return
     case "updates":
       return await updates(p)
+    case "managerUpdate": {
+      const list = catalog(p, state)
+      ensure(list)
+      return await updateManager(p, list, generation)
+    }
     case "inspect":
-      await p.ui.show("설치 상태 점검", inspect(p))
-      prune(p)
+      await showInspection(p)
       return
     case "recover":
       return (await p.recoverManager()) === "restart"
-    case "clear":
-      if (await p.ui.confirm("실행 기록 삭제", "이 기기의 모듈 실행 기록을 지울까요?", "지우기", true))
-        clearHistory(p)
-      return
     case "import":
       if (await p.importReleases?.()) await refresh(p)
       return
@@ -203,7 +203,7 @@ export async function dashboard(services: ManagerServices) {
     } catch {
       /* 최신 목록을 가져오거나 Manager를 복구할 수 있다. */
     }
-    const command = await panel.next(model(p, state, registry))
+    const command = await panel.next(model(p, state, registry), basicCommand)
     if (command == null || panel.closed) return
     try {
       if (await perform(p, state.generation, command)) {

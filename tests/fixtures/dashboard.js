@@ -64,8 +64,10 @@ async function dashboardScenario(fixture) {
     })
   }
   await call(undefined, "설정", "설치 상태 점검")
-  verifyCondition(!close && events.some((e) => e.startsWith("설치 상태 점검 ")), "기본 메뉴에서 먼저 시작")
-  await call(undefined, "탭 화면 열기")
+  verifyCondition(!close && events.some((e) => e.startsWith("설치 상태 점검")), "기본 메뉴에서 먼저 시작")
+  args.queryParameters = { menu: "web" }
+  await call(undefined)
+  args.queryParameters = {}
   verifyCondition(!saved.length && /^https:\/\/www\.icloud\.com\/shortcuts\/[0-9a-f]{32}$/.test(opened.shift()), "Manager iCloud 링크")
   verifyCondition(opened[0] === "shortcuts://open-shortcut?name=" + encodeURIComponent(name), "편집")
   verifyCondition(

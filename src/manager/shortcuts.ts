@@ -95,7 +95,7 @@ export async function confirmInstall(p: ManagerServices, state: InstallState, id
       usesTemplate(file)
         ? question + "\n확인 후 모듈을 연결할 수 있습니다."
         : `단축어 앱에 ‘${file.name}’ ${file.version}을 추가했나요?\n이 버전을 기기에 기록합니다.`,
-      "추가했어요"
+      "추가됨"
     ))
   )
     return false
@@ -134,9 +134,9 @@ export async function cancelPending(p: ManagerServices, state: InstallState, fil
 export async function forget(p: ManagerServices, state: InstallState, file: ShortcutInfo) {
   if (
     !(await p.ui.confirm(
-      "관리 기록 지우기",
-      `‘${file.name}’의 추가 기록을 지웁니다. Apple 단축어는 단축어 앱에서 길게 눌러 삭제하세요. 설치된 모듈과 설정은 유지됩니다.`,
-      "기록 지우기",
+      "추가 상태 초기화",
+      `‘${file.name}’의 추가 확인과 대기 상태, 이전 파일 정보를 지웁니다. Apple 단축어와 설치된 모듈, 설정은 유지됩니다.`,
+      "초기화",
       true
     ))
   )

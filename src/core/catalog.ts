@@ -25,7 +25,7 @@ export function checkRevision(state: InstallState, data: Registry, sha256: strin
     ...data.modules.map((item) => [item, modules[item.id]] as const),
   ]) {
     for (const ref of [history?.current, history?.previous]) {
-      if (ref?.version === item.version && !(data.moduleBase && "id" in item))
+      if (ref?.version === item.version && !data.devUpdate && !(data.moduleBase && "id" in item))
         ensure(ref.sha256 === item.sha256, "VERIFY_FAILED", "같은 버전으로 다른 파일이 배포되었습니다.")
     }
   }
@@ -53,8 +53,10 @@ export async function refreshModules(p: Platform): Promise<Registry> {
   })
 }
 
-export async function refresh(p: Platform): Promise<Registry> {
-  const { raw, data: base } = await fetchRegistry(p)
+export async function refresh(p: Platform, github = false): Promise<Registry> {
+  const source = github && p.source.devUpdates
+  const { raw, data: base } = await fetchRegistry(p, source || p.source)
+  if (source) ensure(base.devUpdate === 1)
   const feed = base.moduleFeed ? await fetchModules(p, currentState(p), base) : undefined
   const data = feed?.registry ?? base
   const sha256 = digest(raw.registry)

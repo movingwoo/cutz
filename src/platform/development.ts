@@ -27,7 +27,7 @@ export function development(p: Platform, expectedHash: string): ReleaseSource {
   const active = "inbox/active.json"
   const local = (path: string) => {
     const file = p.storage.read("inbox/" + safePath(path))
-    ensure(file, "VERIFY_FAILED", "개발 파일이 없습니다. 설정에서 같은 빌드의 개발 파일을 다시 가져오세요.")
+    ensure(file, "VERIFY_FAILED", "개발 파일이 없습니다. 관리 도구에서 같은 빌드의 개발 파일을 다시 가져오세요.")
     return file
   }
   async function copyRelease(tag: string, read: (path: string) => Promise<Uint8Array>) {
@@ -114,6 +114,12 @@ export function development(p: Platform, expectedHash: string): ReleaseSource {
     async readRegistry() {
       const latest = currentState(p).latestVerified
       if (latest && latest.sha256 !== expectedHash) {
+        if (p.source.devUpdates) {
+          const path = `releases/${latest.revision}/registry`
+          const registry = p.storage.read(path + ".json")
+          const signature = p.storage.read(path + ".sig")
+          if (registry && signature && digest(registry) === latest.sha256) return { registry, signature }
+        }
         const path = "modules/" + latest.sha256
         return { registry: local(path + ".json"), signature: local(path + ".sig") }
       }

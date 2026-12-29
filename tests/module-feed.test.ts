@@ -188,7 +188,7 @@ test("GitHub 모듈 새로고침은 Release를 건드리지 않고 변경한 설
       }
       index=2
       requests.length=0
-      await call(undefined,"설정","설치 상태 점검","내 단축어","입력 시험","이전 버전 복원")
+      await call(undefined,"설정","설치 상태 점검","확인","내 단축어","입력 시험","이전 버전 복원")
       check((await call(textRequest)).data.text.includes("하나") && !requests.length,"오프라인 복원")
       await call(undefined,"내 단축어","입력 시험","재설치","같은 버전 재설치")
       check(requests.length===1 && requests[0]==="${contents}assets/${item.asset}","승인된 이전 파일로 재설치")

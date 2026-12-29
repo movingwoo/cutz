@@ -105,7 +105,7 @@ test("개발용 Manager와 모듈은 반복 빌드해도 0.0.1 한 버전만 생
       importModule = original
       await call(undefined, "자동화 찾기", "입력 시험")
       const ref = state().manager.current
-      verifyCondition(ref.version === "0.0.1" && events.at(-1) === "Cutz", "새 파일 설치")
+      verifyCondition(ref.version === "0.0.1" && events.at(-1) === "Cutz Manager", "새 파일 설치")
       const result = await call(textRequest)
       verifyCondition(result.ok && result.version === "0.0.1", "모듈 버전")
       args.shortcutParameter = undefined

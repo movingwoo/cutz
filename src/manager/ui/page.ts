@@ -18,14 +18,10 @@ button{display:flex;align-items:center;justify-content:center;gap:7px;padding:0;
 button:active{opacity:.6}button:disabled{opacity:.45;cursor:default}
 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
 #app{margin:0 auto;max-width:948px;padding:calc(18px + env(safe-area-inset-top)) max(19px,env(safe-area-inset-right)) calc(120px + env(safe-area-inset-bottom)) max(19px,env(safe-area-inset-left))}
-.bar,.flex,.row,.title,.brand,.chips,.search{display:flex;align-items:center;gap:10px}
-.bar,.title{justify-content:space-between}
-.brand{gap:8px;font-size:23px;letter-spacing:-1px;font-weight:800}
-.logo{width:31px;height:31px;color:#3764f7;fill:currentColor;stroke:none}
-.dev{font-size:10px;background:var(--tint);color:var(--blue);padding:2px 6px;letter-spacing:.05em;border-radius:6px;font-weight:750}
-.circle{width:44px;height:44px;border:1px solid var(--line);border-radius:50%;background:var(--card)}
+.row,.title,.chips,.search{display:flex;align-items:center;gap:10px}
+.circle{flex-shrink:0;color:var(--blue);width:44px;height:44px;border:1px solid var(--line);border-radius:50%;background:var(--card)}
 h1,h2,h3,p{margin:0}
-.title{margin:23px 0 16px}
+.title{justify-content:space-between;margin-bottom:18px}
 h1{font-size:31px;letter-spacing:-.055em;line-height:1.24}
 h2{font-size:18px;margin:25px 3px 11px;font-weight:710;letter-spacing:-.04em}
 h3{font-size:17px;line-height:1.35}
@@ -45,7 +41,6 @@ small{font-size:12px;display:block}
 .card .row{gap:13px}
 .tile{display:grid;place-items:center;width:52px;height:52px;border-radius:15px;background:linear-gradient(145deg,#5685fc,#214ed5);color:white;flex-shrink:0;box-shadow:inset 0 1px 1px #ffffff50}
 .tile svg{width:29px;height:29px;stroke-width:1.75}
-.cutz-inventory{background:linear-gradient(145deg,#53a0de,#1664a4)}
 .grow{flex:1;min-width:0}
 .kind{color:var(--blue);font-size:12px;font-weight:650}
 .meta{font-size:12px;display:flex;gap:7px;align-items:center;color:var(--soft);margin-top:3px}
@@ -87,7 +82,7 @@ nav .dot:after{position:absolute;width:7px;height:7px;border-radius:50%;backgrou
 .dialog textarea{min-height:140px}
 #busy{position:fixed;top:0;left:0;right:0;background:var(--blue);height:3px;z-index:9}
 [hidden]{display:none!important}
-@media(min-width:670px){#app{padding:calc(26px + env(safe-area-inset-top)) 36px 125px}.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.card{padding:20px}.narrow{max-width:650px;margin:auto}#overlay{align-items:center}.title{margin:32px 0 21px}h1{font-size:36px}}
+@media(min-width:670px){#app{padding:calc(26px + env(safe-area-inset-top)) 36px 125px}.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.card{padding:20px}.narrow{max-width:650px;margin:auto}#overlay{align-items:center}.title{margin-bottom:21px}h1{font-size:36px}}
 @media(max-width:360px){.card{padding:13px}.tile{width:43px;height:43px}.card .action{padding:0 9px;min-width:49px}.card .row{gap:9px}h3{font-size:15px}}
 </style></head><body>
 <main id="app"></main><nav aria-label="메뉴"></nav><div id="overlay"></div><div id="busy" role="progressbar" hidden></div>
@@ -95,7 +90,6 @@ nav .dot:after{position:absolute;width:7px;height:7px;border-radius:50%;backgrou
 "use strict";
 ${imageRenderer}
 const paths={
- "cutz-inventory":"m3 6 1.8 2L8 4m3 2h10M3 13l1.8 2L8 11m3 2h10M3 20l1.8 2L8 18m3 2h10",
  grid:"M4 3h6v7H3V4zM14 3h6l1 1v6h-7zM3 14h7v7H4l-1-1zM14 14h7v6l-1 1h-6z",
  compass:"M22 12A10 10 0 1 1 2 12a10 10 0 0 1 20 0Zm-5-5-3 7-7 3 3-7z",
  refresh:"M20 10a8 8 0 0 0-14-3L3 10m0-6v6h6m-5 4a8 8 0 0 0 14 3l3-3m0 6v-6h-6",
@@ -109,7 +103,7 @@ const paths={
  trash:"M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"
 }
 const app=document.querySelector("#app"), nav=document.querySelector("nav"), overlay=document.querySelector("#overlay"), busy=document.querySelector("#busy")
-const kinds={standalone:"독립형",linked:"모듈",helper:"관리 도구",launcher:"관리 도구",module:"모듈"}
+const kinds={standalone:"독립형",linked:"모듈",module:"모듈"}
 let data,tab,detail,query="",filter="",reply,scroll=0
 function el(tag,cls="",label=""){const e=document.createElement(tag);e.className=cls;e.textContent=label;return e}
 function icon(key){
@@ -156,8 +150,6 @@ function primary(i){
  if(i.fileUpdate)return ["갱신","get"]
  if(i.found===false)return ["다시 받기","get"]
  if(i.current||i.found){
-   if(i.kind==="helper")return ["조회","sync"]
-   if(i.kind==="launcher")return ["편집","edit"]
    if(i.kind==="linked"&&!i.linked)return ["연결","module"]
    return ["실행","run"]
  }
@@ -199,14 +191,13 @@ function showDetail(i){
    const box=el("div","box")
    if(i.template&&!i.preconfigured)add(box,"모듈 ID 복사 · "+i.id,"copyID","grid")
    if(action!=="get")add(box,i.preconfigured?"단축어 추가 화면 열기":i.cloud?"iCloud에서 받기":"단축어 파일 받기","get","down")
-   if(action!=="confirm"&&(!i.current||i.found===false||i.fileUpdate))add(box,"이미 추가했어요","confirm","check")
+   if(action!=="confirm"&&(!i.current||i.found===false||i.fileUpdate))add(box,"추가됨","confirm","check")
    if(i.pending)add(box,"추가 대기 취소","cancelPending","back")
-   if(i.kind==="helper"&&action!=="sync")add(box,"이미 설치한 도구로 이름 확인","sync","check")
    if(action!=="edit")add(box,"단축어 앱에서 편집","edit","edit")
    if(i.previous)add(box,"이전 파일 받기 · "+i.previous,"previous","history")
-   if(i.found!=null||i.current||i.pending)add(box,"관리 기록 지우기","forget","trash",true)
+   if(i.found!=null||i.current)add(box,"추가 상태 초기화","forget","trash",true)
    root.append(box)
-   const note=i.kind==="standalone"?"추가 후에는 Scriptable 없이 실행됩니다.":i.kind==="helper"?"단축어 이름만 대조합니다. 내용과 버전은 확인하지 않습니다.":"Scriptable에 저장한 ‘"+(data.dev?"Cutz Test":"Cutz")+"’를 엽니다."
+   const note=i.kind==="standalone"?"추가 후에는 Scriptable 없이 실행됩니다.":"Scriptable에 저장한 ‘"+(data.dev?"Cutz Test":"Cutz")+"’를 엽니다."
    root.append(el("p","note",note+" 단축어 자체는 단축어 앱에서 길게 눌러 삭제하세요."))
    if(i.template&&!i.linked)root.append(el("p","note",i.preconfigured
      ?"iCloud에서 단축어를 추가한 뒤 여기서 ‘추가 확인’을 누르세요. 이름과 ID는 설정되어 있습니다."
@@ -229,7 +220,6 @@ function showDetail(i){
 }
 function draw(){
  app.replaceChildren();nav.replaceChildren()
- const tools=i=>i.kind==="helper"||i.kind==="launcher"
  const updates=data.items.filter(i=>i.moduleUpdate||i.fileUpdate)
  const tabs=[["mine","내 단축어","grid"],["explore","둘러보기","compass"],["updates","업데이트","refresh"],["settings","설정","settings"]]
  tabs.forEach(([key,name,symbol])=>{
@@ -241,22 +231,13 @@ function draw(){
  const item=data.items.find(i=>i.id===detail)
  if(item)return showDetail(item)
  detail=null
- const bar=el("div","bar"),brand=el("div","brand")
- const logo=icon("grid");logo.classList.add("logo")
- logo.firstChild.setAttribute("d","M12 1 23 7 12 13 1 7zM1 11l3-1.6 8 4.4 8-4.4 3 1.6-11 6zM1 15l3-1.6 8 4.4 8-4.4 3 1.6-11 6z")
- brand.append(logo,el("span","","Cutz"))
- if(data.dev)brand.append(el("span","dev","DEV"))
- bar.append(brand,button("실행 기록",()=>go("logs"),"circle","history"))
  const title=el("div","title")
- title.append(el("h1","",tab==="logs"?"실행 기록":tabs.find(t=>t[0]===tab)[1]))
- const helper=data.items.find(i=>i.kind==="helper")
- const sync=()=>{if(!helper)return;if((helper.current||helper.found)&&helper.found!==false)fire("sync");else go(tab,helper.id)}
- if(tab==="mine"&&helper)title.append(button("이름 확인",sync,"link","check"))
- if(tab==="updates"||tab==="explore")title.append(button("새로고침",()=>fire(tab==="explore"&&data.moduleFeed?"refreshModules":"refresh"),"link","refresh"))
- app.append(bar,title)
+ title.append(el("h1","","Cutz Manager"))
+ if(tab==="updates"||tab==="explore")title.append(button("새로고침",()=>fire(tab==="explore"&&data.moduleFeed?"refreshModules":"refresh"),"circle","refresh"))
+ app.append(title)
  if(data.unavailable)app.append(button("목록을 다시 불러오세요",()=>fire("refresh"),"action wide"))
  if(tab==="mine"){
-   const mine=data.items.filter(i=>registered(i)&&!tools(i))
+   const mine=data.items.filter(registered)
    section(app,"",mine)
    if(!mine.length)app.append(empty("추가한 단축어가 없습니다","실행할 모듈을 골라 단축어 앱에 추가하세요.","둘러보기",()=>go("explore")))
  }else if(tab==="explore"){
@@ -265,43 +246,32 @@ function draw(){
    search.append(icon("search"),input);app.append(search,chips,results)
    function filterList(){
      results.replaceChildren()
-     const matches=data.items.filter(i=>(!filter||i.kind===filter||(filter==="helper"&&tools(i)))&&(i.name+" "+i.description).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
-     if(!filter&&!query.trim()&&data.items.every(tools)){
+     const matches=data.items.filter(i=>(!filter||i.kind===filter)&&(i.name+" "+i.description).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
+     if(!filter&&!query.trim()&&!data.items.length){
        if(!data.unavailable)results.append(el("p","note","등록된 모듈이 없습니다."))
      }else if(!matches.length)results.append(empty("일치하는 단축어가 없습니다","검색어나 종류를 바꿔 보세요."))
-     section(results,"",matches.filter(i=>!tools(i)))
-     section(results,"관리 도구",matches.filter(tools))
+     section(results,"",matches)
    }
    input.oninput=()=>{query=input.value;filterList()}
-   for(const k of ["","linked","standalone","helper"].filter(k=>!k||data.items.some(i=>i.kind===k))){
+   for(const k of ["","linked","standalone"].filter(k=>!k||data.items.some(i=>i.kind===k))){
      const chip=button(kinds[k]||"전체",()=>{filter=k;for(const c of chips.children)c.classList.toggle("on",c===chip);filterList()},filter===k?"on":"");chips.append(chip)
    }
    filterList()
  }else if(tab==="updates"){
+   if(data.githubUpdates)app.append(button("GitHub 업데이트 확인",()=>fire("updates"),"action primary wide","refresh"))
    if(data.moduleFeed)app.append(button("모듈 새로고침",()=>fire("refreshModules"),"action wide","refresh"))
-   if(data.moduleImport)app.append(button("개발 모듈 가져오기",()=>fire("importModules"),"action wide","down"))
-   if(data.update)app.append(button("Manager 업데이트 · "+data.update,()=>fire("updates"),"action primary wide"))
-   if(!updates.length&&!data.update)app.append(empty("확인된 업데이트가 없습니다","새로고침으로 배포 목록을 확인하세요."))
+   if(data.update)app.append(button("Manager 업데이트 · "+data.update,()=>fire("managerUpdate"),"action wide"))
+   if(!updates.length&&!data.update)app.append(empty("확인된 업데이트가 없습니다",data.githubUpdates?"GitHub에서 Manager와 설치한 모듈을 확인하세요.":"새로고침으로 배포 목록을 확인하세요."))
    for(const i of updates){
      const box=el("div","box")
      if(i.fileUpdate)box.append(line(i.name+" 단축어 · "+i.fileVersion,()=>fire("get",i.id),"down"))
      if(i.moduleUpdate)box.append(line(i.name+" 모듈 · "+i.available,()=>fire("module",i.id),"down"))
      app.append(box)
    }
- }else if(tab==="logs"){
-   if(!data.logs.length)app.append(empty("모듈 실행 기록이 없습니다","기기에서 실행한 모듈의 최근 기록을 표시합니다."))
-   const box=el("div","box")
-   for(const log of data.logs){
-     const row=el("div","line");row.append(el("h3","",data.items.find(i=>i.id===log.id)?.name||log.id),el("p","",new Date(log.time).toLocaleString()+" · "+(log.ok?"성공":log.code)));box.append(row)
-   }
-   if(data.logs.length)app.append(box,button("기록 지우기",()=>fire("clear"),"red wide"))
  }else{
-   app.append(el("h3","","Manager "+data.version),el("p","note",data.origin))
    const box=el("div","box")
-   box.append(line("설치 상태 점검",()=>fire("inspect"),"check"),line("Manager 복구",()=>fire("recover"),"refresh"),line("실행 기록",()=>go("logs"),"history"))
-   if(data.dev)box.append(line("개발 파일 가져오기",()=>fire("import"),"down"))
-   if(helper)box.append(line("단축어 이름 확인",sync,"check"))
-   app.append(box);section(app,"관리 도구",data.items.filter(tools))
+   box.append(line("설치 상태 점검",()=>fire("inspect"),"check"),line("Manager 복구",()=>fire("recover"),"refresh"))
+   app.append(box)
  }
 }
 function promptUser(q){
@@ -329,7 +299,8 @@ window.Cutz={
    reply=done;busy.hidden=true;overlay.replaceChildren()
    if(q.type==="model"){
      app.inert=nav.inert=false;data=q.model
-     if(!tab)tab=data.items.some(i=>registered(i)&&!["launcher","helper"].includes(i.kind))?"mine":"explore"
+     data.items=data.items.filter(i=>i.kind!=="helper"&&i.kind!=="launcher")
+     if(!tab)tab=data.items.some(registered)?"mine":"explore"
      draw()
    }else promptUser(q)
  },

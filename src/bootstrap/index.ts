@@ -1,3 +1,4 @@
+import { legacyServices, upgradeLegacy } from "./upgrade.ts"
 import type { ManagerMain, ManagerServices, Platform, RunResult } from "../core/contracts.ts"
 import { CutzError, describe, ensure, failure, stepError } from "../core/errors.ts"
 import { runModule } from "../core/runtime.ts"
@@ -34,7 +35,7 @@ function loadManager(p: Platform, manage: boolean) {
         "VERIFY_FAILED",
         "module.exports.main 함수가 없습니다."
       )
-      return { main: exports.main as ManagerMain, services }
+      return { main: exports.main as ManagerMain, services, legacy: !info.githubUpdates }
     },
     manage
   )
@@ -73,7 +74,12 @@ export async function bootstrap(value: unknown, p: Platform): Promise<RunResult 
     }
     if (request.kind === "manage") {
       ensure(manager.main)
-      await manager.main(request, manager.services)
+      let services = manager.services
+      if (manager.legacy && p.source.devUpdates) {
+        if (await upgradeLegacy(services)) return
+        services = legacyServices(services)
+      }
+      await manager.main(request, services)
       return undefined
     }
     return await runModule(request, manager.services)

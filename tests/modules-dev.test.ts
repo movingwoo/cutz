@@ -18,7 +18,7 @@ function signed(registry: Registry) {
   return { registry: data, signature: sign(null, data, key) }
 }
 
-test("빈 Manager에는 관리 도구만 보이고 첫 개발 모듈을 가져와 바로 연결할 수 있다", async (t) => {
+test("빈 둘러보기와 관리 도구를 구분하고 첫 개발 모듈을 가져와 바로 연결할 수 있다", async (t) => {
   const base = await mkdtemp(join(tmpdir(), "cutz-empty-"))
   t.after(() => rm(base, { recursive: true, force: true }))
   const empty = await mkdtemp(join(base, "empty-"))
@@ -40,18 +40,22 @@ test("빈 Manager에는 관리 도구만 보이고 첫 개발 모듈을 가져�
     const Pasteboard = {copyString: id => verifyCondition(id === textRequest.id, "첫 모듈 ID")}
     const lists = [], sheet = Alert.prototype.presentSheet
     Alert.prototype.presentSheet = function() {
-      if (this.title === "둘러보기") lists.push({message: this.message, labels: this.actions})
+      lists.push({title: this.title, labels: this.actions})
       return sheet.call(this)
     }
     ;(async () => {
-      await call(undefined, "둘러보기", -1)
-      verifyCondition(lists[0].message === "등록된 모듈이 없습니다.", "빈 목록 안내")
-      verifyCondition(lists[0].labels.sort().join() === ["Cutz Manager","Cutz 목록 확인"].sort().join(), "관리 도구")
+      await call(undefined, "둘러보기")
+      verifyCondition(events.includes("Cutz Manager 등록된 모듈이 없습니다."), "빈 목록 안내")
+      verifyCondition(lists.every(x=>x.labels.join()==="둘러보기,내 단축어,업데이트,설정"), "빈 목록에 관리 도구 숨김")
       verifyCondition((await call(textRequest)).error.code === "NOT_INSTALLED", "초기 상태")
       for (const [name, data] of Object.entries(cloud))
         files.set("/cloud/CutzModules/" + name, Data.fromBase64String(data))
-      await call(undefined, "업데이트", "개발 모듈 가져오기", "둘러보기", "입력 시험", "받기")
-      verifyCondition(!lists[1].message && lists[1].labels.length === 3, "가져온 모듈 노출")
+      args.queryParameters = {menu:"tools"}
+      await call(undefined, "개발 모듈 가져오기")
+      verifyCondition(lists.some(x=>x.title==="관리 도구" && x.labels.includes("Cutz Manager") && x.labels.includes("Cutz 목록 확인")), "별도 관리 도구")
+      args.queryParameters = {}
+      await call(undefined, "둘러보기", "입력 시험", "받기")
+      verifyCondition(lists.some(x=>x.title==="Cutz Manager" && x.labels.join()==="입력 시험"), "가져온 모듈만 노출")
       await call(undefined, "내 단축어", "입력 시험", "추가 확인")
       verifyCondition((await call(textRequest)).data.text === textRequest.input.text, "첫 모듈 실행")
     })()`,
@@ -162,7 +166,9 @@ test("개발 모듈은 동일한 기본 설치의 JS만 교체하고 새 모듈�
     }
     async function manage(...actions) {
       commands=actions.map(a=>typeof a==="string"?{action:a,id}:a)
-      await call(undefined,"탭 화면 열기")
+      args.queryParameters={menu:"web"}
+      await call(undefined)
+      args.queryParameters={}
       verifyCondition(commands.length===0,"명령 처리")
     }
     ;(async()=>{

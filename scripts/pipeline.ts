@@ -125,6 +125,7 @@ export async function makeRelease(plan: BuildPlan) {
     await writeFile(join(plan.dir, asset), code)
     return {
       ...config.manager, version, asset, bytes: code.length,
+      ...(dev ? { githubUpdates: 1 as const } : {}),
       sha256: createHash("sha256").update(code).digest("hex"),
     }
   }
@@ -191,7 +192,7 @@ export async function makeRelease(plan: BuildPlan) {
 }
 
 export async function inline(
-  dev: false | { registry: Uint8Array; sample?: Record<string, string>; basic?: boolean },
+  dev: false | { registry: Uint8Array; sample?: Record<string, string>; basic?: boolean; updateBases?: string[] },
   origin: string,
   key: string
 ) {
@@ -212,6 +213,7 @@ export async function inline(
     footer: { js: dev && dev.basic ? "await CutzBootstrap.start(true)" : "await CutzBootstrap.start()" },
     define: {
       __DEV__: JSON.stringify(Boolean(dev)),
+      __UPDATE_BASES__: JSON.stringify(dev ? (dev.updateBases ?? null) : null),
       __DEV_HASH__: JSON.stringify(dev ? createHash("sha256").update(dev.registry).digest("hex") : ""),
       __PUBLIC_KEY__: JSON.stringify(key),
       __ORIGIN__: JSON.stringify(origin),

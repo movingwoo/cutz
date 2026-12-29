@@ -17,7 +17,7 @@ async function developmentKey() {
   }
 }
 
-export async function writeDev(base: string, key: KeyObject, moduleRoot?: string) {
+export async function writeDev(base: string, key: KeyObject, moduleRoot?: string, updateBases?: string[]) {
   const pub = publicBase64(key)
   const dir = join(base, "CutzDev")
   const target = join(dir, "v" + DEV_VERSION)
@@ -31,16 +31,16 @@ export async function writeDev(base: string, key: KeyObject, moduleRoot?: string
   const label = "Cutz Dev · 기기 내 서명된 개발 파일"
   await writeFile(join(base, "bootstrap.js"), await inline({ registry }, label, pub))
   const sample = await embedded(dir, current)
-  await writeFile(join(base, "standalone.js"), await inline({ registry, sample }, label, pub))
+  await writeFile(join(base, "standalone.js"), await inline({ registry, sample, updateBases }, label, pub))
   await writeFile(join(base, "basic.js"), await inline({ registry, sample, basic: true }, label, pub))
   return current
 }
 
-export async function buildDev() {
+export async function buildDev(updateBases?: string[]) {
   await mkdir(".cutz", { recursive: true, mode: 0o700 })
   const base = "dist/dev"
   const dir = join(base, "CutzDev")
-  const current = await writeDev(base, await developmentKey())
+  const current = await writeDev(base, await developmentKey(), undefined, updateBases)
   const sync = process.env.CUTZ_SYNC_DIR
   if (sync) {
     const dest = resolve(sync, "CutzDev")

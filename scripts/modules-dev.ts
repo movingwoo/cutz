@@ -2,7 +2,9 @@ import { createHash, createPrivateKey, verify, type KeyObject } from "node:crypt
 import { cp, mkdir, mkdtemp, readFile, rename, rm } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
-import { DEV_VERSION, makeRelease } from "./pipeline.ts"
+import { DEV_VERSION, makeRelease, publicBase64 } from "./pipeline.ts"
+import { writeDevUpdates } from "./dev-updates.ts"
+import { testInstallerKey } from "../src/bootstrap/test-installer.ts"
 import { isId, validateRegistry } from "../src/core/validation.ts"
 
 // 기존 배포본의 Manager와 Apple 서명 파일을 다시 빌드하지 않는다.
@@ -40,8 +42,10 @@ export async function moduleFiles(
   return makeRelease({ mode: "modules", dir: outDir, key, base, baseHash, revision, select, moduleRoot })
 }
 
-export async function buildModules(id?: string) {
+export async function buildModules(id?: string, github = false) {
   const key = createPrivateKey(await readFile(".cutz/dev-private.pem"))
+  if (github && (process.env.CI || publicBase64(key) !== testInstallerKey))
+    throw Error("GitHub 테스트판의 개발 키가 필요합니다.")
   const base = "dist/dev"
   const target = join(base, "CutzModules")
   const temp = await mkdtemp(join(base, "modules-"))
@@ -52,6 +56,10 @@ export async function buildModules(id?: string) {
     await mkdir(target, { recursive: true })
     for (const path of files) {
       await rename(join(temp, path), join(target, path))
+    }
+    if (github) {
+      const next = await writeDevUpdates("install/updates", data, key, target, id)
+      console.log(`install/updates · 발행 번호 ${next.revision} · 로컬 파일 준비 완료`)
     }
     if (process.env.CUTZ_SYNC_DIR) {
       const dest = resolve(process.env.CUTZ_SYNC_DIR, "CutzModules")
@@ -68,6 +76,8 @@ export async function buildModules(id?: string) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  if (process.argv.length > 3) throw Error("npm run modules:dev -- 모듈ID")
-  await buildModules(process.argv[2])
+  const args = process.argv.slice(2)
+  const ids = args.filter(arg => arg !== "--github")
+  if (ids.length > 1) throw Error("npm run modules:dev -- 모듈ID [--github]")
+  await buildModules(ids[0], args.includes("--github"))
 }

@@ -3,7 +3,7 @@ import { ensure, CutzError } from "../core/errors.ts"
 import { inRange, isId } from "../core/validation.ts"
 import { basicCommand } from "./basic.ts"
 
-type MenuMode = "menu" | "basic" | "web"
+type MenuMode = "tools" | "basic" | "web"
 
 // 화면 표시와 입력 대기를 분리한다. 콜백을 연결하기 직전에 누른 버튼도 한 번만 전달한다.
 function render(data: unknown) {
@@ -116,7 +116,7 @@ function present(html: string, native: Dialogs, mode: MenuMode): Dashboard {
       basic = true
       Object.assign(ui, native)
       if (fallback) await fallback()
-      else await native.show("Cutz 기본 메뉴", stage + " 단계에서 문제가 생겨 기본 메뉴로 전환합니다.")
+      else await native.show("Cutz Manager", stage + " 단계에서 문제가 생겨 기본 메뉴로 전환합니다.")
       return null
     }
   }
@@ -153,15 +153,12 @@ function present(html: string, native: Dialogs, mode: MenuMode): Dashboard {
     get closed() {
       return closed
     },
-    async next(model) {
+    // 기본 메뉴도 Manager와 함께 갱신한다. 이전 Manager로 복원하면 시작 코드의 메뉴를 사용한다.
+    async next(model, menu = basicCommand) {
       if (closed) return null
-      if (basic) {
-        const choice = await basicCommand(native, model, mode === "menu" && !view)
-        if (choice?.action !== "openTabs") return choice
-        basic = false
-      }
+      if (basic) return menu(native, model, mode === "tools")
       const command = await exchange({ type: "model", model })
-      if (basic) return basicCommand(native, model)
+      if (basic) return menu(native, model, false)
       Object.assign(ui, web)
       return command
     },

@@ -6,10 +6,12 @@ import type {
   ModuleInfo,
   Platform,
   Registry,
+  SignedRegistry,
 } from "./contracts.ts"
+import { checkRevision } from "./catalog.ts"
 import { ensure, stepError } from "./errors.ts"
-import { cached, filePath, findItem, importFile, metadata, moduleUpdate } from "./registry.ts"
-import { verifyFile } from "./crypto.ts"
+import { cached, filePath, findItem, importFile, inspect, managerUpdate, metadata, moduleUpdate, saveRegistry } from "./registry.ts"
+import { digest, verifyFile } from "./crypto.ts"
 import { compatible, compare, record } from "./validation.ts"
 import { installedSettings, writeSettings } from "./settings.ts"
 import { transaction } from "./state.ts"
@@ -54,6 +56,9 @@ export function describeInstall(p: Platform, state: InstallState, item: ManagerI
     `설치 버전  ${item.version}`,
     item.changes,
   ]
+  if (current && item.version === current.version && item.sha256 !== current.sha256) {
+    lines.splice(3, 0, `파일  ${current.sha256.slice(0, 8)} / ${item.sha256.slice(0, 8)}`)
+  }
   if ("id" in item) {
     let old: ModuleInfo | undefined
     if (current) {
@@ -85,16 +90,30 @@ export interface InstallPlan {
   id?: string
   settings?: Dictionary
   repair?: boolean
+  // 기존 Manager는 GitHub 개발 목록을 읽지 못한다. 최초 전환 시에만 목록과 Manager를 함께 적용한다.
+  transition?: SignedRegistry
+}
+
+function approvedBase(p: Platform, state: InstallState, plan: InstallPlan) {
+  const { transition, registry, id, repair } = plan
+  const latest = state.latestVerified
+  ensure(latest)
+  if (transition) {
+    ensure(!id && !repair && state.manager && !metadata(p, state.manager.current).githubUpdates)
+    const base = inspect(p, transition)
+    ensure(base.devUpdate && base.revision === registry.revision)
+    checkRevision(state, base, digest(transition.registry))
+    return base
+  }
+  const old = id ? state.modules[id] : state.manager
+  ensure(registry.revision === latest.revision || (repair && old?.current.revision === registry.revision))
+  return cached(p, registry.revision, registry.revision === latest.revision ? latest.sha256 : undefined)
 }
 
 function validatePlan(p: Platform, state: InstallState, plan: InstallPlan) {
   const { registry, id, repair } = plan
   const old = id ? state.modules[id] : state.manager
-  const latest = state.latestVerified
-  ensure(
-    latest && (registry.revision === latest.revision || (repair && old?.current.revision === registry.revision))
-  )
-  const base = cached(p, registry.revision, registry.revision === latest.revision ? latest.sha256 : undefined)
+  const base = approvedBase(p, state, plan)
   const item = id ? findItem(registry, id) : registry.manager
   const repairing = repair && old?.current.version === item.version && old.current.revision === registry.revision
   let moduleRef: string | undefined
@@ -103,7 +122,9 @@ function validatePlan(p: Platform, state: InstallState, plan: InstallPlan) {
   const target = id ? findItem(trusted, id) : trusted.manager
   ensure(trusted.tag === registry.tag && JSON.stringify(item) === JSON.stringify(target))
   checkCompatibility(p, state, target)
-  const update = old && "id" in target && moduleUpdate(p, trusted, target, old.current)
+  const update = old && ("id" in target
+    ? moduleUpdate(p, trusted, target, old.current)
+    : managerUpdate(p, trusted, old.current))
   const same = old?.current.version === target.version && !update
   if (old) {
     ensure(
@@ -128,9 +149,10 @@ export async function install(p: Platform, plan: InstallPlan) {
       return validatePlan(p, tx.state, plan)
     })
     step = "배포 파일 읽기"
-    const data = moduleRef
-      ? await p.source.modules?.readAsset(item.asset)
-      : await p.source.readAsset(approved.tag, item.asset, item.sha256)
+    let data: Uint8Array | undefined
+    if (approved.devUpdate) data = await p.source.devUpdates?.readAsset(approved.tag, item)
+    else if (moduleRef) data = await p.source.modules?.readAsset(item.asset)
+    else data = await p.source.readAsset(approved.tag, item.asset, item.sha256)
     step = "배포 파일 검증"
     verifyFile(data, item)
     step = "임시 파일 저장"
@@ -159,6 +181,10 @@ export async function install(p: Platform, plan: InstallPlan) {
       p.storage.move(temp, path)
       step = "이동한 파일 검증"
       verifyFile(p.storage.read(path), target)
+      if (plan.transition) {
+        saveRegistry(p, plan.transition, trusted.revision)
+        state.latestVerified = { revision: trusted.revision, sha256: digest(plan.transition.registry) }
+      }
       if ("id" in target) {
         step = "모듈 설정 저장"
         const saved = same && old?.current && "settingsId" in old.current ? old.current.settingsId : undefined

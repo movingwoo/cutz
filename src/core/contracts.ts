@@ -53,7 +53,7 @@ export interface Artifact {
   sha256: string
   changes: string
 }
-export type ManagerInfo = Artifact & { version: string; bootstrapApi: number; moduleApis: number[] }
+export type ManagerInfo = Artifact & { version: string; bootstrapApi: number; moduleApis: number[]; githubUpdates?: 1 }
 export type ModuleInfo = Artifact & Manifest & { iCloudURL?: string }
 export type ShortcutInfo = Artifact & {
   id: string
@@ -74,6 +74,7 @@ export interface Registry {
   schema: 1
   moduleBase?: string
   moduleFeed?: 1
+  devUpdate?: 1
   revision: number
   tag: string
   manager: ManagerInfo
@@ -91,6 +92,10 @@ export interface ModuleSource {
 export type ModuleIndex = Record<string, { key: string; sha256: string; version: string }>
 export interface ReleaseSource {
   modules?: ModuleSource
+  devUpdates?: {
+    readRegistry(): Promise<SignedRegistry>
+    readAsset(tag: string, item: Artifact): Promise<Uint8Array>
+  }
   readRegistry(): Promise<SignedRegistry>
   baseRegistry?(tag: string): Uint8Array
   readAsset(tag: string, asset: string, sha256?: string): Promise<Uint8Array>
@@ -135,7 +140,7 @@ export interface Dialogs {
 }
 export interface Dashboard {
   ui: Dialogs
-  next(model: unknown): Promise<unknown>
+  next(model: unknown, menu?: (ui: Dialogs, model: unknown, toolsOnly: boolean) => Promise<unknown>): Promise<unknown>
   finish(message: string): Promise<void>
   closed: boolean
 }

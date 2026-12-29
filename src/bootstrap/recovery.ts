@@ -67,7 +67,7 @@ export async function recoverManager(p: Platform, reason?: unknown): Promise<"ca
   const { current, previous } = state.manager
   const choices = ["같은 버전 재설치", "최신 배포본에서 설치", "단축어 교체 안내"]
   if (previous) choices.push(`직전 버전 복원 · ${previous.version}`)
-  if (p.importReleases) choices.push("개발 파일 가져오기")
+  if (reason && p.importReleases) choices.push("개발 파일 가져오기")
   const choice = await ui.choose(
     "Manager 복구",
     [`현재 버전  ${current.version}`, reason ? describe(reason) : ""].filter(Boolean).join("\n"),

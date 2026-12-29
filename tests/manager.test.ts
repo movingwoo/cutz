@@ -19,13 +19,13 @@ test("메뉴를 반복해 이동해도 하위 화면 취소는 관리 화면으�
   let visits = 0
   d.p.ui.choose = async (title, message, options) => {
     assert.equal(d.store.read("state.lock"), undefined)
-    if (title === "Cutz") visits++
+    if (title === "Cutz Manager" && options.includes("내 자동화")) visits++
     return choose(title, message, options)
   }
-  const cycle = [0, 0, -1, 1, -1, 2, 3, 4, -1]
+  const cycle = [0, 0, -1, 1, -1, 2, 3, -1]
   const count = 10
   await d.manage(...Array.from({ length: count }, () => cycle).flat(), -1)
-  assert.equal(visits, count * 5 + 1)
+  assert.equal(visits, count * 4 + 1)
   assert.deepEqual(d.state(), before)
   assert.ok(!d.dialogs.some((entry) => entry.includes("작업을 완료하지 못했습니다")))
 })
@@ -143,7 +143,7 @@ test("로그에 최근 50개와 오류 코드만 보존하고 메뉴에서 지�
   assert.ok(!JSON.stringify(logs).includes("비밀"))
   await d.code(textID, "INVALID_INPUT")
   assert.equal(history(d.p)[0].code, "INVALID_INPUT")
-  await d.manage(4, 2)
+  await d.manage(3, 0, 1, 2, 1)
   assert.deepEqual(history(d.p), [])
 })
 

@@ -52,6 +52,7 @@ fs.mkdirSync(dir, { recursive: true })
   }
   const mock = read("tests/fixtures/scriptable.js")
   const ids = []
+  const downloads = []
   async function start(code) {
     await page.goto("about:blank")
     close = opening = undefined
@@ -62,6 +63,10 @@ fs.mkdirSync(dir, { recursive: true })
  WebView.prototype.loadHTML=load
  WebView.prototype.present=present
  WebView.prototype.evaluateJavaScript=evaluate
+ Request.prototype.load=async function(){
+   this.response={statusCode:200}
+   return Data.fromBase64String(download(this.url))
+ }
  const Safari={open:openURL}
  const Pasteboard={copyString:copyID}
  const DocumentPicker={exportData:save}
@@ -70,12 +75,19 @@ fs.mkdirSync(dir, { recursive: true })
    async open(){return {result:"Cutz 목록 확인\\n입력 시험\\n기본 시험"}}
  }
  async function runInline(){${code}}
- call(undefined, "탭 화면 열기")`,
+ args.queryParameters={menu:"web"}
+ call(undefined)`,
       {
         decodeBase64: (value) => Array.from(Buffer.from(value, "base64")),
         load,
         present,
         evaluate,
+        download: (url) => {
+          const path = new URL(url).pathname.split("/").at(-1)
+          assert.match(path, /^(registry\.json|[0-9a-f]{64}\.js)$/)
+          downloads.push(path)
+          return fs.readFileSync("install/updates/" + path, "base64")
+        },
         openURL: (x) => opened.push(x),
         copyID: (id) => ids.push(id),
         save: async (d, n) => {
@@ -98,17 +110,16 @@ fs.mkdirSync(dir, { recursive: true })
     const finish = await start(read("dist/dev/standalone.js"))
     const modules = JSON.parse(read("dist/dev/CutzDev/v0.0.1/registry.json")).modules
     if (!modules.length) await see("등록된 모듈이 없습니다.")
-    assert.equal(await page.locator("article").count(), modules.length + 2)
-    await see("Cutz 목록 확인")
+    const checkHeader = async () => {
+      assert.deepEqual(await page.locator("#app h1").allTextContents(), ["Cutz Manager"])
+      assert.equal(await page.getByRole("button", {name: /Cutz Manager|목록 확인|이름 확인|실행 기록|개발 (파일|모듈) 가져오기/}).count(), 0)
+    }
+    assert.equal(await page.locator("article").count(), modules.length)
+    await checkHeader()
     await screenshots("home")
-    await pick("Cutz Manager")
-    await screenshots("detail")
-    await pick("받기")
-    await see("iCloud 열기")
-    await screenshots("add")
-    await modal("취소")
     await pick("내 단축어")
     await see("추가한 단축어가 없습니다")
+    await checkHeader()
     await screenshots("mine")
     await pick("둘러보기")
     await page.setViewportSize({ width: 820, height: 1000 })
@@ -121,16 +132,20 @@ fs.mkdirSync(dir, { recursive: true })
     if (conch) {
       await page.emulateMedia({ reducedMotion: "no-preference" })
       await pick(conch.name)
+      await see("전지전능한 마법의 소라고둥님이 대답해주신다")
+      await see("추가됨")
+      await screenshots("detail")
       if (conch.iCloudURL) {
         assert.equal(await page.getByText(/모듈 ID 복사|가져오기 질문/).count(), 0)
         await pick("받기")
         await see("추가 확인")
+        await screenshots("add")
         assert.deepEqual(opened.splice(0), [conch.iCloudURL])
         assert.deepEqual(ids, [])
         assert.deepEqual(files, [])
         await pick("추가 확인")
-      } else await pick("이미 추가했어요")
-      await modal("추가했어요")
+      } else await pick("추가됨")
+      await modal("추가됨")
       await modal("설치")
       if (conch.iCloudURL) {
         await modal("단축어 추가 화면 열기")
@@ -206,6 +221,15 @@ fs.mkdirSync(dir, { recursive: true })
       assert.equal(await page.locator("img").count(), 0)
       await page.context().setOffline(false)
     }
+    const closePublic = await start(read("install/Cutz Test.js"))
+    await pick("업데이트")
+    await checkHeader()
+    const count = downloads.length
+    await pick("GitHub 업데이트 확인")
+    await page.getByRole("dialog").getByText(/설치한 항목이 모두 최신/).waitFor()
+    assert.deepEqual(downloads.slice(count), ["registry.json"])
+    await modal("확인")
+    await closePublic()
     const { testBundle } = await import("./fixtures/modules.ts")
     await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" })
     await page.setViewportSize({ width: 390, height: 844 })
@@ -220,7 +244,7 @@ fs.mkdirSync(dir, { recursive: true })
       .waitFor()
     await modal("확인")
     await pick("추가 확인")
-    await modal("추가했어요")
+    await modal("추가됨")
     await modal("설치")
     await modal("확인")
     await pick("Manager에서 실행")
@@ -231,23 +255,20 @@ fs.mkdirSync(dir, { recursive: true })
     await pick("단축어 앱에서 편집")
     await pick("내 단축어")
     await see("추가 확인 · 0.0.1")
-    await pick("이름 확인")
-    await pick("이미 설치한 도구로 이름 확인")
-    await modal("확인")
-    await modal("확인")
+    await checkHeader()
     await pick("둘러보기")
     await pick("모듈")
     await pick("기본 시험")
-    await pick("단축어 파일 받기")
+    await pick("받기")
     await modal("파일 저장 · ID 복사")
     await modal("확인")
     await pick("추가 확인")
     await modal("취소")
     await pick("추가 대기 취소")
     await modal("대기 취소")
-    await see("모듈 연결 필요")
-    await pick("이미 추가했어요")
-    await modal("추가했어요")
+    await see("추가됨")
+    await pick("추가됨")
+    await modal("추가됨")
     await modal("설치")
     await modal("확인")
     await see("추가 확인 · 0.0.1")
@@ -260,7 +281,7 @@ fs.mkdirSync(dir, { recursive: true })
     await modal("파일 저장 · ID 복사")
     await modal("확인")
     await pick("추가 확인")
-    await modal("추가했어요")
+    await modal("추가됨")
     await modal("설치")
     await page.getByRole("spinbutton").fill("82")
     await modal("확인")
@@ -270,14 +291,20 @@ fs.mkdirSync(dir, { recursive: true })
     await pick("업데이트")
     await pick("새로고침")
     await pick("설정")
+    await checkHeader()
     await pick("설치 상태 점검")
     await page
       .getByRole("dialog")
       .getByText(/기본 시험 단축어 · 추가 확인/)
       .waitFor()
-    await modal("확인")
-    await pick("실행 기록")
-    await see("입력 시험")
+    await modal("실행 기록")
+    await page.getByRole("dialog").getByText(/test-text · 0.0.1 · 성공/).waitFor()
+    await modal("기록 지우기")
+    await modal("취소")
+    await pick("내 단축어")
+    await pick("기본 시험")
+    await pick("추가 상태 초기화")
+    await modal("취소")
     await pick("둘러보기")
     const search = page.getByRole("searchbox")
     await search.fill("입력 시험")

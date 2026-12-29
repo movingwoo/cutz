@@ -1,4 +1,4 @@
-import type { ResultImage } from "../../core/contracts.ts"
+import type { ResultImage } from "../../sdk/ui/animation.ts"
 
 // 각 칸의 중심을 원점으로 삼고 한 변이 100인 좌표계에서 그린다.
 function cubeFace(value: number) {

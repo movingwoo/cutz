@@ -1,7 +1,7 @@
-import type { ApiKey, DeviceStore } from "../core/contracts.ts"
-import { digest } from "../core/crypto.ts"
-import { ensure, stepError } from "../core/errors.ts"
-import { isId } from "../core/validation.ts"
+import type { DeviceStore } from "../contracts/package.ts"
+import { digest } from "../packages/crypto.ts"
+import { ensure, stepError } from "../packages/errors.ts"
+import { isId, validKey } from "../packages/format.ts"
 
 export function safePath(path: string) {
   ensure(path.split("/").every((part) => /^[a-z0-9_-][a-z0-9._-]*$/i.test(part)))
@@ -101,12 +101,12 @@ export function deviceStore(rootName: string): DeviceStore {
   }
 }
 
-export function keychain(root: string, id: string): ApiKey {
-  ensure(isId(id))
-  const key = `${root}.${id}.apiKey`
+export function keychain(root: string, id: string, name = "apiKey") {
+  ensure(isId(id) && validKey(name))
+  const key = `${root}.${id}.${name}`
   return {
     get: () => (Keychain.contains(key) ? Keychain.get(key) : undefined),
-    set: (value) => Keychain.set(key, value),
+    set: (value: string) => Keychain.set(key, value),
     remove() {
       if (Keychain.contains(key)) Keychain.remove(key)
     },

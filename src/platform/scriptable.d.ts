@@ -29,6 +29,7 @@ declare class Alert {
   addDestructiveAction(label: string): void
   addCancelAction(label: string): void
   addTextField(placeholder: string, value: string): unknown
+  addSecureTextField(placeholder: string, value: string): unknown
   textFieldValue(index: number): string
   presentAlert(): Promise<number>
   presentSheet(): Promise<number>

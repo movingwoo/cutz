@@ -1,195 +1,227 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { bootstrap } from "../src/bootstrap/index.ts"
-import { history } from "../src/manager/logs.ts"
-import { digest } from "../src/core/crypto.ts"
-import { filePath } from "../src/core/registry.ts"
-import { refresh } from "../src/core/catalog.ts"
-import { device, fixtures, bytes, request, textID, valueRequest, valueID } from "./support.ts"
+import { device, fixture, bytes } from "./support.ts"
+import { sample, definitions } from "./fixtures/modules.ts"
+import { openInteractive, runOnce, editSettings } from "../src/host/execute.ts"
+import { start } from "../src/host/entry.ts"
+import { history } from "../src/host/logs.ts"
+import { openManager } from "../src/host/manage.ts"
+import { MANAGER } from "../src/contracts/package.ts"
+import type { Admin } from "../src/contracts/manager.ts"
+import { runContext } from "../src/host/context.ts"
+import { restore } from "../src/packages/activate.ts"
+import { messages } from "../src/packages/errors.ts"
 
-const releases = await fixtures()
-const old = "v1 하나\n둘"
-const updated = "하나\n둘"
-
-test("메뉴를 반복해 이동해도 하위 화면 취소는 관리 화면으로 돌아오며 선택을 기다리는 동안 잠금을 풀어 둔다", async () => {
-  const d = device(releases)
-  await d.manage(1, 1)
-  const before = d.state()
-  const choose = d.p.ui.choose
-  let visits = 0
-  d.p.ui.choose = async (title, message, options) => {
-    assert.equal(d.store.read("state.lock"), undefined)
-    if (title === "Cutz Manager" && options.includes("내 자동화")) visits++
-    return choose(title, message, options)
-  }
-  const cycle = [0, 0, -1, 1, -1, 2, 3, -1]
-  const count = 10
-  await d.manage(...Array.from({ length: count }, () => cycle).flat(), -1)
-  assert.equal(visits, count * 4 + 1)
-  assert.deepEqual(d.state(), before)
-  assert.ok(!d.dialogs.some((entry) => entry.includes("작업을 완료하지 못했습니다")))
-})
-
-test("빌드한 Manager의 초기 설치, 오프라인 호출, 갱신, 복원, 손상 복구, 삭제", async () => {
-  const d = device(releases)
-  await d.code(request, "SETUP_REQUIRED")
-  assert.equal(d.calls.length, 0)
-  await d.manage(1, 1)
-  assert.equal(d.state().manager?.current.version, "0.1.1")
-  d.feed.offline = true
-  d.calls.length = 0
-  assert.deepEqual(await d.run(), { ok: true, id: textID, version: "0.1.1", data: { text: old } })
-  await d.manage(0, 0, 0)
-  assert.ok(d.dialogs.includes("입력 시험 " + old))
-  assert.deepEqual(d.calls, [])
-  d.feed.offline = false
-  d.feed.data = releases.second
-  d.feed.badSignatures = 2
-  await d.manage(2)
-  assert.equal(d.calls.length, 2)
-  assert.equal(d.state().latestVerified?.revision, 1)
-  d.feed.damaged = true
-  await d.manage(2, 0)
-  assert.equal(d.state().manager?.current.version, "0.1.1")
-  assert.deepEqual(((await d.run()) as any).data.text, old)
-  d.feed.damaged = false
-  await d.manage(2, 0)
-  const managerId = d.state().manager!.current.installId
-  assert.equal(d.state().manager?.current.version, "0.1.2")
-  assert.match(d.dialogs.at(-1)!, /다음에 Cutz/)
-  await d.manage(2, 0)
-  assert.equal(((await d.run()) as any).data.text, updated)
-  d.feed.data = releases.first
-  await assert.rejects(refresh(d.p))
-  assert.equal(((await d.run()) as any).data.text, updated)
-  await d.manage(0, 0, 1)
-  assert.equal(((await d.run()) as any).data.text, old)
-  assert.equal(d.state().latestVerified?.revision, 2)
-  assert.equal(d.state().manager!.current.installId, managerId)
-  d.store.write(filePath(d.state().manager!.current), bytes("damaged"))
-  await d.code(request, "VERIFY_FAILED")
-  await d.manage(3)
-  assert.equal(d.state().manager!.current.version, "0.1.1")
-  assert.equal(((await d.run()) as any).data.text, old)
-  await d.manage(0, 0, 3, 0, 0)
-  await d.code(request, "NOT_INSTALLED")
-  assert.deepEqual(d.store.list("modules"), [])
-})
-
-test("잘못된 요청은 초기 설치와 메뉴에 진입하지 않는다", async () => {
-  const d = device(releases)
-  for (const invalid of [
-    "",
-    [],
-    {},
-    1,
-    "ABC",
-    "../file",
-    { ...request, schema: "1" },
-    { ...request, op: "install" },
-    { ...request, extra: 0 },
-    { ...request, input: [] },
-    { ...request, id: "a--a" },
-    { ...request, input: { text: NaN } },
-    { ...request, input: undefined },
-  ]) {
-    await d.code(invalid, "INVALID_INPUT")
-  }
-  assert.equal(d.calls.length, 0)
-  assert.equal(d.files.size, 0)
-  assert.equal((await d.run({})).id, undefined)
-  assert.equal((await d.run({ ...request, op: "delete" })).id, textID)
-  await d.manage(1, 1)
-  await d.code(textID, "INVALID_INPUT")
-  await d.code({ ...request, input: { text: "  \n " } }, "INVALID_INPUT")
-  await d.code("constructor", "NOT_INSTALLED")
-  await d.code({ ...request, input: { text: "abc", url: "abc" } }, "INVALID_INPUT")
-})
-
-test("설정 시험은 기기별 설정과 79, 80, 81 경계를 따른다", async () => {
-  const d = device(releases)
-  const other = device(releases)
-  await d.manage(1, 2)
-  await other.manage(1, 2)
-  for (const n of [79, 80, 81]) {
-    const output = await d.run(valueRequest(n))
-    assert.ok(output.ok)
-    assert.equal(output.data.notify, n >= 80)
-  }
-  for (const n of [-1, 101, Infinity, NaN]) await d.code(valueRequest(n), "INVALID_INPUT")
-  await d.code({ ...valueRequest(80), input: { batteryPercent: "80" } }, "INVALID_INPUT")
-  d.numbers.push(90)
-  await d.manage(0, 0, 1)
-  assert.equal(((await d.run(valueRequest(80))) as any).data.notify, false)
-  assert.equal(((await other.run(valueRequest(80))) as any).data.notify, true)
-  const before = d.state()
-  d.confirmations.push(false)
-  await d.manage(0, 0, 3, 1, 1)
-  assert.deepEqual(d.state(), before)
-  await d.manage(0, 0, 3, 0, 0)
-  await d.code(valueRequest(90), "NOT_INSTALLED")
-  assert.ok(d.state().retainedSettings[valueID])
-  await d.manage(1, 2, 0)
-  assert.equal(((await d.run(valueRequest(89))) as any).data.notify, false)
-})
-
-test("로그에 최근 50개와 오류 코드만 보존하고 메뉴에서 지운다", async () => {
-  const d = device(releases)
-  await d.manage(1, 1)
-  for (let i = 0; i < 51; i++) await d.local({ text: "비밀 입력 " + i })
-  const logs = history(d.p)
-  assert.equal(logs.length, 50)
-  assert.ok(logs.every((log) => log.ok))
-  assert.ok(!JSON.stringify(logs).includes("비밀"))
-  await d.code(textID, "INVALID_INPUT")
-  assert.equal(history(d.p)[0].code, "INVALID_INPUT")
-  await d.manage(3, 0, 1, 2, 1)
-  assert.deepEqual(history(d.p), [])
-})
-
-test("모듈 예외, 비정상 결과와 로그 실패 시 재실행하지 않는다", async () => {
-  const d = device(releases)
-  await d.manage(1, 1)
-  const native = d.store.importVerified
-  let calls = 0
-  d.store.importVerified = (path, hash) =>
-    path.startsWith("modules/")
-      ? {
-          run() {
-            calls++
-            throw Error("private text")
-          },
-        }
-      : native(path, hash)
-  await d.code(request, "RUN_FAILED")
-  assert.equal(calls, 1)
-  assert.ok(!JSON.stringify(history(d.p)).includes("private"))
-  d.store.importVerified = () => ({ run: async () => ({ text: Infinity }) })
-  assert.equal((await d.local()).ok, false)
-  d.store.importVerified = () => ({
-    run: async () => {
-      calls++
-      return { text: "ok" }
+for (const bad of [
+  "manager/state.json",
+  "manager/state.previous.json",
+  "manager/state.lock",
+  "manager/installs/manager.js",
+  "catalog/modules.json",
+  "seen/manager/manager/latest.json",
+]) {
+  test("실행 중 관리 저장소 접근 0회 · " + bad, async () => {
+    const d = device()
+    d.install()
+    d.files.set(bad, bytes("broken"))
+    d.reads.length = 0
+    await openInteractive(d.p, sample.id)
+    const r = await runOnce(d.p, sample.id, { text: "입력" })
+    assert.ok(r.ok && r.data.text === "입력")
+    assert.ok(d.reads.every((k) => k.startsWith("modules/" + sample.id + "/") || k.startsWith("logs/")))
+  })
+}
+test("구판 거절, 사전 우선, 출력 실패도 한 번만 시도하고 정리", async () => {
+  const d = device()
+  d.install()
+  const input = { schema: 2, op: "run", id: sample.id, input: {} }
+  let count = 0,
+    end = 0
+  const args = { shortcutParameter: input, queryParameters: { cutz: "missing" } }
+  Object.assign(globalThis, {
+    args,
+    Script: {
+      setShortcutOutput(value: { ok: boolean }) {
+        count++
+        assert.ok(value.ok)
+        throw Error("output")
+      },
+      complete() {
+        end++
+      },
     },
   })
-  const move = d.store.move
-  d.store.move = (a, b) => {
-    if (b.startsWith("logs/")) throw Error("full")
-    move(a, b)
+  try {
+    await assert.rejects(
+      start(() => d.p),
+      /output/,
+    )
+    assert.equal(count, 1)
+    assert.equal(end, 1)
+    assert.equal(history(d.p).length, 1)
+  } finally {
+    Reflect.deleteProperty(globalThis, "args")
+    Reflect.deleteProperty(globalThis, "Script")
   }
-  assert.equal((await d.local()).ok, true)
-  assert.equal(calls, 2)
 })
-
-test("최초 승인 취소, 모듈 설치 취소, 사전만 받는 실행 경로", async () => {
-  const d = device(releases)
-  d.confirmations.push(false)
-  await d.manage()
-  assert.equal(d.state().manager, null)
-  d.confirmations.push(true, false)
-  await d.manage(1, 1)
-  await d.code(request, "NOT_INSTALLED")
-  assert.equal(await bootstrap(null, d.p), undefined)
-  const data = d.files.get("releases/1/registry.json")!
-  assert.equal(digest(data), d.state().latestVerified?.sha256)
+test("설정 변경, 50건 제한, 로그 실패 시 결과 보존", async () => {
+  const d = device()
+  d.install()
+  await editSettings(d.p, sample.id)
+  for (let i = 0; i < 51; i++) {
+    const r = await runOnce(d.p, sample.id, { text: "secret" })
+    assert.ok(r.ok && r.data.limit === 70)
+  }
+  assert.equal(history(d.p).length, 50)
+  assert.ok(!JSON.stringify(history(d.p)).includes("secret"))
+  d.files.set("logs/state.lock", bytes("busy"))
+  assert.ok((await runOnce(d.p, sample.id, {})).ok)
+})
+test("훅 예외와 비정상 JSON은 원문 없이 한 번만 실패", async () => {
+  for (const statement of [
+    'throw Error("private")',
+    "return []",
+    "return {v:NaN}",
+    "return {v:undefined}",
+    "const a={};a.loop=a;return a",
+  ]) {
+    const d = device()
+    let calls = 0
+    d.globals.hit = () => calls++
+    d.install(
+      fixture(
+        sample,
+        1,
+        `module.exports={validate:v=>({ok:true,value:v}),run:()=>{hit();${statement}},interactive:async()=>({kind:"done"})}`,
+      ),
+    )
+    const result = await runOnce(d.p, sample.id, {})
+    assert.deepEqual(result, {
+      ok: false,
+      id: sample.id,
+      error: { code: "RUN_FAILED", message: messages.RUN_FAILED },
+    })
+    assert.equal(calls, 1)
+  }
+})
+test("버튼 연속 제출·지난 응답·세션 종료 후 제출은 거절", async () => {
+  const d = device()
+  let count = 0
+  const calls: string[] = []
+  let repeat!: () => Promise<void>
+  d.globals.hit = () => count++
+  d.globals.submit = async (ctx: any) => {
+    const submit = async (n: number) => {
+      const r = await ctx.execute({}, { kind: n === 1 ? "submit" : "retry", sequence: n })
+      calls.push(r.ok ? "OK" : r.error.code)
+    }
+    await Promise.all([submit(1), submit(1)])
+    await submit(1)
+    await submit(2)
+    repeat = () => submit(3)
+  }
+  d.install(
+    fixture(
+      sample,
+      1,
+      `module.exports={validate:v=>({ok:true,value:v}),run:()=>{hit();return {}},
+    interactive:async ctx=>{await submit(ctx);return {kind:"done"}}}`,
+    ),
+  )
+  await openInteractive(d.p, sample.id)
+  await repeat()
+  assert.equal(count, 2)
+  assert.equal(calls.filter((c) => c === "BUSY").length, 3)
+})
+test("Manager 교체 중 오래된 메뉴의 변경 승인 무효화", async () => {
+  const d = device()
+  let old!: Admin
+  d.globals.remember = (a: Admin) => {
+    old = a
+  }
+  d.install(fixture(MANAGER, 1, 'module.exports={main:async a=>{remember(a);return {kind:"done"}}}'))
+  await openManager(d.p)
+  d.install(fixture(MANAGER, 2))
+  assert.throws(() => old.change(() => assert.fail()), { code: "BUSY" })
+  restore(d.p, MANAGER, d.state(MANAGER))
+  assert.throws(() => old.change(() => assert.fail()), { code: "BUSY" })
+})
+test("제한된 저장소·비밀값·통신 대상과 복원 전 쓰기 차단", async () => {
+  const d = device()
+  const app = fixture(sample, 1, undefined, {
+    permissions: ["store", "secret:key", "network"],
+    networkHosts: ["example.org"],
+  })
+  const old = d.install(app)
+  d.p.fetchJson = async () => ({ ok: true })
+  const ctx = runContext(d.p, app.candidate.descriptor.manifest, old, {})
+  await ctx.store!.write("abc", { x: 1 })
+  await assert.rejects(ctx.store!.read("../etc"), { code: "PERMISSION_DENIED" })
+  assert.throws(() => ctx.secrets!.get("different"), { code: "PERMISSION_DENIED" })
+  for (const url of ["http://example.org", "https://example.org.evil", "https://example.org@evil"]) {
+    await assert.rejects(ctx.network!.get(url), { code: "PERMISSION_DENIED" })
+  }
+  assert.deepEqual(await ctx.network!.get("https://example.org/"), { ok: true })
+  const next = d.install(fixture(sample, 2))
+  restore(d.p, sample, next)
+  assert.equal(old.current?.installId, d.state().current?.installId)
+  await assert.rejects(ctx.store!.write("abc", 0), { code: "BUSY" })
+})
+test("사전 검증 거절과 서비스 누락은 run 호출 0회", async () => {
+  const d = device()
+  let count = 0
+  d.globals.hit = () => count++
+  const program =
+    'module.exports={validate:v=>v.ok?{ok:true,value:v}:{ok:false},run:()=>{hit();return {}},interactive:async()=>({kind:"done"})}'
+  d.install(fixture(sample, 1, program, { permissions: ["network"], networkHosts: ["example.org"] }))
+  assert.deepEqual(await runOnce(d.p, sample.id, {}), {
+    ok: false,
+    id: sample.id,
+    error: { code: "INVALID_INPUT", message: messages.INVALID_INPUT },
+  })
+  const denied = await runOnce(d.p, sample.id, { ok: true })
+  assert.ok(!denied.ok && denied.error.code === "PERMISSION_DENIED")
+  assert.equal(count, 0)
+})
+test("설정 편집 취소는 기존 설정·세대 유지", async () => {
+  const d = device()
+  d.install(fixture(sample, 1, definitions.simple.replace('kind:"save"', 'kind:"cancelled"')))
+  const before = d.snapshot("modules/")
+  await editSettings(d.p, sample.id)
+  assert.deepEqual(d.snapshot("modules/"), before)
+})
+test("승인 화면을 연 Manager가 다운로드 도중 바뀌면 설치 변경 0건", async () => {
+  const d = device()
+  let admin!: Admin
+  d.globals.capture = (value: Admin) => {
+    admin = value
+  }
+  d.install(fixture(MANAGER, 1, 'module.exports={main:async a=>{capture(a);return {kind:"done"}}}'))
+  d.install()
+  await openManager(d.p)
+  const unchanged = d.snapshot("modules/")
+  const { candidate, code } = fixture(sample, 2)
+  const { transaction } = await import("../src/packages/state.ts")
+  const { remember } = await import("../src/packages/activate.ts")
+  const { install } = await import("../src/packages/installer.ts")
+  transaction(d.p, sample, () => remember(d.p, sample, candidate))
+  d.p.repository = "example/cutz"
+  const previous = globalThis.Request
+  Object.assign(globalThis, {
+    Request: class {
+      response = { statusCode: 200 }
+      async load() {
+        assert.ok(!d.files.has("manager/state.lock"))
+        assert.ok(!d.files.has("modules/test-value/state.lock"))
+        d.install(fixture(MANAGER, 2))
+        return { getBytes: () => code }
+      }
+    },
+  })
+  try {
+    await assert.rejects(install(d.p, sample, d.state(), candidate, admin.change), { code: "BUSY" })
+    assert.deepEqual(d.snapshot("modules/"), unchanged)
+  } finally {
+    Object.assign(globalThis, { Request: previous })
+  }
 })

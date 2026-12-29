@@ -1,0 +1,79 @@
+import { readFile } from "node:fs/promises"
+import { join } from "node:path"
+import { githubDir, verifyDevelopment } from "../scripts/dev-delivery.ts"
+import { managerWorkflow } from "../scripts/shortcuts.ts"
+import { readJSON } from "../scripts/pipeline.ts"
+import { developmentRepository } from "../src/host/test-installer.ts"
+import { harness, exportedFiles } from "./bundle.ts"
+
+// 실제 설치기에 포함된 요청만 모의 처리한다. 테스트 중에는 GitHub나 iCloud로 연결하지 않는다.
+export const github = `
+const prefix="https://api.github.com/repos/"+repo+"/"
+let sha="3".repeat(40),offline=false
+const requests=[]
+Request.prototype.load=async function(){
+  const url=this.url
+  requests.push(url)
+  if(offline)throw Error("offline")
+  this.response={statusCode:200}
+  if(url===prefix+"commits/main")return Data.fromString(JSON.stringify({sha}))
+  if(url===prefix+"git/trees/"+sha+"?recursive=1")return Data.fromString(JSON.stringify({
+    sha,truncated:false,tree:items.map(({id},i)=>({type:"tree",path:"published/dev/modules/"+id,sha:i===0?sha:(i+1).toString(16).padStart(40,"0")}))
+  }))
+  const start=prefix+"contents/published/dev/"
+  checked(url.startsWith(start),"허용한 경로")
+  const path=url.slice(start.length).split("?")[0]
+  if(!path.startsWith("assets/"))checked(url.endsWith("?ref="+sha),"같은 커밋 확인 "+path)
+  checked(payload[path],"배포 파일 누락 "+path)
+  return Data.fromBase64String(payload[path])
+}
+`
+
+export async function distributionScenario() {
+  const ids = await verifyDevelopment()
+  const payload = await exportedFiles(githubDir, ids)
+  for (const file of ["host/Cutz.js", "host/descriptor.json", "host/descriptor.sig"])
+    payload[file] = await readFile(join(githubDir, file), "base64")
+  const descriptors = await Promise.all(
+    ids.map((id) => readJSON(join(githubDir, "modules", id, "descriptor.json"))),
+  )
+  const actions = JSON.parse(JSON.stringify(managerWorkflow(true))).WFWorkflowActions
+  return (
+    (await harness(githubDir)) +
+    "\nconst {payload, descriptors, items, repo}=" +
+    JSON.stringify({
+      payload,
+      descriptors,
+      items: descriptors.map((d) => d.manifest),
+      repo: developmentRepository,
+    }) +
+    "\n" +
+    github +
+    `
+  async function shortcut(){${actions[0].WFWorkflowActionParameters.script.Value.string}}
+  async function scenario(){
+    await shortcut()
+    const installed=files.get("/cloud/Cutz Core.js")
+    checked(installed.toRawString()===Data.fromBase64String(payload["host/Cutz.js"]).toRawString(),"게시한 Host와 일치")
+    await manage("둘러보기","목록 새로고침")
+    checked(files.has(root+"manager/state.json"),"Manager 승인")
+    const base=snapshot("manager")
+    for(const {manifest:{name,id},shortcut:s} of descriptors){
+      checked((await call(request(id,{}))).error.code==="NOT_INSTALLED","승인 전 실행 금지")
+      if(s){
+        await manage("둘러보기",name,"받기")
+        checked(opened.at(-1)===s.iCloudURL&&!files.has(root+"modules/"+id+"/state.json"),"URL과 설치 분리")
+        await manage("내 단축어",name,"추가 확인")
+      } else await manage("둘러보기",name,"설치")
+      checked(files.has(root+"modules/"+id+"/state.json"),"모듈 승인")
+    }
+    checked(snapshot("manager")===base,"모듈 추가 후 관리 설치본 유지")
+    offline=true
+    await shortcut()
+    const n=requests.length
+    await manage("내 단축어")
+    checked(files.get("/cloud/Cutz Core.js")===installed&&requests.length===n,"오프라인 실행")
+    return "OK"
+  }`
+  )
+}

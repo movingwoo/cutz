@@ -1,0 +1,20 @@
+{
+  "schema": 2,
+  "channel": "dev",
+  "revision": 1,
+  "manifest": {
+    "kind": "host",
+    "id": "host",
+    "name": "Cutz",
+    "description": "설치된 모듈을 독립적으로 실행합니다.",
+    "requiredApps": [],
+    "permissions": [],
+    "networkHosts": [],
+    "version": "0.0.1",
+    "hostApi": 2,
+    "changes": "설치된 모듈을 독립적으로 실행합니다."
+  },
+  "bytes": 60315,
+  "sha256": "c19734afe81fc54e2c866cb82bfc6fa68e309043e6b62a8476a197cdbda2a7ee",
+  "hasSettings": false
+}

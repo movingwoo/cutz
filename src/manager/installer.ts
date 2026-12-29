@@ -1,108 +1,91 @@
-import type { Dictionary, InstallState, ManagerServices, ModuleInfo, Registry } from "../core/contracts.ts"
-import { catalog, refresh } from "../core/catalog.ts"
-import { ensure } from "../core/errors.ts"
-import { describeInstall, checkCompatibility, install } from "../core/installation.ts"
-import { metadata, moduleUpdate } from "../core/registry.ts"
-import { readSettings, writeSettings } from "../core/settings.ts"
-import { currentState, transaction } from "../core/state.ts"
-import { validFields } from "../core/validation.ts"
-import { form } from "./ui/forms.ts"
+import type { Admin } from "../contracts/manager.ts"
+import type { State, Verified } from "../contracts/package.ts"
+import { moduleTarget } from "../contracts/package.ts"
+import { ensure } from "../packages/errors.ts"
+import { approval, install } from "../packages/installer.ts"
+import { installed, settings } from "../packages/verify.ts"
+import { repairCandidate, restore } from "../packages/activate.ts"
+import { expectState, transaction } from "../packages/state.ts"
+import { choose, confirm, show } from "../sdk/ui/dialogs.ts"
 
-export async function approveModule(
-  p: ManagerServices,
-  state: InstallState,
-  registry: Registry,
-  item: ModuleInfo,
-  mode: "install" | "repair" | "withShortcut" = "install"
-) {
-  const { id, name, settingsFields } = item
-  checkCompatibility(p, state, item)
-  const old = state.modules[id]?.current
-  const same = old?.version === item.version && !moduleUpdate(p, registry, item, old)
-  const action = same ? "재설치" : old ? "업데이트" : "설치"
-  const notice = mode === "withShortcut" ? "\n\n모듈을 업데이트한 뒤 Apple 단축어 교체를 안내합니다." : ""
-  if (!(await p.ui.confirm(name, describeInstall(p, state, item) + notice, action))) return false
-  const settingsId = old?.settingsId ?? state.retainedSettings[id]
-  let values: Dictionary = {}
-  if (settingsId) {
+export async function approve(admin: Admin, state: State, v: Verified, repair = false) {
+  const p = admin.platform,
+    m = v.descriptor.manifest
+  const label = repair ? "재설치" : state.current ? "업데이트" : "설치"
+  let old
+  if (state.current) {
     try {
-      values = readSettings(p, id, settingsId)
+      old = installed(p, m, state.current)
     } catch {
-      /* 설정이 손상되면 새로 입력받는다. */
-    }
-    if (!old && validFields(settingsFields, values)) {
-      const use = await p.ui.choose(name, "기기에 보관한 설정이 있습니다.", ["기존 설정 사용", "새 설정 입력"])
-      if (use < 0) return
-      if (use !== 0) values = {}
+      /* 손상본은 모든 권한을 다시 확인한다. */
     }
   }
-  if (!same && settingsFields?.length) {
-    const input = await form(p, name, settingsFields, values)
-    if (!input) return
-    values = input
+  if (!(await confirm(m.name, approval(p, v, old), label))) return false
+  let reuse = false
+  if (state.retained && v.descriptor.hasSettings) {
+    const choice = await choose(m.name, "이 기기에 보관한 설정이 있습니다.", ["기존 설정 사용", "기본값 사용"])
+    if (choice < 0) return false
+    reuse = choice === 0
   }
-  await install(p, { registry, id, generation: state.generation, settings: values, repair: mode === "repair" })
-  if (mode === "withShortcut") return true
-  await p.ui.show(`${action} 완료`, `${name} · ${item.version}`)
+  let resetSettings = false
+  const saved = state.current ?? (reuse ? state.retained : undefined)
+  if (saved?.settingsId && v.descriptor.hasSettings) {
+    try {
+      settings(p, m, saved)
+    } catch {
+      if (!(await confirm(m.name, "저장한 설정을 읽을 수 없습니다. 기본값으로 계속할까요?", "기본값 사용")))
+        return false
+      resetSettings = true
+    }
+  }
+  await install(
+    p,
+    m,
+    state,
+    v,
+    m.kind === "manager" ? (work) => work() : admin.change,
+    repair,
+    reuse,
+    resetSettings,
+  )
+  await show(
+    label + " 완료",
+    m.name + " · " + m.version + (m.kind === "manager" ? "\n다음에 열면 새 Manager가 실행됩니다." : ""),
+  )
   return true
 }
-
-export async function discover(p: ManagerServices) {
-  let state = currentState(p)
-  let registry
+export async function rollback(admin: Admin, id: string, state: State) {
+  const t = moduleTarget(id)
+  ensure(state.previous)
+  const v = installed(admin.platform, t, state.previous)
+  if (await confirm("이전 버전 복원", approval(admin.platform, v) + "\n당시 설정도 복원합니다.", "복원"))
+    admin.change(() => restore(admin.platform, t, state))
+}
+export async function reinstall(admin: Admin, id: string, state: State, candidate?: Verified) {
+  ensure(state.current)
+  let v
   try {
-    registry = catalog(p, state)
+    v = repairCandidate(admin.platform, moduleTarget(id), state.current)
   } catch {
-    /* 새로고침으로 손상된 목록을 교체할 수 있다. */
+    ensure(candidate?.hash === state.current.descriptorHash && candidate)
+    v = candidate
   }
-  while (true) {
-    const available = registry?.modules.filter((m) => !state.modules[m.id]) ?? []
-    const choice = await p.ui.choose(
-      "Cutz Manager",
-      registry ? (available.length ? "" : "설치 가능한 모듈이 없습니다.") : "목록을 새로고침하세요.",
-      ["목록 새로고침", ...available.map((m) => `${m.name} · ${m.version}`)]
-    )
+  return approve(admin, state, v, true)
+}
+export async function removeModule(admin: Admin, id: string, state: State) {
+  const values = []
+  for (const label of ["설정", "데이터", "비밀값"]) {
+    const choice = await choose(label + " 처리", id, [label + " 유지", label + " 삭제"])
     if (choice < 0) return
-    if (choice === 0) {
-      registry = await refresh(p, true)
-      state = currentState(p)
-      continue
-    }
-    if (registry) await approveModule(p, state, registry, available[choice - 1])
+    values.push(choice === 1)
+  }
+  if (!(await confirm("모듈 삭제", id + "\nApple 단축어와 자동화는 단축어 앱에서 정리하세요.", "삭제", true)))
     return
-  }
-}
-
-export async function editSettings(p: ManagerServices, state: InstallState, item: ModuleInfo) {
-  const ref = state.modules[item.id].current
-  let old: Dictionary = {}
-  try {
-    old = readSettings(p, item.id, ref.settingsId)
-  } catch {
-    /* 기본값으로 복구한다. */
-  }
-  const values = await form(p, item.name, item.settingsFields, old)
-  if (!values || !(await p.ui.confirm("설정 저장", item.name, "저장"))) return
-  transaction(p, (tx) => {
-    tx.expect(state.generation)
-    const current = tx.state.modules[item.id].current
-    const verified = metadata(p, current, item.id)
-    current.settingsId = writeSettings(p, verified, values)
-    tx.commit()
-  })
-}
-
-export async function removeModule(p: ManagerServices, state: InstallState, id: string) {
-  ensure(state.modules[id], "NOT_INSTALLED")
-  const settings = await p.ui.choose("설정 처리", id, ["설정 유지", "설정 삭제"])
-  if (settings < 0) return
-  const secrets = await p.ui.choose("비밀 값 처리", id, ["비밀 값 유지", "비밀 값 삭제"])
-  if (secrets < 0) return
-  const detail = [id, settings ? "설정 삭제" : "설정 유지", secrets ? "비밀 값 삭제" : "비밀 값 유지"].join("\n")
-  if (!(await p.ui.confirm("자동화 삭제", detail, "삭제", true))) return
-  transaction(p, (tx) => {
-    tx.expect(state.generation)
-    tx.remove(id, !!settings, !!secrets)
-  })
-  await p.ui.show("삭제 완료", "단축어 앱의 자동화 탭에서 이 모듈을 호출하는 개인용 자동화도 정리하세요.")
+  const [removeSettings, removeData, removeSecrets] = values
+  admin.change(() =>
+    transaction(admin.platform, moduleTarget(id), (tx) => {
+      expectState(tx.state, state)
+      tx.remove({ removeSettings, removeData, removeSecrets })
+    }),
+  )
 }

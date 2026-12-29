@@ -59,12 +59,14 @@ class FileManager {
     return a + "/" + b
   }
   fileExists(path) {
-    return files.has(path)
+    reads.push(path)
+    return files.has(path) || [...files.keys()].some((k) => k.startsWith(path + "/"))
   }
   isFileDownloaded(path) {
     return this.fileExists(path)
   }
   read(path) {
+    reads.push(path)
     return files.get(path)
   }
   write(path, data) {
@@ -74,11 +76,12 @@ class FileManager {
     files.set(path, null)
   }
   listContents(path) {
+    reads.push(path)
     return [
       ...new Set(
         [...files.keys()]
           .filter((k) => k.startsWith(path + "/"))
-          .map((k) => k.slice(path.length + 1).split("/")[0])
+          .map((k) => k.slice(path.length + 1).split("/")[0]),
       ),
     ]
   }
@@ -103,6 +106,7 @@ class FileManager {
   }
 }
 function importModule(path) {
+  imports.push(path)
   const module = { filename: path, exports: {} }
   Function("module", files.get(path).toRawString())(module)
   return module.exports
@@ -122,10 +126,10 @@ class Alert {
     this.actions = []
   }
   addTextField(_, value) {
-    this.input = value
+    ;(this.values ??= []).push(value)
   }
-  textFieldValue() {
-    return this.input
+  textFieldValue(index) {
+    return this.values[index]
   }
   addAction(label) {
     this.actions.push(label)
@@ -138,19 +142,27 @@ class Alert {
     events.push(this.title)
     const key = menu.shift()
     if (typeof key === "string") {
-      const index = this.actions.findIndex((label) => label.startsWith(key))
-      if (index < 0) throw Error("메뉴에 없는 항목 " + key)
+      const index = this.actions.indexOf(key)
+      if (index < 0) throw Error("메뉴에 없는 항목 " + key + " / " + JSON.stringify(this.actions))
       return index
     }
     return key ?? -1
   }
   async presentAlert() {
     events.push(this.title + " " + this.message)
-    return 0
+    if (this.values) {
+      prompts.push([...this.values])
+      const answer = answers.shift()
+      if (answer === null) return -1
+      if (answer) this.values = answer
+    }
+    return decisions.shift() ?? 0
   }
 }
 class WebView {
-  async loadHTML() {}
+  async loadHTML(source) {
+    screens.push(source)
+  }
   async present() {}
   async evaluateJavaScript() {
     return "하나\n둘"
@@ -174,16 +186,24 @@ function installTable(present) {
   }
   globalThis.UITable = class {
     rows = []
-    addRow(row) { this.rows.push(row) }
-    removeAllRows() { this.rows = [] }
-    reload() { this.visible = this.rows.slice() }
+    addRow(row) {
+      this.rows.push(row)
+    }
+    removeAllRows() {
+      this.rows = []
+    }
+    reload() {
+      this.visible = this.rows.slice()
+    }
     async present() {
       this.reload()
       await present(this)
     }
     find(label, key) {
-      return this.visible.filter(row => !key || row.cells[0].title === key)
-        .flatMap(row => row.cells).find(cell => cell.button && cell.title === label)
+      return this.visible
+        .filter((row) => !key || row.cells[0].title === key)
+        .flatMap((row) => row.cells)
+        .find((cell) => cell.button && cell.title === label)
     }
     tap(label, key) {
       const cell = this.find(label, key)
@@ -195,35 +215,20 @@ function installTable(present) {
   }
 }
 
-// Scriptable에 전달한 표현식을 그대로 실행하고 화면과 사용자의 응답만 대체한다.
-function evaluateDashboard(view, source, callback, respond) {
-  const document = {
-    querySelector: () => ({ getBoundingClientRect: () => ({ height: view.zeroHeight ? 0 : 44 }) }),
-    querySelectorAll: () => [1, 2, 3, 4],
-  }
-  if (!view.window) {
-    view.window = {
-      Cutz: {
-        receive(payload, done) {
-          view.payload = payload
-          view.done = done
-        },
-        finish() {},
-      },
-    }
-  }
-  const evaluate = Function("window", "document", "completion", "requestAnimationFrame", "return " + source)
-  if (!callback) return evaluate(view.window, document)
-  return new Promise((resolve) => {
-    evaluate(view.window, document, resolve, (draw) => draw())
-    if (view.window.cutzReply?.notify) {
-      const answer = respond(view.payload)
-      if (answer != null) view.done(answer)
-    }
-  })
-}
 const Keychain = { contains: () => false }
-const textRequest = { schema: 1, op: "run", id: "test-text", input: { text: "하나\n둘" } }
+const decisions = []
+const opened = [],
+  Safari = { open: (url) => opened.push(url) }
+const screens = [],
+  answers = [],
+  prompts = [],
+  reads = [],
+  imports = []
+const root = "/library/Cutz/dev/"
+const remote = "/cloud/CutzPackages/dev/"
+const request = (id, input) => ({ schema: 2, op: "run", id, input })
+const checked = verifyCondition
+const invocations = []
 function verifyCondition(value, name) {
   if (!value) throw Error(name + " / " + JSON.stringify({ events, outputs }))
 }
@@ -234,8 +239,14 @@ async function call(value, ...actions) {
   const before = completed
   const length = outputs.length
   const initial = events.length
+  const loaded = imports.length
+  const mode = value != null ? "dictionary" : args.queryParameters?.cutz ? "url" : actions.includes("실행") ? "manual" : "manage"
   await runInline()
-  verifyCondition(menu.length === 0, "선택되지 않은 메뉴")
+  for (const path of imports.slice(loaded)) {
+    const item = path.match(/\/modules\/([^/]+)\/installs\//)
+    if (item) invocations.push({id:item[1],mode})
+  }
+  verifyCondition(menu.length === 0, "선택되지 않은 메뉴 " + JSON.stringify(menu))
   verifyCondition(completed === before + 1, "완료 횟수")
   if (value == null) {
     verifyCondition(outputs.length === length, "관리 메뉴 출력")
@@ -246,22 +257,61 @@ async function call(value, ...actions) {
   return outputs[length]
 }
 
-async function scenario(devCloud = false) {
-  verifyCondition((await call(textRequest)).error.code === "SETUP_REQUIRED", "초기 상태")
-  verifyCondition((await call("")).error.code === "INVALID_INPUT", "빈 문자열")
-  await call(undefined, ...(devCloud ? [0] : []), "자동화 찾기", "입력 시험", "내 자동화", "입력 시험", "실행")
-  verifyCondition(events.includes("입력 시험 하나\n둘"), "직접 실행")
-  let output = await call(textRequest)
-  verifyCondition(output.ok && output.data.text === "하나\n둘", "오프라인 실행")
-  await call(undefined, "자동화 찾기", "설정 시험")
-  output = await call({ schema: 1, op: "run", id: "test-value", input: { batteryPercent: 80 } })
-  verifyCondition(output.ok && output.data.notify === true, "설정 시험")
-  const file = [...files.keys()].find((k) => k.endsWith("/manager.js"))
-  files.set(file, Data.fromString("changed"))
-  verifyCondition((await call(textRequest)).error.code === "VERIFY_FAILED", "손상 파일 거부")
-  await call(null, 0)
-  verifyCondition((await call(textRequest)).ok, "동일 버전 복구")
-  await call(null, "내 자동화", "입력 시험", "삭제", "설정 삭제", "비밀 값 삭제")
-  verifyCondition((await call(textRequest)).error.code === "NOT_INSTALLED", "삭제")
-  return "OK"
+function seed(packages) {
+  for (const [path, b64] of Object.entries(packages)) files.set(remote + path, Data.fromBase64String(b64))
+}
+async function manage(...actions) {
+  args.queryParameters = {}
+  return call(undefined, ...actions)
+}
+async function direct(id, ...actions) {
+  args.queryParameters = { cutz: id }
+  return call(undefined, ...actions)
+}
+const installedFiles = (id) =>
+  [...files].filter(([name]) => name.startsWith(root + "modules/" + id + "/") && files.get(name))
+function snapshot(id) {
+  const dir = root + (id === "manager" ? "manager/" : "modules/" + id + "/")
+  return JSON.stringify(
+    [...files]
+      .filter(([path, data]) => path.startsWith(dir) && data)
+      .map(([path, data]) => [path, data.getBytes()]),
+  )
+}
+async function setup(items) {
+  await manage("둘러보기", "목록 새로고침")
+  for (const item of items) {
+    const { id, name } = item
+    checked((await call(request(id, {}))).error?.code === "NOT_INSTALLED", "승인 전 차단")
+    await manage("둘러보기", name, "설치")
+    checked(files.has(root + "modules/" + id + "/state.json"), "설치 실패 " + id)
+  }
+}
+async function isolated(id, fn) {
+  const kept = [...files].filter(
+    ([path]) =>
+      path.startsWith(root + "manager/") ||
+      path.startsWith(root + "catalog/") ||
+      path.startsWith(root + "seen/") ||
+      path.startsWith(remote),
+  )
+  for (const [path] of kept) files.delete(path)
+  files.set(root + "manager/state.lock", Data.fromString("busy"))
+  files.set(root + "manager/state.json", Data.fromString("broken"))
+  const startRead = reads.length, startImport = imports.length
+  try {
+    await fn()
+    for (const path of [...reads.slice(startRead), ...imports.slice(startImport)]) {
+      checked(
+        path === root + "modules/" + id ||
+          path === root + "logs" ||
+          path.startsWith(root + "modules/" + id + "/") ||
+          path.startsWith(root + "logs/"),
+        "금지 경로 " + path,
+      )
+    }
+  } finally {
+    files.delete(root + "manager/state.lock")
+    for (const [path, value] of kept) files.set(path, value)
+  }
 }

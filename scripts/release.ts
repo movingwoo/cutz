@@ -1,36 +1,29 @@
+import { mkdir, writeFile } from "node:fs/promises"
+import { compileBase, readJSON, writePackage, json } from "./pipeline.ts"
 import { signingKey } from "./signing.ts"
-import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises"
-import { compareRelease, inline, makeRelease, readJSON } from "./pipeline.ts"
+import { digest } from "../src/packages/crypto.ts"
+import { pathFor } from "../src/packages/format.ts"
 
 const repository = process.env.CUTZ_REPOSITORY
-const keyPath = process.env.CUTZ_SIGNING_KEY
 const pub = process.env.CUTZ_PUBLIC_KEY
-if (repository && !/^[a-zA-Z0-9-]+\/[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/.test(repository))
-  throw Error("저장소 형식은 owner/repo입니다.")
-if (!!pub !== !!repository || (keyPath && !pub))
-  throw Error("CUTZ_REPOSITORY와 CUTZ_PUBLIC_KEY가 모두 필요합니다.")
-const key = keyPath && pub ? await signingKey(keyPath, pub) : undefined
-await mkdir("dist", { recursive: true })
-const dir = await mkdtemp("dist/candidate-")
-try {
-  const registry = await makeRelease({ dir, key })
-  if (process.env.GITHUB_REF_TYPE === "tag" && process.env.GITHUB_REF_NAME !== registry.tag) {
-    throw Error("패키지 버전과 태그가 다릅니다.")
+const keyPath = process.env.CUTZ_SIGNING_KEY
+if (!pub || !repository) throw Error("CUTZ_REPOSITORY와 CUTZ_PUBLIC_KEY가 필요합니다.")
+const key = keyPath ? await signingKey(keyPath, pub) : undefined
+const release = await readJSON("release.json")
+if (
+  process.env.GITHUB_REF_TYPE === "tag" &&
+  process.env.GITHUB_REF_NAME !== "v" + (await readJSON("package.json")).version
+)
+  throw Error("패키지 버전과 태그가 다릅니다.")
+for (const kind of ["host", "manager"] as const) {
+  const product = await compileBase(kind, "release", pub, repository)
+  if (key) {
+    await writePackage("published/release", "release", key, product, release[kind].revision ?? release.revision)
+  } else {
+    const dir = "dist/release/unsigned/" + pathFor(product.manifest)
+    await mkdir(dir, { recursive: true })
+    await writeFile(dir + (kind === "host" ? "Cutz.js" : "index.js"), product.code)
+    await writeFile(dir + "candidate.json", json({ manifest: product.manifest, sha256: digest(product.code) }))
   }
-  if (process.env.CUTZ_PREVIOUS_REGISTRY)
-    compareRelease(await readJSON(process.env.CUTZ_PREVIOUS_REGISTRY), registry)
-  if (pub) {
-    const code = await inline(false, "https://github.com/" + repository, pub)
-    await writeFile(dir + "/bootstrap.js", code)
-  }
-  await rm("dist/release", { recursive: true, force: true })
-  await rename(dir, "dist/release")
-  console.log(
-    registry.tag,
-    "dist/release",
-    key ? "서명 검증 완료" : "서명 전",
-    pub ? "시작 코드 포함" : "저장소와 공개 키 미지정 · 시작 코드 제외"
-  )
-} finally {
-  await rm(dir, { recursive: true, force: true })
 }
+console.log(key ? "서명된 패키지 준비 완료" : "서명 전 후보 생성 완료")

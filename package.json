@@ -19,8 +19,11 @@
     "module:release": "node scripts/module-release.ts",
     "module:verify": "node scripts/module-release.ts --verify",
     "release": "node scripts/release.ts",
+    "dev:verify": "node scripts/dev-delivery.ts",
     "test:jsc": "node tests/javascriptcore.ts",
-    "test:web": "node tests/webkit.cjs"
+    "test:web": "node tests/webkit.cjs",
+    "baseline": "node scripts/independence.ts --capture",
+    "verify:extension": "node scripts/independence.ts"
   },
   "dependencies": {
     "@noble/curves": "2.5.2",

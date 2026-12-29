@@ -1,31 +1,33 @@
 import { watch } from "node:fs"
+import { readdir } from "node:fs/promises"
 import { buildDev } from "./build.ts"
-import { buildModules } from "./modules-dev.ts"
-import { isId } from "../src/core/validation.ts"
+import { readJSON } from "./pipeline.ts"
 
+const pending = new Set<string>()
 let timer: NodeJS.Timeout
 let queue = Promise.resolve()
-let full = false
-const pending = new Set<string>()
-function schedule(id?: string) {
-  if (id && isId(id)) pending.add(id)
-  else full = true
+async function affected(path: string) {
+  const match = /^src\/automations\/([^/]+)\//.exec(path)
+  if (match) return [match[1]]
+  const paths = await readdir("dist/dev/graphs").catch(() => [] as string[])
+  const ids = []
+  for (const file of paths.filter((f) => f.endsWith(".json"))) {
+    if ((await readJSON("dist/dev/graphs/" + file)).includes(path)) ids.push(file.slice(0, -5))
+  }
+  return ids
+}
+watch("src", { recursive: true }, (_, file) => {
+  if (!file || file.endsWith(".test.ts")) return
+  pending.add("src/" + file)
   clearTimeout(timer)
   timer = setTimeout(() => {
-    const rebuild = full
-    const ids = [...pending]
-    full = false
+    const paths = [...pending]
     pending.clear()
-    queue = queue.then(async () => {
-      if (rebuild) return buildDev()
-      for (const id of ids) await buildModules(id)
-    }).catch((error) => console.error(error))
+    queue = queue
+      .then(async () => {
+        const ids = new Set((await Promise.all(paths.map(affected))).flat())
+        for (const id of ids) await buildDev(id)
+      })
+      .catch((e) => console.error(e))
   }, 200)
-}
-for (const path of ["src", "release.json"]) {
-  watch(path, { recursive: path !== "release.json" }, (_, file) => {
-    const id = path === "src" && file ? /^automations[\\/]([^\\/]+)/.exec(file)?.[1] : undefined
-    schedule(id)
-  })
-}
-schedule()
+})

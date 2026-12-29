@@ -4,11 +4,10 @@
   "devICloudURL": "https://www.icloud.com/shortcuts/9994e7b9dae048aab46b9b0b49540639",
   "description": "전지전능한 마법의 소라고둥님이 대답해주신다",
   "version": "0.1.0",
-  "minManager": "0.1.0",
-  "api": 1,
-  "input": "text",
-  "textDefault": "마법의 소라고둥님, ",
   "permissions": [],
   "requiredApps": [],
-  "networkHosts": []
+  "networkHosts": [],
+  "kind": "module",
+  "hostApi": 2,
+  "changes": "독립 모듈 실행과 화면 없는 사전 호출을 지원합니다."
 }

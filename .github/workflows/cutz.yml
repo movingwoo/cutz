@@ -21,6 +21,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run dev:verify
       - run: npm run module:verify
         env:
           CUTZ_PUBLIC_KEY: ${{ vars.CUTZ_PUBLIC_KEY }}
@@ -29,16 +30,6 @@ jobs:
       - run: npm run test:jsc
       - run: npx playwright install webkit
       - run: npm run test:web
-      - name: Check the previous registry
-        if: github.ref_type == 'tag'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          latest=$(gh release list --json tagName,isLatest --jq '.[] | select(.isLatest) | .tagName')
-          if [ -n "$latest" ]; then
-            gh release download "$latest" --pattern registry.json --dir "$RUNNER_TEMP"
-            echo "CUTZ_PREVIOUS_REGISTRY=$RUNNER_TEMP/registry.json" >> "$GITHUB_ENV"
-          fi
       - name: Prepare the distribution files
         if: github.ref_type == 'tag'
         env:
@@ -67,4 +58,6 @@ jobs:
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/release/* --draft --verify-tag --generate-notes
+        run: |
+          tar -czf Cutz-candidate.tar.gz -C dist/release unsigned
+          gh release create "$GITHUB_REF_NAME" Cutz-candidate.tar.gz --draft --verify-tag --generate-notes

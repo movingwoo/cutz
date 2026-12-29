@@ -1,47 +1,18 @@
-Cutz Dev 0.0.1 · iPhone 및 iPad
+Cutz 개발판 0.0.1
 
-GitHub 공개 개발판 설치
-1. Scriptable을 설치하고 한 번 여세요.
-2. Shortcuts 폴더의 Cutz Manager.shortcut을 열어 동작을 검토하고 추가하세요.
-   이전 Cutz Manager 단축어가 있다면 이번에 한 번 교체하세요. 기존 Cutz Test는 그대로 두세요.
-3. 단축어 앱에서 Cutz Manager를 실행하고 Scriptable 열기와 GitHub 접근을 허용하세요.
-   처음에는 Cutz Core를 받아 저장합니다. “Manager 설치”를 누르세요.
-   기존 설치에서는 “업데이트”의 “GitHub 업데이트 확인”에서 Manager 업데이트를 승인하고 다시 여세요.
-4. 이후 Cutz Manager 단축어는 실행 전에 매번 Cutz Core를 확인하고 최신 서명본으로 갱신합니다.
-   오프라인이면 검증한 설치본을 엽니다. 모듈 단축어와 Run Script 자동화는 바로 실행됩니다.
+기존 테스트판을 쓰던 경우 처음 한 번만 기존 Cutz Core를 다른 이름으로 보관하고 Manager 단축어를 교체하세요. 구판 설정과 설치 정보는 이관하지 않습니다.
 
-이 ZIP에 담긴 로컬 빌드를 직접 시험할 때
-1. Mac에서 압축을 푼 Cutz-Dev 폴더의 터미널에서 pbcopy < standalone.js 로 코드를 복사하세요.
-   Scriptable에 “Cutz Core”로 저장하세요. 기존 파일이 있다면 먼저 다른 이름으로 보관하세요.
-   bootstrap.js와 CutzDev 폴더는 iCloud 개발용입니다.
-2. Scriptable에서 Cutz Core를 직접 실행하고 “Manager 설치”를 누르세요.
-   일반 로컬 빌드는 자동 교체용 서명이 없어 Cutz Manager 단축어에서 열리지 않습니다.
-3. 관리 화면에서 둘러보기, 내 단축어, 업데이트, 설정을 사용할 수 있습니다.
+GitHub에서 설치
+1. Scriptable을 설치하고 한 번 엽니다. GitHub main에 새 패키지가 게시된 뒤 Shortcuts/Cutz Manager.shortcut을 단축어 앱에 추가합니다.
+2. Cutz Manager를 실행하고 Scriptable과 GitHub 접근을 허용합니다. Cutz Core를 검증하고 저장한 뒤 Manager 설치를 승인합니다.
+3. 이후 Cutz Manager 단축어를 열면 새 Core를 확인합니다. 모듈과 Manager 갱신은 업데이트에서 업데이트 확인을 누릅니다.
 
-검은 화면이 뜰 때
-- 탭 화면을 닫고 Scriptable에서 Cutz Core를 다시 열면 기본 메뉴로 시작합니다.
-- Safari 주소창에 scriptable:///run/Cutz%20Core?menu=basic 을 입력해 기본 메뉴를 열 수도 있습니다.
-- standalone.js의 탭 화면을 시험하려면 Safari에서 scriptable:///run/Cutz%20Core?menu=web 을 여세요. basic.js는 기본 메뉴 전용입니다.
-  두 파일은 같은 설치 정보를 사용합니다. 기존 단축어와 설치 데이터는 그대로 두세요.
+로컬 시험용 ZIP으로 설치
+1. Shortcuts에 Cutz Manager.shortcut이 없는 로컬 빌드에만 해당합니다. CutzPackages 폴더를 Scriptable 문서에 복사합니다. iCloud 사용 시 iCloud Drive의 Scriptable 폴더입니다.
+2. CutzPackages/dev/host/Cutz.js 내용을 Scriptable에 Cutz Core로 저장합니다. 직접 열고 Manager 설치를 승인합니다. 로컬 시험용 Core는 Scriptable 문서에서만 패키지를 찾습니다.
 
-“둘러보기”에는 설치할 기능만 표시됩니다.
-GitHub 공개 테스트판은 “업데이트”에서 “GitHub 업데이트 확인”을 누르세요.
-iCloud 개발용 파일을 가져오려면 Safari에서 scriptable:///run/Cutz%20Core?menu=tools 를 열고
-“개발 모듈 가져오기” 또는 “개발 파일 가져오기”를 선택하세요.
-
-모듈이 등록된 뒤 처음 한 번
-1. Manager에서 “둘러보기”를 열고 원하는 기능의 “받기”를 누르세요.
-2. iCloud에서 열리는 단축어를 확인하고 추가하세요. 모듈별 서명본에는 이름과 ID가 들어 있습니다.
-3. Manager의 “내 단축어”에서 해당 항목을 열고 “추가 확인”을 누른 뒤 모듈 설치를 승인하세요.
-4. 단축어 앱에서 각 항목을 실행하세요. Scriptable에서 해당 모듈이 바로 열립니다.
-
-iCloud 대신 ZIP을 쓰려면 Shortcuts 폴더에서 해당 기능 이름의 .shortcut 파일을 여세요.
-이미 단축어를 추가했다면 “둘러보기”에서 “기존 단축어 연결”을 선택하세요.
-추가 대기 중에는 “추가 확인”으로 이어서 진행하거나 “추가 대기 취소” 후 다시 받으세요.
-
-설치 후
-- “업데이트”에서 변경할 기능을 선택하세요. JS만 바뀌면 기존 단축어는 유지됩니다. 단축어도 바뀐 경우에만 새 단축어를 추가하고 확인하세요.
-- 이름을 대조하려면 관리 도구에서 “Cutz 목록 확인”을 추가하고 “이름 확인”을 누르세요.
-- 모듈과 설정은 기기별입니다. Apple 단축어 삭제는 단축어 앱에서 직접 합니다.
-- 개발 버전은 0.0.1로 고정됩니다. 서로 다른 로컬 빌드의 시험 자료는 별도로 남습니다.
-
+모듈 설치와 실행
+1. 둘러보기에서 목록 새로고침을 누릅니다. 원하는 항목의 받기로 iCloud 단축어를 추가한 후 내 단축어에서 추가 확인을 누르고 JS 설치를 승인하세요.
+2. 전용 링크가 없는 모듈은 설치를 선택하고 내 단축어에서 실행합니다. .unsigned.json은 검토용 원본이므로 단축어 앱으로 가져올 수 없습니다.
+3. 직접 단축어를 만들려면 URL과 URL 열기 동작을 사용하세요. 주소는 scriptable:///run/Cutz%20Core?cutz=모듈ID 형식입니다.
+4. 개인용 자동화는 Run Script에 숫자 schema 2, op run, id, input이 담긴 사전을 전달합니다. 설치 승인과 설정은 기기별로 관리합니다.

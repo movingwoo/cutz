@@ -1,0 +1,17 @@
+module.exports = async ({ page, load, run, assert, preview }) => {
+  const html = await run('answers.push(["질문"]);await direct("magic-conch");return screens.at(-1)')
+  await load(html)
+  const image = page.locator("#result img")
+  await image.waitFor()
+  await page.waitForTimeout(1300)
+  const answer = await image.getAttribute("alt")
+  assert.ok(["아니.", "안돼.", "그래.", "응."].includes(answer))
+  await preview("magic-conch", html)
+  await load(html.replace(/"jpeg":"[^"]+"/, '"jpeg":"bad"'))
+  await page.getByText(answer, { exact: true }).waitFor()
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await load(html)
+  await image.waitFor()
+  assert.equal(await page.locator("figure").evaluate((node) => getComputedStyle(node, "::after").content), "none")
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+}

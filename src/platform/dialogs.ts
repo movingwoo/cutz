@@ -22,33 +22,44 @@ const textResult: QuantitySelection["show"] = async (title, message, image) => {
 
 // 같은 선택의 결과만 한 창에서 교체한다. 창을 닫으면 대기 중인 반복 요청도 끝난다.
 function resultDialog(): QuantitySelection["show"] {
-  let page: { view: WebView; end: Promise<void> } | undefined
+  let view: WebView | undefined
+  let end: Promise<void> | undefined
+  let round = 0
   let closed = false
   let textOnly = typeof WebView === "undefined"
   return async (title, message, image) => {
     if (closed) return
-    if (textOnly) return textResult(title, message, image)
+    if (textOnly || (!view && !image)) return textResult(title, message, image)
     try {
-      if (!page) {
-        if (!image) return textResult(title, message)
-        const view = new WebView()
-        await duringStartup(() => view.loadHTML(imagePage(title, message, image)))
-        const end = view.present(false).then(() => { closed = true })
-        page = { view, end }
-      } else {
-        const update = "showResult(" + JSON.stringify({ message, image }) + ")"
-        await Promise.race([page.view.evaluateJavaScript(update, false), page.end])
+      const page = view ??= new WebView()
+      let repeat: Promise<"repeat"> | undefined
+      let url: string | undefined
+      if (image?.repeat) {
+        // 첫 화면을 그리는 동안 evaluateJavaScript를 호출하지 않는다. 내부 링크는 창 밖으로 보내지 않는다.
+        url = "cutz-result://repeat/" + ++round
+        repeat = new Promise(resolve => {
+          page.shouldAllowRequest = request => {
+            if (!request.url.startsWith("cutz-result:")) return true
+            if (!closed && request.url === url) resolve("repeat")
+            return false
+          }
+        })
       }
-      const { view, end } = page
-      if (image?.repeat && !closed) {
-        const action = await Promise.race([end, view.evaluateJavaScript("void window.nextResult.then(completion)", true)])
-        if (!closed && action === "repeat") return "repeat"
+      const load = duringStartup(() => page.loadHTML(imagePage(title, message, image, url)))
+      if (end) await Promise.race([load, end])
+      else {
+        await load
+        end = page.present(false).then(() => { closed = true })
+      }
+      if (repeat && !closed) {
+        const action = await Promise.race([end, repeat])
+        if (!closed && action === "repeat") return action
       }
       // 단독 수량 선택기를 포함해 반복 요청이 없는 결과를 표시한 뒤에는 Scriptable의 닫기만 기다린다.
       await end
     } catch {
       // 이미 뽑은 결과를 기본 창에 한 번만 표시한다.
-      await page?.end.catch(() => {})
+      await end?.catch(() => {})
       if (closed) return
       textOnly = true
       return textResult(title, message, image)

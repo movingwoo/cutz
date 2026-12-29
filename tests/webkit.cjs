@@ -241,7 +241,11 @@ fs.mkdirSync(dir, { recursive: true })
       await page.setViewportSize({ width: 390, height: 780 })
       await page.context().setOffline(true)
       await page.emulateMedia({ reducedMotion: "no-preference" })
-      let dismiss, screens = 0
+      let dismiss, screens = 0, allowRequest
+      const taps = []
+      await page.exposeFunction("resultRequest", url => {
+        taps.push([url, allowRequest({ url })])
+      })
       const session = vm.runInNewContext(mock + `
         async function runInline(){${read("dist/dev/standalone.js")}}
         const Safari={}, DocumentPicker={}
@@ -251,10 +255,10 @@ fs.mkdirSync(dir, { recursive: true })
         })
         WebView.prototype.loadHTML=async function(html) {
           verifyCondition(!html.includes("showQuantities("), "단독 실행은 결과만 WebView에 표시")
-          await load(html)
+          await load(html,this.shouldAllowRequest)
         }
         WebView.prototype.present=show
-        WebView.prototype.evaluateJavaScript=evaluate
+        WebView.prototype.evaluateJavaScript=()=>{throw Error("결과 창에서 응답 대기 금지")}
         ;(async()=>{
           await call(undefined,"둘러보기","Cutz 주사위 굴리기","기존 단축어 연결")
           let draws=0
@@ -264,7 +268,19 @@ fs.mkdirSync(dir, { recursive: true })
           verifyCondition(draws===9 && !events.some(e=>e.includes(" = ")),"세 번의 굴리기와 중복 표시 방지")
         })()`, {
         decodeBase64: (value) => Array.from(Buffer.from(value, "base64")),
-        load, evaluate,
+        async load(html, allow) {
+          allowRequest = allow
+          await page.goto("about:blank")
+          // 첫 문서를 붙일 때 프레임 알림이 멈춰도 이미지와 버튼이 나타나야 한다.
+          if (!screens) await page.evaluate(() => { window.requestAnimationFrame = () => 0 })
+          await load(html)
+          // Scriptable이 탐색 전에 받는 링크를 실제 버튼 클릭에서 가로챈다.
+          await page.evaluate(() => document.addEventListener("click", event => {
+            if (!(event.target instanceof HTMLAnchorElement)) return
+            event.preventDefault()
+            window.resultRequest(event.target.href)
+          }, true))
+        },
         show: () => new Promise(resolve => { screens++; dismiss = resolve }),
       })
       const result = page.getByRole("img", { name: "3 + 5 + 20 = 28", exact: true })
@@ -287,6 +303,7 @@ fs.mkdirSync(dir, { recursive: true })
       await page.getByRole("img", { name: "6 + 6 + 20 = 32", exact: true }).waitFor()
       assert.equal(await page.locator("img").count(), 1)
       assert.equal(screens, 1)
+      assert.deepEqual(taps, [["cutz-result://repeat/1", false], ["cutz-result://repeat/2", false]])
       dismiss()
       await session
 

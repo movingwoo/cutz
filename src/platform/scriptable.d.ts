@@ -52,6 +52,7 @@ declare class UITableCell {
   centerAligned(): void
 }
 declare class WebView {
+  shouldAllowRequest: (request: { url: string }) => boolean
   loadHTML(source: string): Promise<void>
   present(fullscreen?: boolean): Promise<void>
   evaluateJavaScript(script: string, useCallback: boolean): Promise<unknown>

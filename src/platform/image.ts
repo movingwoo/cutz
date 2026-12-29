@@ -58,6 +58,10 @@ function showResultImage(host,image,message,repeat){
   img.alt=message
   img.onerror=fail
   img.onload=async()=>{
+    // 창이 붙기 전에 이미지가 준비되면 WebKit에서 다음 프레임 알림이 멈출 수 있다.
+    // 이때도 불러온 그림을 표시한다. 먼저 완료한 경로만 결과를 공개한다.
+    if(reduced)return reveal()
+    setTimeout(reveal,200)
     try{
       if(img.decode)await img.decode()
       // WebView를 열기 전에 이미지가 준비돼도 첫 화면에서 연출을 시작한다.
@@ -73,8 +77,9 @@ function showResultImage(host,image,message,repeat){
 }
 `
 
-export function imagePage(title: string, message: string, image: ResultImage) {
-  const payload = JSON.stringify({ title, message, image }).replace(/</g, "\\u003c")
+export function imagePage(title: string, message: string, image?: ResultImage, repeatURL?: string) {
+  const payload = JSON.stringify({ title, message, image, repeatURL }).replace(/</g, "\\u003c")
+  const text = message.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
   return `<!doctype html><html lang="ko"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -87,23 +92,21 @@ body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center
 main{width:min(100%,460px);min-width:0;text-align:center}
 h1{font-size:clamp(23px,6vw,30px);letter-spacing:-.045em;margin:0 0 22px}
 #result{box-shadow:0 12px 34px #05152555}
-</style></head><body><main>${image.hideTitle ? "" : "<h1></h1>"}<div id="result"></div></main>
+</style></head><body><main>${image?.hideTitle ? "" : "<h1></h1>"}<div id="result">${text}</div></main>
 <script>${imageRenderer}
 const data=${payload}
-if(data.image.hideTitle)document.querySelector("main").setAttribute("aria-label",data.title)
+if(data.image?.hideTitle)document.querySelector("main").setAttribute("aria-label",data.title)
 else document.querySelector("h1").textContent=data.title
-function showResult({image,message}){
-  const host=document.getElementById("result")
-  if(!image){
-    host.shadowRoot.replaceChildren(message)
-    return
-  }
-  // 사용자가 응답 연결보다 먼저 눌러도 이번 결과의 선택을 한 번만 전달한다.
-  if(!image.repeat)return showResultImage(host,image,message)
-  window.nextResult=new Promise(resolve=>{
-    showResultImage(host,image,message,()=>resolve("repeat"))
-  })
+const host=document.getElementById("result")
+if(data.repeatURL){
+  // 사용자가 응답 연결보다 먼저 눌러도 이번 결과의 선택을 한 번만 전달하도록 링크를 먼저 준비한다.
+  const link=document.createElement("a")
+  link.hidden=true
+  link.href=data.repeatURL
+  host.after(link)
+  showResultImage(host,data.image,data.message,()=>link.click())
+}else if(data.image){
+  showResultImage(host,data.image,data.message)
 }
-showResult(data)
 </script></body></html>`
 }

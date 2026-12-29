@@ -46,30 +46,34 @@ async function diceScenario(url) {
     check(table.dismissed, "굴리기만 표 닫기")
     submit.onTap()
   })
+  function clickOrClose(view) {
+    check(![...files.keys()].some(key => key.endsWith("/state.lock")), "다시 굴리기 대기 중 잠금")
+    if (!view.shouldAllowRequest || mode !== "repeat" || updates.length === 2) return view.close()
+    const url = "cutz-result://repeat/" + (updates.length + 1)
+    check(view.shouldAllowRequest({ url: "about:blank" }), "결과 문서 허용")
+    check(!view.shouldAllowRequest({ url }) && !view.shouldAllowRequest({ url }), "연속 탭 차단")
+  }
   WebView.prototype.loadHTML = async function(source) {
     if (source.includes("showQuantities(")) {
       webInputs++
       throw Error("비어 있는 선택 화면")
+    }
+    if (this.close) {
+      updates.push(source)
+      clickOrClose(this)
+      return
     }
     check(source.includes(equation) && source.includes("d20 · 20") && source.includes("다시 굴리기"), "표시할 결과")
     if (mode === "result") throw Error("결과 전송 실패")
   }
   WebView.prototype.present = function() {
     shown++
-    return new Promise(resolve => { this.close = resolve })
+    const end = new Promise(resolve => { this.close = resolve })
+    clickOrClose(this)
+    return end
   }
-  WebView.prototype.evaluateJavaScript = async function(source, callback) {
-    if (!this.close) {
-      webInputs++
-      throw Error("단독 입력은 WebView의 응답에 의존하지 않음")
-    }
-    if (!callback) {
-      updates.push(source)
-      return
-    }
-    check(![...files.keys()].some(key => key.endsWith("/state.lock")), "다시 굴리기 대기 중 잠금")
-    if (mode === "repeat" && updates.length < 2) return "repeat"
-    this.close()
+  WebView.prototype.evaluateJavaScript = async function() {
+    webInputs++
     return new Promise(() => {})
   }
   args.queryParameters = { cutz: id }
@@ -77,6 +81,7 @@ async function diceScenario(url) {
   check(limitsChecked && opened === 1 && !draws && !shown, "수량 제한 확인 후 취소 시 미실행")
   mode = "repeat"
   await call(undefined)
+  check(!webInputs, "첫 표시와 반복 중 WebView의 자바스크립트 응답을 기다리지 않음")
   check(draws === 9 && opened === 2 && shown === 1 && updates.length === 2, "선택과 창은 한 번, 굴리기는 세 번")
   check(updates[0].includes("1 + 1 + 1 = 3") && updates[1].includes("6 + 6 + 20 = 32"), "같은 구성으로 새 결과 표시")
   mode = "ok"

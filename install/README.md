@@ -71,12 +71,12 @@ Manager의 **실행**은 설치된 모듈을 ID로 직접 실행합니다. 단�
 const local = FileManager.local()
 const fm = local.isFileStoredIniCloud(module.filename) ? FileManager.iCloud() : local
 const path = fm.joinPath(fm.documentsDirectory(), "Cutz Core.js")
-const blob = "a41d445a34dc60a729bc66af13fcb1d723e0dad6"
+const blob = "4922638957d1324f71930713eeb6ae1556ffe378"
 const req = new Request("https://api.github.com/repos/movingwoo/cutz/git/blobs/" + blob)
 req.headers = { Accept: "application/vnd.github.raw+json" }
 req.onRedirect = () => null
 const data = await req.load()
-if (req.response.statusCode !== 200 || data.getBytes().length !== 727320)
+if (req.response.statusCode !== 200 || data.getBytes().length !== 728078)
   throw Error("Cutz Core를 받지 못했습니다.")
 if (fm.fileExists(path)) throw Error("Cutz Core가 이미 있습니다.")
 fm.write(path, data)

@@ -56,6 +56,15 @@ test("삭제 기록 손상으로 격리한 상태가 가리키는 JS와 설정�
   assert.equal(d.state().current?.installId, active.installId)
 })
 
+test("격리한 상태 사본을 읽을 수 없으면 오래된 설치본도 정리하지 않는다", () => {
+  const d = device()
+  for (const revision of [1, 2, 3, 4]) d.install(fixture(sample, revision))
+  d.files.set(root + "recovery/" + d.p.uuid() + "/state.previous.json", bytes("broken"))
+  const before = d.snapshot(root)
+  assert.throws(() => prune(d.p, sample), { code: "VERIFY_FAILED" })
+  assert.deepEqual(d.snapshot(root), before)
+})
+
 for (const name of ["descriptor.json", "descriptor.sig", "index.js"]) {
   test("손상 시 import 전 중단 · " + name, async () => {
     const d = device(),

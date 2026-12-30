@@ -52,7 +52,9 @@ Core만 변경했다면 `env -u CUTZ_SYNC_DIR npm run build -- host --github`, M
 | --- | --- |
 | `state.json`의 `current`와 `previous` | 현재 설치본과 사용자가 복원할 수 있는 직전 정상 설치본이다. 각 참조는 JS와 당시 설정을 함께 가리킨다. |
 | `state.previous.json`과 `.swap` | 상태 기록이나 [파일 교체](../src/platform/storage.ts)가 중단됐을 때 검증할 사본이다. |
+| `recovery/<UUID>/` | 손상된 상태를 초기화하기 전에 보관한 사본이다. 설치 상태 점검에서는 이 사본이 가리키는 설치본과 설정도 보존한다. |
 | `delete.pending.json` | 삭제가 확정되면 실행을 차단한다. 다음 관리 작업에서 선택한 정리를 마친 뒤 기록을 지운다. |
+| `catalog/signed.json` | Manager 1.1.0의 통합 목록과 로컬 항목이다. 1.0.0으로 오프라인 복원할 때 쓸 기존 `catalog/modules.json` 배열은 그대로 둔다. |
 | `seen/<종류>/<id>/` | 검증한 최고 발행 기록이다. 오프라인에서 이전 버전을 복원해도 이 기록은 유지한다. |
 | `shortcuts/<id>.json` | Apple 단축어의 추가 대기·확인 기록이다. 모듈 설치 상태와 분리해 단축어만 갱신할 수 있다. |
 

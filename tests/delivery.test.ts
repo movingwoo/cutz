@@ -11,6 +11,7 @@ import { github, distributionScenario } from "./delivery-bundle.ts"
 import { assetPath, readJSON, readPackage, trust } from "../scripts/pipeline.ts"
 import { githubRepository } from "../src/host/installer.ts"
 import { MANAGER } from "../src/contracts/package.ts"
+import { pathFor } from "../src/packages/format.ts"
 import { sample, other } from "./fixtures/modules.ts"
 import { fixture, key, pub } from "./support.ts"
 import { harness, exportedFiles } from "./bundle.ts"
@@ -21,13 +22,66 @@ test("서명한 Manager의 설치 코드로 게시용 Core 설치, iCloud 받기
 })
 
 function filesFor(f: ReturnType<typeof fixture>) {
-  const root = "modules/" + f.t.id + "/"
+  const root = pathFor(f.t)
   return {
     [root + "descriptor.json"]: Buffer.from(f.candidate.bytes).toString("base64"),
     [root + "descriptor.sig"]: Buffer.from(f.candidate.signature).toString("base64"),
     [assetPath(f.candidate.descriptor)]: Buffer.from(f.code).toString("base64"),
   }
 }
+test("업데이트 확인 직후 최신 상태나 새 목록을 표시하고 모두 업데이트의 승인과 종료를 유지한다", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "cutz-updates-"))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  await buildTarget("host", key, dir)
+  const { descriptor } = await buildTarget("manager", key, dir)
+  const nextManager = fixture(MANAGER, descriptor.revision + 1, undefined, descriptor.manifest)
+  const first = fixture(sample)
+  const source =
+    (await harness(dir)) +
+    `
+  ;(async()=>{
+    seed(initial)
+    await setup([item])
+    const before=snapshot(item.id), manager=snapshot("manager")
+    const sheets=[]
+    const sheet=Alert.prototype.presentSheet
+    Alert.prototype.presentSheet=function(){
+      sheets.push(this.actions)
+      return sheet.call(this)
+    }
+    await manage("업데이트","업데이트 확인")
+    checked(events.at(-2)==="업데이트 최신 버전입니다.","업데이트 없음")
+    const lock=root+"modules/"+item.id+"/state.lock"
+    files.set(lock,Data.fromString("busy"))
+    await manage("업데이트","업데이트 확인")
+    checked(events.at(-2).includes("설치 상태를 확인할 수 없습니다"),"상태 미확인 시 최신으로 표시하지 않음")
+    files.delete(lock)
+    const signature=remote+"manager/descriptor.sig"
+    files.set(signature,Data.fromBytes([]))
+    await manage("업데이트","업데이트 확인")
+    checked(events.at(-2).startsWith("업데이트 확인 실패"),"Manager 서명 오류 구분")
+    seed(patch)
+    const start=events.length
+    await manage("업데이트","업데이트 확인")
+    checked(events.slice(start).join("|")==="Cutz Manager|업데이트|업데이트|Cutz Manager","안내창 없이 결과를 표시하고 취소")
+    checked(sheets.at(-2).join("|")==="모두 업데이트|"+item.name+" 업데이트|Manager 업데이트","갱신된 목록만 표시")
+    decisions.push(-1)
+    await manage("업데이트","업데이트 확인","모두 업데이트")
+    checked(snapshot(item.id)===before && snapshot("manager")===manager,"첫 승인 거절 시 전체 중단")
+    await manage("업데이트","업데이트 확인","모두 업데이트")
+    checked(snapshot(item.id)!==before && snapshot("manager")!==manager,"모듈과 Manager 갱신")
+    checked(events.at(-1).startsWith("업데이트 완료 "),"Manager 교체 후 기존 메뉴 종료")
+    return true
+  })()`
+  assert.ok(
+    await runInNewContext(source, {
+      decodeBase64: dec,
+      initial: { ...(await exportedFiles(dir, [])), ...filesFor(first) },
+      item: first.candidate.descriptor.manifest,
+      patch: { ...filesFor(fixture(sample, 2)), ...filesFor(nextManager) },
+    }),
+  )
+})
 test("GitHub 설치 후 iCloud 동기화 한 건만 승인하고 복원한다. 같은 번호의 다른 서명본은 거부한다", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "cutz-cloud-"))
   t.after(() => rm(dir, { recursive: true, force: true }))
@@ -65,6 +119,10 @@ test("GitHub 설치 후 iCloud 동기화 한 건만 승인하고 복원한다. �
     checked(events.some(e=>e.startsWith("작업을 완료하지 못했습니다")),"같은 발행 번호 충돌")
     checked(cache===files.get(root+"catalog/modules.json").toRawString(),"서명된 캐시 보존")
     offline=true
+    const start=events.length
+    await manage("업데이트","업데이트 확인")
+    const failure=events.slice(start)
+    checked(failure.some(e=>e.startsWith("업데이트 확인 실패"))&&!failure.some(e=>e.includes("최신 버전입니다.")),"조회 실패 구분")
     await manage("단축어",name+" · 연동","이전 버전 복원")
     checked(ref().installId===installed && snapshot("manager")===mgr && snapshot(items[1].id)===second,"기존 설치본 유지")
     checked((await call(request(id,{}))).ok,"오프라인 사전")
@@ -72,9 +130,12 @@ test("GitHub 설치 후 iCloud 동기화 한 건만 승인하고 복원한다. �
     seed(patch)
     sha="4".repeat(40)
     Object.assign(payload,upstream)
-    await manage("업데이트","업데이트 확인")
-    checked(ref().installId===installed && assets()===count,"서명 확인 시 JS 다운로드 금지")
-    await manage("업데이트",name+" 업데이트")
+    const commits=()=>requests.filter(u=>u.endsWith("/commits/main")).length
+    const checks=commits()
+    decisions.push(-1)
+    await manage("업데이트","업데이트 확인",name+" 업데이트")
+    checked(ref().installId===installed && assets()===count && commits()===checks+1,"한 번 조회하고 승인 전 JS 다운로드 금지")
+    await manage("업데이트","업데이트 확인",name+" 업데이트")
     checked(ref().sha256===upstreamHash && assets()===count+1 && opened.length===0,"GitHub에서 새 JS만 받기")
     checked(snapshot("manager")===mgr && snapshot(items[1].id)===second,"다른 설치본 보존")
     return true

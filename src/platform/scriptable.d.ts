@@ -42,6 +42,8 @@ declare class UITable {
   present(fullscreen?: boolean): Promise<void>
 }
 declare class UITableRow {
+  dismissOnSelect: boolean
+  onSelect: () => void
   height: number
   addText(title: string, subtitle?: string): UITableCell
   addButton(title: string): UITableCell

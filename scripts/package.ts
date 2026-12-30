@@ -5,7 +5,7 @@ import { buildPackages, localSigningKey } from "./build.ts"
 import { localDir, publicBase64, assetPath, ids, readPackage, trust } from "./pipeline.ts"
 import { MANAGER, moduleTarget, type Target } from "../src/contracts/package.ts"
 import { pathFor } from "../src/packages/format.ts"
-import { githubDir, verifyPublished } from "./delivery.ts"
+import { githubDir, listingFile, verifyPublished } from "./delivery.ts"
 import { managerShortcut, signedManager } from "./shortcuts.ts"
 import { digest } from "../src/packages/crypto.ts"
 
@@ -32,6 +32,8 @@ for (const t of targets) {
   for (const path of [pathFor(t) + "descriptor.json", pathFor(t) + "descriptor.sig", assetPath(d)])
     files["CutzPackages/" + path] = await readFile(join(source, path))
   if (t.kind === "module") {
+    const listing = await listingFile(source, t, p)
+    if (listing) files["CutzPackages/" + pathFor(t) + "listing.json"] = listing
     const name = "Shortcuts/" + d.manifest.name + (d.shortcut ? ".shortcut" : ".unsigned.json")
     files[name] = await readFile("dist/" + name)
     if (d.shortcut && digest(files[name]) !== d.shortcut.sha256)

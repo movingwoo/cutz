@@ -26,7 +26,7 @@ npm run verify
 
 Core만 변경했다면 `env -u CUTZ_SYNC_DIR npm run build -- host --github`, Manager만 변경했다면 `env -u CUTZ_SYNC_DIR npm run build -- manager --github`를 사용한다. 각각 해당 패키지만 준비한다. 이미 게시한 JS는 재설치와 복구에 필요하므로 유지한다.
 
-각 대상의 `descriptor.json`과 `descriptor.sig`, 해당 JS를 한 커밋에 담는다. Core는 `host/Cutz.js`, Manager와 모듈은 `assets/<sha256>.js`를 쓴다. 실행 파일을 바꾸지 않은 대상은 기존 발행 번호를 유지한다. 단축어 링크만 변경할 수 있다.
+각 대상의 `descriptor.json`과 `descriptor.sig`, 해당 JS를 한 커밋에 담는다. 모듈에는 서명된 `listing.json`도 포함한다. 검색 정보만 변경한 경우 이 파일만 배포하고 기기에서 **목록 새로고침**을 누르면 된다. Core는 `host/Cutz.js`, Manager와 모듈은 `assets/<sha256>.js`를 쓴다. 실행 파일을 바꾸지 않은 대상은 기존 발행 번호를 유지한다. 단축어 링크만 변경할 수 있다.
 
 ## 기기에서 확인하기
 

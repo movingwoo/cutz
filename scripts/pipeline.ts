@@ -1,3 +1,4 @@
+import { listingText, verifyListing, type Listing } from "../src/manager/listing.ts"
 import { realpathSync } from "node:fs"
 import { build } from "esbuild"
 import { createPublicKey, generateKeyPairSync, sign, verify as nodeVerify, type KeyObject } from "node:crypto"
@@ -46,6 +47,7 @@ export type Product = {
   manifest: Manifest
   hasSettings: boolean
   shortcut?: Descriptor["shortcut"]
+  listing?: Listing
   inputs: string[]
 }
 export function inspectCode(code: Uint8Array) {
@@ -108,7 +110,10 @@ async function bundle(t: Target, entry: string, root: string, defaultTitle?: str
 export async function compileModule(id: string, root = "src/automations"): Promise<Product> {
   if (!isId(id)) throw Error("유효한 모듈 ID가 필요합니다.")
   const dir = join(root, id)
-  const { iCloudURL, shortcutVersion = "0.1.0", ...m } = await readJSON(join(dir, "manifest.json"))
+  const { iCloudURL, shortcutVersion = "0.1.0", category = "기타", tags = [], ...m } =
+    await readJSON(join(dir, "manifest.json"))
+  const listing = { category, tags }
+  listingText(id, listing)
   validateManifest(m)
   validateModuleName(m.name)
   if (m.kind !== "module" || m.id !== id) throw Error("모듈 ID 확인 필요 · " + id)
@@ -144,7 +149,7 @@ export async function compileModule(id: string, root = "src/automations"): Promi
   }
   const hasSettings = typeof spec.settings === "function"
   checkExports(inspectCode(result.code), { manifest: m, hasSettings })
-  return { ...result, manifest: m, hasSettings, shortcut }
+  return { ...result, manifest: m, hasSettings, shortcut, listing }
 }
 
 export async function compileBase(
@@ -206,6 +211,28 @@ export async function readPackage(dir: string, t: Target, p: Trust) {
 export const assetPath = (d: Descriptor) =>
   d.manifest.kind === "host" ? "host/Cutz.js" : "assets/" + d.sha256 + ".js"
 export async function writePackage(dir: string, key: KeyObject, product: Product) {
+  const { listing, manifest } = product
+  const result = await writeArtifact(dir, key, product)
+  if (manifest.kind === "module" && listing) {
+    const { id } = manifest
+    const signature = signedBytes(Buffer.from(listingText(id, listing)), key)
+    const signed = { id, ...listing, signature: Array.from(signature) }
+    verifyListing(trust(publicBase64(key)), id, signed)
+    const file = join(dir, pathFor(manifest), "listing.json")
+    const data = JSON.stringify(signed) + "\n"
+    if ((await readFile(file, "utf8").catch(() => "")) !== data) {
+      const temp = await mkdtemp(join(dir, ".listing-"))
+      try {
+        await writeFile(join(temp, "listing.json"), data)
+        await rename(join(temp, "listing.json"), file)
+      } finally {
+        await rm(temp, { recursive: true, force: true })
+      }
+    }
+  }
+  return result
+}
+async function writeArtifact(dir: string, key: KeyObject, product: Product) {
   const { code, manifest, hasSettings, shortcut } = product
   const p = trust(publicBase64(key))
   const base = join(dir, pathFor(manifest))

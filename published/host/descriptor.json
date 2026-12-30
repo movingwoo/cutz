@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "revision": 1,
+  "revision": 2,
   "manifest": {
     "kind": "host",
     "id": "host",
@@ -9,7 +9,7 @@
     "requiredApps": [],
     "permissions": [],
     "networkHosts": [],
-    "version": "0.0.1",
+    "version": "1.0.0",
     "hostApi": 2,
     "changes": "설치된 모듈을 독립적으로 실행합니다."
   },

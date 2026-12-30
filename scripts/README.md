@@ -6,6 +6,8 @@
 
 `npm run create -- my-module`로 새 ID의 폴더를 만든다. `manifest.json`의 이름은 `Cutz `로 한 번만 시작한다. ID를 바꾸지 않는다. `index.ts`의 기본 내보내기는 `defineModule`로 선언한다. `validate`는 입력 사전을 정규화하고 `run`은 JSON 사전을 반환한다. 난수는 `context.random()`으로만 얻는다. `ui.ts`가 입력과 결과, 취소, 반복을 담당한다. `interactive`를 생략하려면 빈 사전을 허용해야 한다.
 
+검색에 쓰는 `category`는 분류 하나, `tags`는 검색어 배열이다. 예를 들어 `"category": "게임", "tags": ["랜덤", "추첨"]`으로 지정한다. 각 항목은 1~40자이고 태그는 중복 없이 최대 32개다. 생략하면 분류는 기타, 태그는 빈 배열이 된다. 빌드 시 실행 설명과 별개로 서명한 `modules/<id>/listing.json`을 생성한다. 분류나 태그만 바뀌면 기존 모듈의 발행 번호와 단축어는 유지된다.
+
 실행 코드는 해당 폴더와 SDK만 포함한다. `index.test.ts`와 한국어 `README.md`를 함께 작성한다. 모의 기기와 WebKit 시험을 추가하려면 폴더에 각각 `scenario.js`, `web.cjs`를 둔다. 시험 실행기는 폴더를 자동 탐색한다.
 
 ```sh
@@ -33,7 +35,7 @@ npm run test:web
 
 ## iCloud 동기화
 
-명시적으로 동기화를 승인한 경우에만 `CUTZ_SYNC_DIR`을 Mac의 Scriptable 문서 폴더로 지정한다. 예를 들어 `CUTZ_SYNC_DIR="/path/to/Scriptable" npm run modules -- "$id"`로 선택한 모듈의 JS와 설명·서명만 `CutzPackages/`에 복사한다. `npm run watch` 감시도 이 설정을 따른다. 기기 스크립트와 개인 키는 복사하지 않는다. 같은 서명 키를 사용한 설치본에서 **업데이트 확인**을 누르고 내용을 확인한 뒤 승인한다. 기기별 설치 상태와 설정은 동기화하지 않는다.
+명시적으로 동기화를 승인한 경우에만 `CUTZ_SYNC_DIR`을 Mac의 Scriptable 문서 폴더로 지정한다. 예를 들어 `CUTZ_SYNC_DIR="/path/to/Scriptable" npm run modules -- "$id"`로 선택한 모듈의 JS, 설명·서명, 검색 정보만 `CutzPackages/`에 복사한다. `npm run watch` 감시도 이 설정을 따른다. 기기 스크립트와 개인 키는 복사하지 않는다. 같은 서명 키를 사용한 설치본에서 **업데이트 확인**을 누르고 내용을 확인한 뒤 승인한다. 기기별 설치 상태와 설정은 동기화하지 않는다.
 
 ## 독립성 검증
 

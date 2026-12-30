@@ -16,6 +16,8 @@ const files = {
     id,
     name,
     description: id,
+    category: "기타",
+    tags: [],
     version: "0.0.1",
     hostApi: 2,
     requiredApps: [],

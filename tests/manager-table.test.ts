@@ -1,0 +1,220 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { runInNewContext } from "node:vm"
+import { buildTarget } from "../scripts/build.ts"
+import { assetPath, signedBytes, trust, writePackage } from "../scripts/pipeline.ts"
+import { deliverPackage, listingFile } from "../scripts/delivery.ts"
+import { moduleTarget, MANAGER } from "../src/contracts/package.ts"
+import type { Admin } from "../src/contracts/manager.ts"
+import { listingText, verifyListing } from "../src/manager/listing.ts"
+import { Library } from "../src/manager/ui/library.ts"
+import { defaults, filtered } from "../src/manager/ui/filter.ts"
+import { remember } from "../src/packages/activate.ts"
+import { transaction } from "../src/packages/state.ts"
+import { putJson } from "../src/packages/io.ts"
+import { device, fixture, key, pub } from "./support.ts"
+import { sample, other } from "./fixtures/modules.ts"
+import { exportedFiles, harness } from "./bundle.ts"
+
+function listing(id: string, category: string, tags: string[]) {
+  const signature = Array.from(signedBytes(Buffer.from(listingText(id, { category, tags })), key))
+  return { id, category, tags, signature }
+}
+
+test("검색 분류를 별도로 서명하며 태그만 바뀌면 실행 파일과 발행 번호를 유지한다", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "cutz-listing-"))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const target = join(dir, "cloud")
+  const source = fixture()
+  const descriptor = source.candidate.descriptor
+  const product = {
+    ...descriptor, code: source.code, inputs: [],
+    listing: { category: "게임", tags: ["랜덤"] },
+  }
+  const p = trust(pub)
+  const v1 = await writePackage(dir, key, product)
+  await deliverPackage(dir, target, sample, p)
+  product.listing.tags.push("추첨")
+  const v2 = await writePackage(dir, key, product)
+  assert.equal(v1.hash, v2.hash)
+  await deliverPackage(dir, target, sample, p)
+  const raw = JSON.parse((await listingFile(target, sample, p))!.toString())
+  assert.deepEqual(raw.tags, ["랜덤", "추첨"])
+  assert.throws(() => verifyListing(p, other.id, raw))
+  assert.throws(() => verifyListing(p, sample.id, { ...raw, tags: ["변조"] }))
+  assert.throws(() => listingText(sample.id, { category: "", tags: [] }))
+})
+
+test("모듈 100개 중 30개 연동. 검색·분류·상태·정렬에는 파일 접근이 없고 변경한 한 건만 다시 읽는다", () => {
+  const d = device(), session = d.install(fixture(MANAGER))
+  const admin = { platform: d.p, session, change: <T>(work: () => T) => work() } as Admin
+  const cache = []
+  for (let n = 0; n < 100; n++) {
+    const target = moduleTarget("test-" + n)
+    const item = fixture(target, 1, undefined, {
+      name: n === 0 ? "Cutz 큰 주사위" : "Cutz 항목 " + n,
+      description: n === 0 ? "운 시험" : "예시",
+    })
+    if (n < 30) d.install(item)
+    else transaction(d.p, target, () => remember(d.p, target, item.candidate))
+    cache.push({
+      id: target.id, hash: item.candidate.hash,
+      listing: n === 0 ? listing(target.id, "게임", ["랜덤", "Dice"]) : undefined,
+    })
+  }
+  putJson(d.p, "catalog/modules.json", cache)
+  d.reads.length = 0
+  const updates = new Library(admin, "업데이트")
+  assert.equal(updates.items.size, 30)
+  assert.ok(!d.reads.some(path => path.includes("test-99/")))
+  const library = new Library(admin, "단축어")
+  d.reads.length = 0
+  const all = filtered(library, defaults())
+  assert.deepEqual([all.rows.length, all.rows[0].stage, all.rows.at(-1)?.stage], [100, "연동", "미설치"])
+  assert.deepEqual(all.categories, ["게임", "기타"])
+  for (const query of ["큰주 사위".normalize("NFD"), "DICE", "운시험", "랜덤"]) {
+    const { rows } = filtered(library, { query, category: "게임", stage: "연동", byName: true })
+    assert.deepEqual(rows.map(item => item.id), ["test-0"])
+  }
+  assert.equal(filtered(library, { ...defaults(), category: "게임", stage: "미설치" }).rows.length, 0)
+  assert.equal(d.reads.length, 0)
+  library.reload("test-0")
+  assert.equal(d.reads.filter(path => path.endsWith("/index.js")).length, 1)
+  assert.ok(!d.reads.some(path => path.includes("test-1/")))
+})
+
+test("UITable에서 검색, 조건 초기화, 작업 취소, 개별 갱신과 Manager 일괄 승인", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "cutz-table-"))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  await buildTarget("host", key, dir)
+  const { descriptor } = await buildTarget("manager", key, dir)
+  const nextManager = fixture(MANAGER, descriptor.revision + 1, undefined, descriptor.manifest)
+  const initial = await exportedFiles(dir, [])
+  const patch: Record<string,string> = {}
+  for (const [t, category, tags] of [[sample, "게임", ["랜덤"]], [other, "도구", ["시간"]]] as const) {
+    const data = listing(t.id, category, [...tags])
+    initial["modules/" + t.id + "/listing.json"] = Buffer.from(JSON.stringify(data)).toString("base64")
+    Object.assign(initial, files(fixture(t)))
+    Object.assign(patch, files(fixture(t, 2)))
+  }
+  function files(item: ReturnType<typeof fixture>) {
+    const base = item.t.kind === "manager" ? "manager/" : "modules/" + item.t.id + "/"
+    return {
+      [base + "descriptor.json"]: Buffer.from(item.candidate.bytes).toString("base64"),
+      [base + "descriptor.sig"]: Buffer.from(item.candidate.signature).toString("base64"),
+      [assetPath(item.candidate.descriptor)]: Buffer.from(item.code).toString("base64"),
+    }
+  }
+  const script = (await harness(dir)) + `
+  ;(async()=>{
+    seed(initial)
+    const [a,b]=items
+    let empty=false
+    installTable(async t=>{
+      checked(t.visible.some(r=>r.cells[0].title==="목록이 비어 있습니다."),"빈 목록 표시")
+      const once=t.find("목록 새로고침")
+      const first=once.onTap()
+      once.onTap()
+      await first
+      checked(t.visible.filter(r=>r.onSelect).length===2,"표 새로고침")
+      empty=true
+    })
+    await manage("단축어")
+    checked(empty,"새로고침 후 표 유지")
+    installTable(async()=>{throw Error("표 표시 실패")})
+    await manage("단축어",a.name+" · 미설치","단축어 없이 연동")
+    checked(files.has(root+"modules/"+a.id+"/state.json"),"표 오류 시 기본 메뉴 사용")
+    let steps=0
+    const errors=[]
+    const simulate=run=>installTable(async t=>{
+      try{await run(t)}catch(e){errors.push(e);throw e}
+    })
+    const titles=t=>t.visible.map(r=>r.cells[0].title)
+    const rows=t=>titles(t).filter(s=>s.startsWith("Cutz "))
+    simulate(async t=>{
+      if(steps++===0){
+        checked(rows(t).length===2,"통합 목록")
+        const readsBefore=reads.length
+        menu.push("미설치")
+        await t.edit("상태")
+        checked(rows(t).join()===b.name,"상태 필터")
+        menu.push("게임")
+        await t.edit("분류")
+        checked(titles(t).includes("일치하는 단축어가 없습니다."),"조건 조합")
+        await t.edit("초기화")
+        menu.push("가나다순")
+        await t.edit("정렬")
+        checked(rows(t)[0]===b.name,"가나다순")
+        answers.push(["랜덤"])
+        await t.edit("검색")
+        checked(rows(t).join()===a.name&&reads.length===readsBefore,"태그 검색은 메모리만 사용")
+        menu.push(-1)
+        const row=t.select(a.name)
+        row.onSelect()
+        checked(t.dismissed,"상세 열기")
+      }else if(steps===2){
+        checked(rows(t).join()===a.name&&t.find("초기화"),"취소 후 검색어 유지")
+        await t.edit("초기화")
+        menu.push("단축어 없이 연동")
+        t.select(b.name)
+      }else{
+        checked(t.visible.find(r=>r.cells[0].title===b.name).cells[1].title==="연동","연동 상태 반영")
+      }
+    })
+    await manage("단축어")
+    if(errors.length)throw errors[0]
+    checked(steps===3,"세 번의 표 표시")
+    const before=snapshot(a.id), mgr=snapshot("manager")
+    seed(patch)
+    steps=0
+    simulate(async t=>{
+      const step=steps++
+      if(step===0){
+        checked(!rows(t).length,"확인 전 빈 목록")
+        await t.edit("업데이트 확인")
+        checked(rows(t).length===2&&t.find("모두 업데이트"),"새 목록 즉시 표시")
+        checked(t.visible.find(r=>r.cells[0].title===a.name).cells[0].subtitle==="발행 1 → 2","버전 동일 시 발행 번호")
+        decisions.push(-1)
+        t.select(a.name)
+      }else if(step===1){
+        checked(rows(t).length===2&&snapshot(a.id)===before,"취소 후 그대로")
+        t.select(a.name)
+      }else if(step===2){
+        checked(rows(t).join()===b.name&&!t.find("모두 업데이트")&&snapshot(a.id)!==before,"개별 항목만 제거")
+        t.select(b.name)
+      }else{
+        checked(!rows(t).length&&titles(t).includes("최신 버전입니다."),"전체 갱신 완료")
+        const signature=remote+"manager/descriptor.sig"
+        const saved=files.get(signature)
+        files.set(signature,Data.fromBytes([]))
+        await t.edit("업데이트 확인")
+        checked(titles(t).includes("업데이트 확인 실패")&&!titles(t).includes("최신 버전입니다."),"조회 실패 구분")
+        files.set(signature,saved)
+      }
+    })
+    await manage("업데이트")
+    if(errors.length)throw errors[0]
+    checked(steps===4&&snapshot("manager")===mgr,"네 번의 표 표시")
+    seed(batch)
+    steps=0
+    simulate(async t=>{
+      await t.edit("업데이트 확인")
+      checked(rows(t).join("|")===a.name+"|Cutz Manager","Manager는 마지막")
+      if(steps++===0)decisions.push(-1)
+      t.tap("모두 업데이트")
+    })
+    await manage("업데이트")
+    if(errors.length)throw errors[0]
+    checked(steps===2&&snapshot("manager")!==mgr&&events.at(-1).startsWith("업데이트 완료 "),"일괄 승인 거절 후 재시도 및 즉시 종료")
+    return true
+  })()`
+  assert.ok(await runInNewContext(script, {
+    decodeBase64: (s: string) => Buffer.from(s, "base64"),
+    initial, patch,
+    batch: { ...files(fixture(sample, 3)), ...files(nextManager) },
+    items: [sample, other].map(t => fixture(t).candidate.descriptor.manifest),
+  }))
+})

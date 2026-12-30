@@ -18,7 +18,12 @@ Request.prototype.load=async function(){
   this.response={statusCode:200}
   if(url===prefix+"commits/main")return Data.fromString(JSON.stringify({sha}))
   if(url===prefix+"git/trees/"+sha+"?recursive=1")return Data.fromString(JSON.stringify({
-    sha,truncated:false,tree:items.map(({id},i)=>({type:"tree",path:"published/modules/"+id,sha:i===0?sha:(i+1).toString(16).padStart(40,"0")}))
+    sha,truncated:false,tree:items.flatMap(({id},i)=>{
+      const path="published/modules/"+id
+      const rows=[{type:"tree",path,sha:i===0?sha:(i+1).toString(16).padStart(40,"0")}]
+      if(payload["modules/"+id+"/listing.json"])rows.push({type:"blob",path:path+"/listing.json",sha})
+      return rows
+    })
   }))
   const ref=url.includes("/assets/")?"main":sha
   const start="https://raw.githubusercontent.com/"+repo+"/"+ref+"/published/"

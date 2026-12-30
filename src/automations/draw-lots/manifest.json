@@ -3,6 +3,8 @@
   "id": "draw-lots",
   "name": "Cutz 제비 뽑기",
   "iCloudURL": "https://www.icloud.com/shortcuts/093d6349d55147b1934fc179a38f356a",
+  "category": "게임",
+  "tags": ["랜덤", "추첨", "뽑기"],
   "description": "제비 뽑기",
   "version": "1.0.0",
   "hostApi": 2,

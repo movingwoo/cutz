@@ -211,7 +211,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const [flag, id] = args
     if (flag !== "--module" || args.length !== 2 || !isId(id))
       throw Error("npm run shortcuts:sign -- --module <id>")
-    const { iCloudURL, shortcutVersion, ...manifest } = JSON.parse(
+    const { iCloudURL, shortcutVersion, category, tags, ...manifest } = JSON.parse(
       await readFile(join("src/automations", id, "manifest.json"), "utf8"),
     )
     validateManifest(manifest)

@@ -3,6 +3,10 @@ let chosen=0, draws=0, rounds=0,finish
 const random=Math.random, present=WebView.prototype.present,load=WebView.prototype.loadHTML
 Math.random=()=>{draws++;return 0}
 installTable(async table=>{
+  if(table.find("목록 새로고침")){
+    table.select(name)
+    return
+  }
   chosen++
   table.tap("+","d20")
   table.tap("굴리기")
@@ -22,7 +26,7 @@ await direct(id)
 checked(rounds===3 && draws===9 && chosen===1,"같은 수량으로 두 번 다시 굴리기")
 WebView.prototype.present=present
 WebView.prototype.loadHTML=load
-await manage("단축어", name + " · 연동", "실행")
+await manage("단축어", "실행")
 checked(chosen===2 && draws===12,"수동 실행")
 installTable(async()=>{})
 await direct(id)

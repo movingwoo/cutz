@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs"
 import { readdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { assetPath, localDir, ids, readJSON } from "../scripts/pipeline.ts"
@@ -5,6 +6,8 @@ import { assetPath, localDir, ids, readJSON } from "../scripts/pipeline.ts"
 export async function exportedFiles(dir: string, list: string[], manager = true) {
   const payload: Record<string, string> = {}
   for (const base of [...(manager ? ["manager"] : []), ...list.map((id) => "modules/" + id)]) {
+    const listing = base + "/listing.json"
+    if (existsSync(join(dir, listing))) payload[listing] = await readFile(join(dir, listing), "base64")
     const d = await readJSON(join(dir, base, "descriptor.json"))
     for (const file of [base + "/descriptor.json", base + "/descriptor.sig", assetPath(d)])
       payload[file] = await readFile(join(dir, file), "base64")
@@ -26,6 +29,29 @@ export async function scenarios(dir = localDir, list?: string[]) {
     await setup(items)
     checked((await call("module")).error.code==="INVALID_INPUT","이전 입력 거부")
     checked((await call({schema:1,op:"run",id:"sample",input:{}})).error.code==="INVALID_INPUT","이전 사전 거부")
+    await manage("업데이트","업데이트 확인")
+    checked(events.includes("업데이트 최신 버전입니다."),"설치 직후 최신 상태 표시")
+    let viewed=0
+    installTable(async table=>{
+      if(table.find("업데이트 확인")){
+        await table.edit("업데이트 확인")
+        checked(table.visible.some(r=>r.cells[0].title==="최신 버전입니다."),"표에서 최신 버전 안내")
+      }else{
+        checked(!!table.find("목록 새로고침"),"단축어 표")
+        if(items.length){
+          answers.push([items[0].name])
+          await table.edit("검색")
+          checked(table.visible.some(r=>r.cells[0].title===items[0].name&&r.cells[1].title==="연동"),"검색 결과")
+          await table.edit("초기화")
+        }
+      }
+      viewed++
+    })
+    await manage("단축어")
+    await manage("업데이트")
+    checked(viewed===2,"두 표가 WebView 없이 열림")
+    delete globalThis.UITable
+    delete globalThis.UITableRow
     await manage("설정")
     checked(screens.length===0,"관리 메뉴에서 WebView를 열지 않음")
   `

@@ -196,8 +196,21 @@ function installTable(present) {
       this.visible = this.rows.slice()
     }
     async present() {
+      this.dismissed = false
       this.reload()
       await present(this)
+    }
+    async edit(label) {
+      const cell = this.find(label)
+      if (!cell || cell.dismissOnTap || this.dismissed) throw Error("표에 유지할 버튼 " + label)
+      await cell.onTap()
+    }
+    select(title) {
+      const row = this.visible.find(item => item.cells[0].title === title)
+      if (!row?.onSelect || this.dismissed) throw Error("선택할 수 없는 행 " + title)
+      row.onSelect()
+      this.dismissed = row.dismissOnSelect
+      return row
     }
     find(label, key) {
       return this.visible

@@ -84,6 +84,7 @@ async function check(id: string) {
   const before = base.hashes,
     after = await hashes()
   const allowed = new Set([
+    localDir + "/modules/" + id + "/listing.json",
     localDir + "/modules/" + id + "/descriptor.json",
     localDir + "/modules/" + id + "/descriptor.sig",
     localDir + "/" + assetPath(v.descriptor),
@@ -97,6 +98,7 @@ async function check(id: string) {
     const published = await readPackage(githubDir, target, trust(publicBase64(key)))
     assert.equal(published.hash, v.hash, "로컬과 GitHub 게시용 설명이 다릅니다.")
     for (const path of [
+      "modules/" + id + "/listing.json",
       "modules/" + id + "/descriptor.json",
       "modules/" + id + "/descriptor.sig",
       assetPath(v.descriptor),

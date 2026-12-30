@@ -1,6 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { device, fixture } from "./support.ts"
+import { device, fixture, key } from "./support.ts"
+import { listingText, type Listing } from "../src/manager/listing.ts"
+import { signedBytes } from "../scripts/pipeline.ts"
 import { sample } from "./fixtures/modules.ts"
 import type { Admin } from "../src/contracts/manager.ts"
 import { catalog, refresh } from "../src/manager/catalog.ts"
@@ -41,6 +43,9 @@ test("GitHub 발행 시점 고정, 변경된 설명만 요청, 서명과 부분 
   const urls: string[] = []
   let state = "good"
   const v = fixture().candidate
+  const info = { category: "도구", tags: ["변환"] }
+  const signature = Array.from(signedBytes(Buffer.from(listingText(sample.id, info)), key))
+  const listing = Buffer.from(JSON.stringify({ id: sample.id, ...info, signature }))
   class Mock {
     url: string
     response = { statusCode: 200 }
@@ -61,6 +66,7 @@ test("GitHub 발행 시점 고정, 변경된 설명만 요청, 서명과 부분 
                 state === "empty"
                   ? []
                   : [
+                      { type: "blob", path: "published/modules/" + sample.id + "/listing.json", sha },
                       {
                         path: "published/modules/" + sample.id,
                         type: "tree",
@@ -70,6 +76,7 @@ test("GitHub 발행 시점 고정, 변경된 설명만 요청, 서명과 부분 
             }),
         }
       assert.ok(url.startsWith("https://raw.githubusercontent.com/example/cutz/" + sha + "/published/modules/"))
+      if (url.endsWith("/listing.json")) return { getBytes: () => listing }
       return {
         getBytes: () => (url.includes(".json") ? v.bytes : state === "bad" ? new Uint8Array(64) : v.signature),
       }
@@ -81,10 +88,14 @@ test("GitHub 발행 시점 고정, 변경된 설명만 요청, 서명과 부분 
     await refresh(admin)
     assert.equal(urls.filter((u) => u.includes("descriptor")).length, 2)
     assert.ok(!urls.some((u) => u.includes("/assets/")))
+    assert.equal(urls.filter(u => u.endsWith("/listing.json")).length, 1)
+    const listings = new Map<string, Listing>()
+    catalog(d.p, undefined, listings)
+    assert.deepEqual(listings.get(sample.id)?.tags, ["변환"])
     const cache = d.snapshot("catalog/")
     urls.length = 0
     await refresh(admin)
-    assert.ok(!urls.some((u) => u.includes("descriptor")))
+    assert.ok(!urls.some((u) => u.includes("descriptor") || u.endsWith("/listing.json")))
     for (state of ["bad", "empty", "partial"]) {
       await assert.rejects(refresh(admin))
       assert.deepEqual(d.snapshot("catalog/"), cache)

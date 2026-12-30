@@ -2,6 +2,8 @@
   "id": "magic-conch",
   "name": "Cutz 마법의 소라고둥",
   "iCloudURL": "https://www.icloud.com/shortcuts/9994e7b9dae048aab46b9b0b49540639",
+  "category": "게임",
+  "tags": ["랜덤", "질문", "대답", "결정"],
   "description": "전지전능한 마법의 소라고둥님이 대답해주신다",
   "version": "1.0.0",
   "permissions": [],

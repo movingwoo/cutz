@@ -1,19 +1,19 @@
 {
   "schema": 2,
-  "revision": 4,
+  "revision": 7,
   "manifest": {
     "kind": "manager",
     "id": "manager",
     "name": "Cutz Manager",
-    "description": "단축어 목록을 하나로 합치고 미설치, 설치, 연동 단계로 구분했습니다. 단축어 앱에 추가한 뒤 Manager에서 연동하면 실행할 수 있습니다.",
+    "description": "단축어를 검색하고 상태와 분류로 좁혀 볼 수 있습니다. 업데이트 목록에서 변경 버전을 확인하고 바로 갱신할 수 있습니다.",
     "requiredApps": [],
     "permissions": [],
     "networkHosts": [],
-    "version": "0.0.1",
-    "changes": "단축어 목록을 하나로 합치고 미설치, 설치, 연동 단계로 구분했습니다. 단축어 앱에 추가한 뒤 Manager에서 연동하면 실행할 수 있습니다.",
+    "version": "1.0.0",
+    "changes": "단축어를 검색하고 상태와 분류로 좁혀 볼 수 있습니다. 업데이트 목록에서 변경 버전을 확인하고 바로 갱신할 수 있습니다.",
     "hostApi": 2
   },
-  "bytes": 35227,
-  "sha256": "b39fee3883141375ee82318304e8be65fea1d9319092fa0d002c85f57812a0a6",
+  "bytes": 44950,
+  "sha256": "d6eddf6b936d13f26478771f32de79cb36af2a172b940698da6b2c8dc98a9c12",
   "hasSettings": false
 }

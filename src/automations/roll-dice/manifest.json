@@ -2,6 +2,8 @@
   "id": "roll-dice",
   "name": "Cutz 주사위 굴리기",
   "iCloudURL": "https://www.icloud.com/shortcuts/d78e8e6a0e114c4fadd2f27d1ed08c2c",
+  "category": "게임",
+  "tags": ["다이스", "랜덤", "확률"],
   "description": "다이스 롤",
   "version": "1.0.0",
   "permissions": [],

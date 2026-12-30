@@ -17,6 +17,6 @@ export function changes(active: Verified | undefined, receipt: Receipt, v?: Veri
 }
 export async function update(admin: Admin, state: State, v: Verified, change: ReturnType<typeof changes>) {
   if (change.module && !(await approve(admin, state, v))) return false
-  if (change.shortcut) await deliver(admin, v)
+  if (change.shortcut) return deliver(admin, v)
   return true
 }

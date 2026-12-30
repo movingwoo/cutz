@@ -2,13 +2,23 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { bytes, device, fixture } from "./support.ts"
 import { other, sample } from "./fixtures/modules.ts"
-import { actions } from "../src/manager/ui/actions.ts"
+import { settingsMenu } from "../src/manager/ui/actions.ts"
+import { fallback } from "../src/manager/ui/basic.ts"
+import { Library } from "../src/manager/ui/library.ts"
 import type { Admin } from "../src/contracts/manager.ts"
 import { main } from "../src/manager/index.ts"
 import { MANAGER } from "../src/contracts/package.ts"
 import { remember } from "../src/packages/activate.ts"
 import { putJson } from "../src/packages/io.ts"
 import { transaction } from "../src/packages/state.ts"
+
+function actions(admin: Admin) {
+  return [
+    fallback(new Library(admin, "단축어")),
+    fallback(new Library(admin, "업데이트")),
+    settingsMenu(admin, () => []),
+  ]
+}
 
 function model() {
   const d = device()
@@ -23,6 +33,7 @@ test("빈 단축어 목록에서도 새로고침, 업데이트와 설정에 접�
   assert.deepEqual(menu.map((a) => a.label), ["단축어", "업데이트", "설정"])
   assert.equal(menu[0].detail, "목록이 비어 있습니다.")
   assert.deepEqual(menu[0].children!.map((a) => a.label), ["목록 새로고침"])
+  assert.equal(menu[1].detail, "최신 업데이트 목록을 불러옵니다.")
   assert.equal(menu[1].children![0].label, "업데이트 확인")
   assert.deepEqual(menu[2].children!.map((a) => a.label), ["설치 상태 점검", "실행 기록", "Manager 복구"])
 })
@@ -116,6 +127,25 @@ test("기본 메뉴에서 WebView 없이 설정을 닫고 설치한 모듈을 �
     assert.deepEqual(sheets[0], ["단축어", "업데이트", "설정"])
     assert.deepEqual(sheets[1], ["설치 상태 점검", "실행 기록", "Manager 복구"])
     assert.deepEqual(await main(admin), { kind: "done" })
+  } finally {
+    Reflect.deleteProperty(globalThis, "Alert")
+  }
+})
+
+test("첫 메뉴는 카탈로그, 모듈, 단축어 기록을 읽지 않는다", async () => {
+  const { admin, d } = model()
+  d.install()
+  d.reads.length = 0
+  Object.assign(globalThis, {
+    Alert: class {
+      addAction() {}
+      addCancelAction() {}
+      async presentSheet() { return -1 }
+    },
+  })
+  try {
+    assert.deepEqual(await main(admin), { kind: "done" })
+    assert.deepEqual(d.reads, [])
   } finally {
     Reflect.deleteProperty(globalThis, "Alert")
   }

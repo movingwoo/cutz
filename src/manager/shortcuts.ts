@@ -42,7 +42,7 @@ export async function deliver(admin: Admin, v: Verified, existing = false) {
       existing ? "확인" : "받기",
     ))
   )
-    return
+    return false
   admin.change(() => {
     ensure(
       latest(admin.platform, m)?.hash === v.hash &&
@@ -63,6 +63,7 @@ export async function deliver(admin: Admin, v: Verified, existing = false) {
       throw e
     }
   }
+  return true
 }
 export async function confirmPending(admin: Admin, id: string) {
   const r = receipt(admin.platform, id)

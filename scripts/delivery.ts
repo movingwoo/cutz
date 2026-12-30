@@ -1,3 +1,4 @@
+import { verifyListing } from "../src/manager/listing.ts"
 import { existsSync } from "node:fs"
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
@@ -13,19 +14,31 @@ import { signedManager, signedModuleFile } from "./shortcuts.ts"
 export const githubDir = "published"
 export const hasPackage = (dir: string, t: Target) => existsSync(join(dir, pathFor(t), "descriptor.json"))
 
+export async function listingFile(dir: string, t: Target, p: Trust) {
+  const path = join(dir, pathFor(t), "listing.json")
+  if (t.kind !== "module" || !existsSync(path)) return
+  const bytes = await readFile(path)
+  verifyListing(p, t.id, JSON.parse(bytes.toString("utf8")))
+  return bytes
+}
+
 // 변경된 대상의 검증된 파일 세 개만 옮긴다. 다른 모듈과 이전 JS는 그대로 유지한다.
+// 분류가 있는 모듈은 별도 서명된 검색 정보도 함께 전달한다.
 export async function deliverPackage(from: string, to: string, t: Target, p: Trust) {
   if (resolve(from) === resolve(to) || t.kind === "host")
     throw Error("패키지 복사 대상 확인 필요")
   const v = await readPackage(from, t, p)
   const old = hasPackage(to, t) ? await readPackage(to, t, p) : undefined
-  if (old) {
-    if (old.hash === v.hash) return
-    checkAdvance(old, v)
-  }
   const root = pathFor(t)
   const asset = assetPath(v.descriptor)
-  const paths = [asset, root + "descriptor.sig", root + "descriptor.json"]
+  const changed = old?.hash !== v.hash
+  if (old && changed) checkAdvance(old, v)
+  const paths = changed ? [asset, root + "descriptor.sig", root + "descriptor.json"] : []
+  const listing = await listingFile(from, t, p)
+  const listingPath = root + "listing.json"
+  const destination = join(to, listingPath)
+  if (listing && (!existsSync(destination) || !listing.equals(await readFile(destination)))) paths.push(listingPath)
+  if (!paths.length) return
   await mkdir(to, { recursive: true })
   const tmp = await mkdtemp(join(to, ".copy-"))
   try {
@@ -33,7 +46,8 @@ export async function deliverPackage(from: string, to: string, t: Target, p: Tru
       await mkdir(dirname(join(tmp, path)), { recursive: true })
       await writeFile(join(tmp, path), await readFile(join(from, path)))
     }
-    if ((await readPackage(tmp, t, p)).hash !== v.hash) throw Error("복사 도중 원본 변경")
+    if (paths.includes(listingPath)) await listingFile(tmp, t, p)
+    if (changed && (await readPackage(tmp, t, p)).hash !== v.hash) throw Error("복사 도중 원본 변경")
     for (const path of paths) {
       const target = join(to, path)
       await mkdir(dirname(target), { recursive: true })
@@ -56,6 +70,7 @@ export async function verifyPublished(dir = githubDir) {
     const {
       descriptor: { manifest, shortcut },
     } = await readPackage(dir, target, p)
+    await listingFile(dir, target, p)
     const name = manifest.name.normalize("NFC").toLowerCase()
     if (names.has(name)) throw Error("중복 이름 · " + manifest.name)
     names.add(name)

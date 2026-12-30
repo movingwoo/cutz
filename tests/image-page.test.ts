@@ -1,0 +1,158 @@
+import { afterEach, test } from "node:test"
+import assert from "node:assert/strict"
+import { runInNewContext } from "node:vm"
+import { exportPNG, openImagePage, pickPhoto, savePhoto } from "../src/sdk/ui/image-page.ts"
+
+afterEach(() => {
+  for (const k of ["WebView", "UUID", "DocumentPicker", "Photos", "Image", "Data"]) Reflect.deleteProperty(globalThis, k)
+})
+
+test("사진 저장은 PNG를 Image로 변환해 한 번 전달하고 변환·권한 오류를 숨기지 않는다", async () => {
+  const png = "iVBORw0KGgo="
+  const image = {}
+  const requests: unknown[] = []
+  Object.assign(globalThis, {
+    Data: { fromBase64String: (s: string) => s },
+    Image: { fromData: (s: string) => s === png ? image : null },
+    Photos: {
+      save(value: unknown) {
+        requests.push(value)
+        if (requests.length > 1) throw Error("denied")
+      },
+    },
+  })
+  await assert.rejects(savePhoto("invalid"), /PNG 형식 오류/)
+  await assert.rejects(savePhoto(png + "invalid"), /사진 변환 실패/)
+  assert.equal(requests.length, 0)
+  await savePhoto(png)
+  assert.deepEqual(requests, [image])
+  await assert.rejects(savePhoto(png), /denied/)
+  assert.equal(requests.length, 2)
+})
+
+test("사진 보관함에서 고른 사진만 PNG로 변환하고 파일 앱은 내보낼 때만 연다", async () => {
+  const photo = {}
+  const photos = [photo, null]
+  const converted: unknown[] = []
+  const writes: string[] = []
+  Object.assign(globalThis, {
+    Photos: { async fromLibrary() { return photos.shift() } },
+    DocumentPicker: {
+      async exportData(data: unknown, name: string) {
+        assert.equal(data, "iVBORw0KGgo=")
+        writes.push(name)
+        return []
+      },
+    },
+    Data: {
+      fromPNG(image: unknown) {
+        converted.push(image)
+        return { toBase64String: () => "iVBORw0KGgo=" }
+      },
+      fromBase64String: (s: string) => s,
+    },
+  })
+  assert.equal(await pickPhoto(), "iVBORw0KGgo=")
+  assert.equal(await pickPhoto(), null)
+  assert.deepEqual(converted, [photo])
+  assert.equal(writes.length, 0)
+  await assert.rejects(exportPNG("invalid", "bad.png"))
+  assert.equal(await exportPNG("iVBORw0KGgo=", "out.png"), false)
+  assert.deepEqual(writes, ["out.png"])
+})
+
+test("첫 화면에서 X로 닫으면 사용자 응답이나 닫힌 WebView를 기다리지 않는다", async () => {
+  const calls: string[] = []
+  let visible = false, closed = false
+  let dismiss!: () => void
+  Object.assign(globalThis, {
+    UUID: { string: () => "ID" },
+    WebView: class {
+      async loadHTML() {}
+      async evaluateJavaScript(code: string) {
+        if (!visible) return true
+        calls.push((closed ? "닫은 뒤 " : "표시 중 ") + code)
+        return new Promise(() => {})
+      }
+      present() {
+        visible = true
+        return new Promise<void>((resolve) => {
+          dismiss = () => { closed = true; resolve() }
+        })
+      }
+    },
+  })
+  const page = await openImagePage({ body: "", style: "", script: "return {}" })
+  const answer = page.next()
+  dismiss()
+  assert.equal(await answer, null)
+  const finished = await Promise.race([
+    page.close().then(() => true),
+    new Promise(resolve => setTimeout(() => resolve(false), 50)),
+  ])
+  assert.deepEqual(calls, [])
+  assert.equal(finished, true)
+})
+
+test("로컬 이미지 화면은 외부 탐색을 차단하고 빠른 제출과 닫기를 한 번씩 처리한다", async () => {
+  let dismiss!: () => void, hide!: () => void
+  let visible = false, disposed = false
+  let request!: (url: string) => boolean
+  const urls: string[] = []
+  const sandbox = {
+    document: {
+      currentScript: { remove() {} },
+      body: { append() {}, replaceChildren() { disposed = true } },
+      createElement(tag: string) {
+        assert.equal(tag, "a")
+        return {
+          href: "", remove() {},
+          click() {
+            urls.push(this.href)
+            assert.equal(request(this.href), false)
+          },
+        }
+      },
+    },
+    window: { addEventListener(name: string, fn: () => void) { if (name === "pagehide") hide = fn } },
+  }
+  Object.assign(globalThis, {
+    UUID: { string: () => "ID" + urls.length },
+    WebView: class {
+      shouldAllowRequest!: (request: { url: string }) => boolean
+      async loadHTML(source: string) {
+        assert.match(source, /default-src 'none'/)
+        request = url => this.shouldAllowRequest({ url })
+        assert.equal(request("https://example.com"), false)
+        runInNewContext(source.split("<script>")[1].split("</script>")[0], sandbox)
+      }
+      evaluateJavaScript(code: string, callback: boolean) {
+        assert.equal(disposed, false)
+        if (visible) assert.equal(callback, false)
+        if (!callback) return Promise.resolve(runInNewContext(code, sandbox))
+        return new Promise((resolve) => {
+          Object.assign(sandbox, { completion: resolve })
+          runInNewContext(code, sandbox)
+        })
+      }
+      present() {
+        visible = true
+        return new Promise<void>((resolve) => { dismiss = () => { hide(); resolve() } })
+      }
+    },
+  })
+  const page = await openImagePage({ body: "", style: "", script: "return {push(v){send(v);return true}}" })
+  assert.equal(await page.call("push", "</script>"), true)
+  assert.equal(await page.next(), "</script>")
+  assert.equal(request(urls[0]), false)
+  const answer = page.next()
+  assert.equal(await page.call("push", 2), true)
+  assert.equal(await answer, 2)
+  assert.deepEqual(urls, ["cutz-action://local/id0/0", "cutz-action://local/id1/0"])
+  const pending = page.next()
+  dismiss()
+  assert.equal(await pending, null)
+  assert.equal(await page.call("push", 3), null)
+  await page.close()
+  assert.ok(disposed)
+})

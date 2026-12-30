@@ -17,6 +17,7 @@ import { checkExports, verify } from "../src/packages/verify.ts"
 import { key, pub, fixture, signed } from "./support.ts"
 import { sample, other, fixtureManifest } from "./fixtures/modules.ts"
 import { MANAGER } from "../src/contracts/package.ts"
+import { sdkImpact } from "../scripts/sdk-impact.ts"
 
 const p = trust(pub),
   v = fixture().candidate
@@ -44,6 +45,10 @@ test("독립 빌드 입력 그래프와 모듈 버전", async () => {
     const b = await compileBase(kind, pub)
     assert.ok(!b.inputs.some((f) => f.includes("automations/") || f.includes("tests/")))
     if (kind === "host") assert.ok(!b.inputs.some((f) => f.startsWith("src/manager/")))
+    if (kind === "manager") {
+      assert.ok(b.inputs.includes("src/sdk/ui/table-available.ts"))
+      assert.ok(!b.inputs.includes("src/sdk/ui/table.ts"))
+    }
     assert.doesNotMatch(Buffer.from(b.code).toString(), /quantityPicker|setImage|standalone\.js|__SAMPLE__/)
   }
   for (const id of await ids()) {
@@ -51,6 +56,23 @@ test("독립 빌드 입력 그래프와 모듈 버전", async () => {
     assert.equal(b.manifest.version, JSON.parse(await readFile("src/automations/" + id + "/manifest.json", "utf8")).version)
     assert.ok(!b.inputs.some((f) => f.includes("/manager/") || f.includes("/host/")))
   }
+})
+test("SDK 영향 검사는 서명된 JS의 변경·유지와 신규 대상을 구분하고 패키지를 쓰지 않는다", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "cutz-impact-"))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const manager = await compileBase("manager", pub)
+  const previous = await writePackage(dir, key, { ...manager, code: Buffer.concat([manager.code, Buffer.from("\n")]) })
+  await writePackage(dir, key, await compileBase("host", pub))
+  const { results, unused } = await sdkImpact(dir, pub)
+  assert.ok(!unused.some(path => path.endsWith(".d.ts")))
+  assert.ok(!unused.some(path => results.some(r => r.inputs.includes("src/sdk/" + path))))
+  const m = results.find(r => r.id === "manager")!
+  assert.equal(m.previous, previous.descriptor.sha256)
+  assert.notEqual(m.previous, m.hash)
+  const host = results.find(r => r.id === "host")!
+  assert.equal(host.previous, host.hash)
+  assert.ok(results.slice(2).every(r => !r.previous))
+  assert.deepEqual(await readFile(join(dir, "manager/descriptor.json")), Buffer.from(previous.bytes))
 })
 test("기본 대화형 훅 주입, 잘못된 모듈과 부작용 차단", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "cutz-sdk-"))

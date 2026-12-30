@@ -1,20 +1,20 @@
 {
   "schema": 2,
-  "revision": 3,
+  "revision": 5,
   "manifest": {
     "id": "roll-dice",
     "name": "Cutz 주사위 굴리기",
     "description": "다이스 롤",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "permissions": [],
     "requiredApps": [],
     "networkHosts": [],
     "kind": "module",
     "hostApi": 2,
-    "changes": "모듈 버전만 변경했습니다. 기존 단축어는 그대로 사용하세요."
+    "changes": "다시 굴린 뒤 화면을 불러오지 못하면 새로 굴리지 않고 계산한 결과를 기본 창에 표시합니다."
   },
-  "bytes": 15350,
-  "sha256": "ed8ffe82207557663570c88303786addb82c93b29d52b2425d693fc86bf0692d",
+  "bytes": 16198,
+  "sha256": "0ed8a30e21be1e0630cb18afabfcb99ed7e34ac6c721f46909fa14f7d7cf71be",
   "hasSettings": false,
   "shortcut": {
     "id": "roll-dice",

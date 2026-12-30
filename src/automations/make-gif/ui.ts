@@ -1,6 +1,8 @@
+import { isCancelled } from "../../sdk/ui/cancellation.ts"
 import type { InteractiveContext, InteractiveExit } from "../../contracts/module.ts"
 import { show } from "../../sdk/ui/dialogs.ts"
-import { openImagePage } from "../../sdk/ui/image-page.ts"
+import { pickImageFiles } from "../../sdk/ui/photos.ts"
+import { openImagePage, transferImage } from "../../sdk/ui/image-page.ts"
 import { dictionary, exact } from "../../sdk/validation.ts"
 import { editor } from "./editor.ts"
 import { maxPhotos, maxSide, type Plan } from "./playback.ts"
@@ -9,44 +11,14 @@ const title = "Cutz GIF 만들기"
 const cancelled = { kind: "cancelled" } as const
 type Page = Awaited<ReturnType<typeof openImagePage>>
 
-// 파일 앱에서 사용자가 고른 경로만 열고, 축소한 한 장씩 화면으로 넘긴다.
-declare const Image: { fromFile(path: string): { size: { width: number; height: number } } | null }
-declare class Size { constructor(width: number, height: number) }
-declare class Rect { constructor(x: number, y: number, width: number, height: number) }
-declare class DrawContext {
-  size: Size
-  opaque: boolean
-  respectScreenScale: boolean
-  drawImageInRect(image: unknown, rect: Rect): void
-  getImage(): unknown
-}
+const screen = { openImagePage, show, pickFiles: pickImageFiles }
 
-function pickFiles() {
-  const picker = DocumentPicker as typeof DocumentPicker & { open(types: string[]): Promise<string[]> }
-  return picker.open(["public.image"])
-}
-
-function readPhoto(path: string) {
-  const image = Image.fromFile(path)
-  if (!image) throw Error("사진 읽기 실패")
-  const { width, height } = image.size
-  const ratio = Math.min(1, maxSide / Math.max(width, height))
-  const w = Math.max(1, Math.round(width * ratio)), h = Math.max(1, Math.round(height * ratio))
-  const canvas = new DrawContext()
-  canvas.opaque = canvas.respectScreenScale = false
-  canvas.size = new Size(w, h)
-  canvas.drawImageInRect(image, new Rect(0, 0, w, h))
-  const encoder = Data as typeof Data & { fromPNG(image: unknown): { toBase64String(): string } }
-  return encoder.fromPNG(canvas.getImage()).toBase64String()
-}
-
-const screen = { openImagePage, show, pickFiles, readPhoto }
-
-async function edit(ctx: InteractiveContext<Plan>, ui: typeof screen, page: Page, paths: string[]) {
-  for (let i = 0; i < paths.length; i++) {
+async function edit(ctx: InteractiveContext<Plan>, page: Page, photos: (() => string)[]) {
+  for (let i = 0; i < photos.length; i++) {
     if (await page.next() !== (i ? "next" : "ready")) return cancelled
     try {
-      if (await page.call("load", ui.readPhoto(paths[i])) !== true) return cancelled
+      const result = await transferImage(photos[i](), (part, last) => page.call("load", part, last))
+      if (result !== true) return cancelled
     } catch {
       await page.call("stop", (i + 1) + "번째 사진을 읽지 못했습니다.")
       return cancelled
@@ -54,7 +26,7 @@ async function edit(ctx: InteractiveContext<Plan>, ui: typeof screen, page: Page
   }
 
   const input = await page.next()
-  if (input === "files" && !paths.length) return "files"
+  if (input === "files" && !photos.length) return "files"
   if (!dictionary(input) || !exact(input, ["count", "mode", "seconds"])) return cancelled
   const result = await ctx.execute(input, { kind: "submit", sequence: 1 })
   if (!result.ok) {
@@ -70,13 +42,13 @@ async function edit(ctx: InteractiveContext<Plan>, ui: typeof screen, page: Page
 }
 
 export async function interactive(ctx: InteractiveContext<Plan>, ui = screen): Promise<InteractiveExit> {
-  let paths: string[] = []
+  let photos: (() => string)[] = []
   for (;;) {
     let output: InteractiveExit | "files"
     try {
-      const page = await ui.openImagePage(editor(paths.length))
+      const page = await ui.openImagePage(editor(photos.length))
       try {
-        output = await edit(ctx, ui, page, paths)
+        output = await edit(ctx, page, photos)
       } finally {
         await page.close()
       }
@@ -87,14 +59,14 @@ export async function interactive(ctx: InteractiveContext<Plan>, ui = screen): P
     if (output !== "files") return output
     // 시스템 파일 선택기는 편집 창을 닫은 뒤에만 연다.
     try {
-      paths = await ui.pickFiles()
-      if (!paths?.length) return cancelled
-      if (paths.length < 2 || paths.length > maxPhotos) {
+      photos = await ui.pickFiles(maxSide)
+      if (!photos.length) return cancelled
+      if (photos.length < 2 || photos.length > maxPhotos) {
         await ui.show(title, `사진을 2~${maxPhotos}장 선택하세요.`)
         return cancelled
       }
     } catch (error) {
-      if (!/cancel|취소/i.test(String(error)))
+      if (!isCancelled(error))
         await ui.show(title, "사진을 열지 못했습니다.")
       return cancelled
     }

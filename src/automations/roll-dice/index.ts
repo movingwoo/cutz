@@ -1,3 +1,5 @@
+import { executionAction } from "../../sdk/action.ts"
+import { integerInRange, randomIndex } from "../../sdk/numbers.ts"
 import { defineModule } from "../../sdk/define-module.ts"
 import { imageDialog } from "../../sdk/ui/animation.ts"
 import { resultImage } from "./result.ts"
@@ -14,10 +16,7 @@ export default defineModule<Dice, Outcome>({
       const option = entries.length === 1 && key === "count" ? prompt.picker.initial : key
       if (
         !prompt.picker.options.includes(option) ||
-        typeof value !== "number" ||
-        !Number.isSafeInteger(value) ||
-        value <= 0 ||
-        sides.length + value > prompt.field.max
+        !integerInRange(value, 1, prompt.field.max - sides.length)
       )
         return { ok: false }
       for (let i = 0; i < value; i++) sides.push(Number(option.slice(1)))
@@ -27,7 +26,7 @@ export default defineModule<Dice, Outcome>({
     return { ok: true, value: { sides: sides.sort((a, b) => a - b) } }
   },
   run({ sides }, context) {
-    const rolls = sides.map((faces) => Math.floor(context.random() * faces) + 1)
+    const rolls = sides.map((faces) => randomIndex(context, faces) + 1)
     const total = rolls.reduce((a, b) => a + b, 0)
     const text = rolls.length === 1 ? String(total) : rolls.join(" + ") + " = " + total
     return { sides, rolls, total, text }
@@ -38,10 +37,7 @@ export default defineModule<Dice, Outcome>({
     const display = imageDialog()
     // 화면에서는 반복 요청만 받는다. 처음에 승인한 입력과 설치 상태를 매번 다시 검증한다.
     for (let sequence = 1; ; sequence++) {
-      const r = await ctx.execute(
-        raw,
-        sequence === 1 ? { kind: "submit", sequence: 1 } : { kind: "retry", sequence },
-      )
+      const r = await ctx.execute(raw, executionAction(sequence))
       if (!r.ok) return { kind: "failed", error: r.error }
       const { sides, rolls, total, text } = r.data
       if (!(await display(prompt.title, text, resultImage(sides, rolls, total)))) return { kind: "done" }

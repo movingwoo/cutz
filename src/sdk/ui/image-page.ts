@@ -1,32 +1,20 @@
 import type { Json } from "../../contracts/request.ts"
-import { duringStartup, localPage, payload } from "./web.ts"
+import { duringStartup, localHTML, localPage, payload } from "./web.ts"
 
-declare const Image: { fromData(data: Data): unknown }
-declare const Photos: { fromLibrary(): Promise<unknown>; save(image: unknown): void }
+export { pickPhoto, savePhoto, exportPNG } from "./photos.ts"
 
-export async function pickPhoto(): Promise<string | null> {
-  const image = await Photos.fromLibrary()
-  if (!image) return null
-  const encoder = Data as typeof Data & { fromPNG(image: unknown): { toBase64String(): string } }
-  return encoder.fromPNG(image).toBase64String()
-}
-
-function pngData(base64: string) {
-  if (!base64.startsWith("iVBORw0KGgo")) throw Error("PNG 형식 오류")
-  const data = Data.fromBase64String(base64)
-  if (!data) throw Error("PNG 변환 실패")
-  return data
-}
-
-export async function savePhoto(base64: string) {
-  const image = Image.fromData(pngData(base64))
-  if (!image) throw Error("사진 변환 실패")
-  await Photos.save(image)
-}
-
-export async function exportPNG(base64: string, name: string) {
-  const paths = await DocumentPicker.exportData(pngData(base64), name)
-  return !!paths?.length
+// 한 번에 커다란 스크립트를 평가하지 않도록 사진을 나눠 보낸다. 닫힌 창에는 더 보내지 않는다.
+export async function transferImage(data: string, send: (part: string, last: boolean) => Promise<unknown>) {
+  if (!data.length) throw Error("빈 사진입니다.")
+  const step = 512 * 1024
+  for (let i = 0; i < data.length; i += step) {
+    const last = i + step >= data.length
+    const received = await send(data.slice(i, i + step), last)
+    if (received === null) return null
+    if (last && typeof received === "string") return received
+    if (received !== true) throw Error("사진 전달 실패")
+  }
+  return true
 }
 
 // 이미지 원본을 HTML이나 링크에 넣지 않는다. 한 번에 한 장씩 전달하고 화면을 닫으면
@@ -45,15 +33,12 @@ export async function openImagePage(page: {
     return { url, ready }
   }
   let channel = listen()
-  const html = `<!doctype html><html lang="ko"><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<style>${page.style}</style></head><body>${page.body}
-<script>
+  const html = localHTML({ style: page.style, body: page.body, script: `
 document.currentScript.remove()
 let url=${payload(channel.url)}, pending
 function send(value){
+  // 이전 메시지를 읽기 전에는 새 메시지로 덮어쓰거나 같은 링크를 다시 보내지 않는다.
+  if(!url||pending)return Promise.resolve(false)
   return new Promise(resolve=>{
     pending={value,resolve}
     const link=document.createElement("a")
@@ -65,13 +50,16 @@ function send(value){
   })
 }
 function take(next){
+  if(!pending)return null
   url=next
   const {value,resolve}=pending
   pending=undefined
-  resolve()
+  resolve(true)
   return value
 }
 function dispose(){
+  url=""
+  pending?.resolve(false)
   pending=undefined
   editor=undefined
   document.body.replaceChildren()
@@ -80,7 +68,7 @@ window.addEventListener("pagehide",dispose,{once:true})
 let editor=(()=>{
 ${page.script}
 })()
-</script></body></html>`
+` })
   await duringStartup(async () => {
     if (page.shareFiles) {
       // Web Share는 보안 컨텍스트가 필요하다. HTML은 로컬에서 공급하고 첫 문서에만
@@ -93,20 +81,25 @@ ${page.script}
         initial = false
         return true
       }
-      await view.loadHTML(html, base)
-      view.shouldAllowRequest = allow
+      try {
+        await view.loadHTML(html, base)
+      } finally {
+        view.shouldAllowRequest = allow
+      }
     } else await view.loadHTML(html)
     if ((await view.evaluateJavaScript('typeof editor==="object" && !!editor', false)) !== true)
       throw Error("화면 준비 실패")
   })
   let dismissed: Promise<null> | undefined
   let closed = false
+  let reading = false
   function evaluate(code: string) {
     if (!dismissed || closed) return Promise.resolve(null)
     return Promise.race([dismissed, view.evaluateJavaScript(code, false)])
   }
   return {
     call(method: string, ...args: Json[]) {
+      if (closed) return Promise.resolve(null)
       const code = `editor[${payload(method)}](...${payload(args)})`
       // 사진 보관함에서 한 장씩 가져올 때만 표시 전에 비동기 디코딩을 기다린다.
       if (dismissed) return evaluate(code)
@@ -115,16 +108,24 @@ ${page.script}
       ))
     },
     async next() {
-      dismissed ??= view.present(page.fullscreen ?? false).then(() => {
-        closed = true
-        return null
-      })
-      if (!await Promise.race([dismissed, channel.ready]) || closed) return null
-      channel = listen()
-      return evaluate(`take(${payload(channel.url)})`)
+      if (closed) return null
+      if (reading) throw Error("이미 화면 응답을 기다리고 있습니다.")
+      reading = true
+      try {
+        dismissed ??= view.present(page.fullscreen ?? false).then(() => {
+          closed = true
+          return null
+        })
+        if (!await Promise.race([dismissed, channel.ready]) || closed) return null
+        channel = listen()
+        return await evaluate(`take(${payload(channel.url)})`)
+      } finally {
+        reading = false
+      }
     },
     async close() {
       // 닫힌 WebView는 더 이상 평가할 수 없다. 문서 정리는 pagehide에서 끝낸다.
+      closed = true
       await dismissed
     },
   }

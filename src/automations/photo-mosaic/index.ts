@@ -1,3 +1,4 @@
+import { integerInRange } from "../../sdk/numbers.ts"
 import type { Validation } from "../../contracts/module.ts"
 import type { Dictionary } from "../../contracts/request.ts"
 import { defineModule } from "../../sdk/define-module.ts"
@@ -17,7 +18,7 @@ function validate(raw: Readonly<Dictionary>): Validation<Input> {
   const { width, height, regions, blockSize } = raw
   if (!exact(raw, ["width", "height", "regions", "blockSize"]) ||
       !integer(width) || width <= 0 || !integer(height) || height <= 0 ||
-      !Array.isArray(regions) || !integer(blockSize) || blockSize < blockSizes.min || blockSize > blockSizes.max) return invalid
+      !Array.isArray(regions) || !integerInRange(blockSize, blockSizes.min, blockSizes.max)) return invalid
 
   const clipped: Region[] = []
   for (const r of regions) {
@@ -27,7 +28,7 @@ function validate(raw: Readonly<Dictionary>): Validation<Input> {
       const points: Point[] = []
       for (const p of r.points) {
         if (!record(p) || !exact(p, ["x", "y"]) ||
-            !integer(p.x) || p.x < 0 || p.x >= width || !integer(p.y) || p.y < 0 || p.y >= height) return invalid
+            !integerInRange(p.x, 0, width - 1) || !integerInRange(p.y, 0, height - 1)) return invalid
         points.push({ x: p.x, y: p.y })
       }
       clipped.push({ points, radius: r.radius })

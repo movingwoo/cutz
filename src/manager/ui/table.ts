@@ -1,6 +1,6 @@
 import type { Admin, ManagerExit } from "../../contracts/manager.ts"
 import { ask, choose } from "../../sdk/ui/dialogs.ts"
-import { tableAvailable } from "../../sdk/ui/table.ts"
+import { tableAvailable } from "../../sdk/ui/table-available.ts"
 import { listName } from "./actions.ts"
 import { basic, fallback } from "./basic.ts"
 import { defaults, filtered } from "./filter.ts"
@@ -180,7 +180,10 @@ function makeTable(library: Library) {
     header.addText(library.section, count ? count + "개" : undefined).widthWeight = 1
     button(header, checking ? "업데이트 확인" : "목록 새로고침", refresh)
     table.addRow(header)
-    if (library.error) text(checking ? "업데이트 확인 실패" : "목록 새로고침 실패", library.error)
+    if (library.error) {
+      const title = library.partial && count ? "일부 업데이트 확인 실패" : "업데이트 확인 실패"
+      text(checking ? title : "목록 새로고침 실패", library.error)
+    }
     if (checking) updates()
     else shortcuts()
   }

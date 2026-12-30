@@ -1,13 +1,10 @@
-import { duringStartup, localPage, payload } from "./web.ts"
+import { duringStartup, localHTML, localPage, payload } from "./web.ts"
 import { choose } from "./dialogs.ts"
 import { deepBlue, primaryBlue, screenBackground } from "./theme.ts"
 
 export type Card = { title: string; text: string; buttons: string[] }
 export function cardHTML(card: Card, urls: string[]) {
-  return `<!doctype html><html lang="ko"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
-<style>
+  const style = `
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:24px;
   font:17px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:#f7faff;
@@ -29,8 +26,9 @@ button:first-child:enabled:active{background:${deepBlue}}button:disabled{opacity
 @keyframes cover{from{visibility:visible;transform:rotateY(0)}to{visibility:hidden;transform:rotateY(90deg)}}
 @keyframes flip{from{visibility:hidden;transform:rotateY(-90deg)}to{visibility:visible;transform:rotateY(0)}}
 @media(prefers-reduced-motion:reduce){article,aside{animation:none}}
-</style><main><section><article><h1></h1><strong></strong><hr></article><aside aria-hidden="true">✳</aside></section><footer></footer></main>
-<script>
+`
+  const body = `<main><section><article><h1></h1><strong></strong><hr></article><aside aria-hidden="true">✳</aside></section><footer></footer></main>`
+  const script = `
 const main=document.querySelector("main"), section=main.querySelector("section")
 let used=false
 function clear(){used=true;main.replaceChildren();main.textContent="화면을 닫아 주세요."}
@@ -59,7 +57,8 @@ function render(data,urls){
 render(${payload(card)},${payload(urls)})
 document.currentScript.remove()
 window.addEventListener("pagehide",clear,{once:true})
-</script></html>`
+`
+  return localHTML({ style, body, script }, false)
 }
 
 // 닫기와 버튼 선택을 구분한다. 다음 화면에는 이전 문서와 콜백을 재사용하지 않는다.

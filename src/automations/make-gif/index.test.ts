@@ -97,9 +97,8 @@ async function play({
       assert.ok(!visible)
       events.push("files")
       if (paths instanceof Error) throw paths
-      return paths
+      return paths.map(path => () => { events.push(path); return "PNG" })
     },
-    readPhoto(path) { events.push(path); return "PNG" },
   })
   return { events, alerts, kind: result.kind }
 }

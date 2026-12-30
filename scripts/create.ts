@@ -26,24 +26,11 @@ const files = {
     changes: "첫 버전입니다.",
   }),
   "index.ts": `import { defineModule } from "../../sdk/define-module.ts"
-import { interactive } from "./ui.ts"
 
 export default defineModule<Record<string, never>, {text:string}>({
   validate: raw => Object.keys(raw).length ? {ok:false} : {ok:true,value:{}},
   run: () => ({text:"완료"}),
-  interactive,
 })
-`,
-  "ui.ts": `import type { InteractiveContext, InteractiveExit } from "../../contracts/module.ts"
-import { confirm,show } from "../../sdk/ui/dialogs.ts"
-
-export async function interactive(ctx:InteractiveContext<{text:string}>):Promise<InteractiveExit> {
-  if (!await confirm("${name}","실행할까요?","실행")) return {kind:"cancelled"}
-  const result = await ctx.execute({},{kind:"submit",sequence:1})
-  if (!result.ok) return {kind:"failed",error:result.error}
-  await show("${name}",result.data.text)
-  return {kind:"done"}
-}
 `,
   "index.test.ts": `import {test} from "node:test"
 import assert from "node:assert/strict"

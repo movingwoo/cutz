@@ -6,11 +6,11 @@
   "description": "움짤 만들기",
   "category": "사진",
   "tags": ["GIF", "움짤", "사진", "애니메이션", "왕복"],
-  "version": "1.0.0",
+  "version": "1.0.1",
   "shortcutVersion": "1.0.0",
   "hostApi": 2,
   "requiredApps": [],
   "permissions": [],
   "networkHosts": [],
-  "changes": "사진 2~60장의 순서와 재생 속도를 조절해 GIF를 만듭니다. 정방향, 역방향, 왕복으로 미리 보고 공유 시트에서 이미지 저장을 눌러 사진 앱에 추가할 수 있습니다."
+  "changes": "편집기가 보인 뒤 사진을 나눠 전달합니다. 창을 닫거나 같은 요청을 연속으로 보내도 처리가 중복되지 않습니다."
 }

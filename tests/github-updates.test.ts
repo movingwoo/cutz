@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { device, fixture, key } from "./support.ts"
+import { device, fixture, key, signed, text } from "./support.ts"
 import type { Listing } from "../src/manager/listing.ts"
 import { catalogRow, signCatalog } from "../scripts/catalog.ts"
 import { verifyCatalog } from "../src/manager/sources/catalog.ts"
@@ -9,7 +9,7 @@ import type { Admin } from "../src/contracts/manager.ts"
 import { catalog, refresh } from "../src/manager/catalog.ts"
 import { Library } from "../src/manager/ui/library.ts"
 import { latest } from "../src/packages/activate.ts"
-import { MANAGER, moduleTarget } from "../src/contracts/package.ts"
+import { MANAGER, moduleTarget, type Manifest, type Signed } from "../src/contracts/package.ts"
 import { fetchSigned } from "../src/platform/transport.ts"
 
 test("GitHub에서 Manager 서명을 문자 변환 없이 64바이트 그대로 받는다", async () => {
@@ -140,9 +140,92 @@ test("통합 목록은 빈 목록을 허용하고 중복, 종류, 검색 정보�
   ]) assert.throws(() => verifyCatalog(p, signCatalog(rows, key)))
 })
 
-test("새로고침 중단 뒤 상세 메뉴와 업데이트는 이미 기록한 최신 후보를 사용한다", async t => {
+test("같은 커밋에서 모듈 목록과 Manager를 각각 검증하고 성공한 쪽만 갱신한다", async t => {
   const d = device()
   const session = d.install(fixture(MANAGER))
+  const first = fixture(sample)
+  d.install(first)
+  d.p.repository = "example/cutz"
+  const admin = { platform: d.p, session, change: <T>(fn: () => T) => fn() } as Admin
+  const sha = "b".repeat(40)
+  const urls: string[] = []
+  let body = signCatalog([catalogRow(first.candidate)], key)
+  const next = fixture(MANAGER, 2).candidate
+  let manager: Signed = next
+  const previous = globalThis.Request
+  Object.assign(globalThis, { Request: class {
+    response = { statusCode: 200 }
+    url: string
+    constructor(url: string) { this.url = url }
+    async load() {
+      urls.push(this.url)
+      if (this.url.endsWith("/commits/main")) return { toRawString: () => JSON.stringify({ sha }) }
+      if (this.url.endsWith("/catalog.json")) return { getBytes: () => Buffer.from(JSON.stringify(body)) }
+      return { getBytes: () => this.url.endsWith(".sig") ? manager.signature : manager.bytes }
+    }
+  } })
+  t.after(() => { Object.assign(globalThis, { Request: previous }) })
+  await refresh(admin)
+  const cache = d.snapshot("catalog/"), modules = d.snapshot("seen/module/")
+  const installed = d.snapshot("modules/"), original = d.snapshot("manager/")
+  const updates = new Library(admin, "업데이트")
+  const root = "https://raw.githubusercontent.com/example/cutz/" + sha + "/published/"
+  const row = catalogRow(fixture(sample, 2).candidate)
+  function unsupported(change: Partial<Manifest>) {
+    const descriptor = fixture(other).candidate.descriptor
+    const raw = signed({ ...descriptor, manifest: { ...descriptor.manifest, ...change } })
+    return signCatalog([row, { descriptor: text(raw.bytes), signature: Array.from(raw.signature) }], key)
+  }
+  for (body of [
+    unsupported({ permissions: ["future"] }),
+    unsupported({ hostApi: 3 }),
+    { ...signCatalog([row], key), signature: Array(64).fill(0) },
+  ]) {
+    urls.length = 0
+    await updates.refresh()
+    assert.deepEqual(updates.updates.map(u => u.id), [MANAGER.id])
+    assert.match(updates.error, /모듈 목록/)
+    assert.deepEqual(urls.sort(), [
+      "https://api.github.com/repos/example/cutz/commits/main",
+      root + "catalog.json", root + "manager/descriptor.json", root + "manager/descriptor.sig",
+    ])
+    assert.deepEqual(d.snapshot("catalog/"), cache)
+    assert.deepEqual(d.snapshot("seen/module/"), modules)
+  }
+  const cached = d.snapshot("seen/manager/")
+  const stale = updates.manager!
+  const invalidSignature = { bytes: next.bytes, signature: new Uint8Array(64) }
+  manager = invalidSignature
+  await updates.refresh()
+  assert.equal(updates.partial, false)
+  assert.match(updates.error, /모듈 목록/)
+  assert.match(updates.error, /Manager/)
+  assert.equal(updates.updates.length, 0)
+  body = signCatalog([row], key)
+  for (manager of [
+    invalidSignature,
+    signed({ ...next.descriptor, manifest: { ...next.descriptor.manifest, hostApi: 3 } }),
+  ]) {
+    await updates.refresh()
+    assert.equal(updates.partial, true)
+    assert.match(updates.error, /Manager/)
+    assert.deepEqual(updates.updates.map(u => u.id), [sample.id])
+    assert.equal(await updates.apply([stale]), undefined)
+    assert.deepEqual(d.snapshot("seen/manager/"), cached)
+  }
+  manager = next
+  await updates.refresh()
+  assert.equal(updates.error, "")
+  assert.deepEqual(updates.updates.map(u => u.id), [sample.id, MANAGER.id])
+  assert.deepEqual(d.snapshot("manager/"), original)
+  assert.deepEqual(d.snapshot("modules/"), installed)
+  assert.ok(!urls.some(url => url.includes("/assets/")))
+})
+
+test("새로고침 중단 뒤 상세 메뉴와 업데이트는 이미 기록한 최신 후보를 사용한다", async t => {
+  const d = device()
+  const manager = fixture(MANAGER)
+  const session = d.install(manager)
   d.install(fixture(sample))
   d.p.repository = "example/cutz"
   const admin = { platform: d.p, session, change: <T>(fn: () => T) => fn() } as Admin
@@ -157,6 +240,8 @@ test("새로고침 중단 뒤 상세 메뉴와 업데이트는 이미 기록한 
     constructor(url: string) { this.url = url }
     async load() {
       if (this.url.endsWith("/commits/main")) return { toRawString: () => JSON.stringify({ sha }) }
+      if (this.url.endsWith("/manager/descriptor.json")) return { getBytes: () => manager.candidate.bytes }
+      if (this.url.endsWith("/manager/descriptor.sig")) return { getBytes: () => manager.candidate.signature }
       assert.ok(this.url.endsWith("/catalog.json"))
       return { getBytes: () => Buffer.from(JSON.stringify(body)) }
     }
@@ -170,7 +255,8 @@ test("새로고침 중단 뒤 상세 메뉴와 업데이트는 이미 기록한 
   body = feed(3)
   d.files.set("modules/" + other.id + "/state.lock", new Uint8Array([1]))
   await updates.refresh()
-  assert.ok(updates.error)
+  assert.match(updates.error, /모듈 목록/)
+  assert.doesNotMatch(updates.error, /Manager/)
   assert.deepEqual(d.snapshot("catalog/"), cache)
   assert.equal(latest(d.p, sample)?.descriptor.revision, 3)
   assert.equal(latest(d.p, other)?.descriptor.revision, 2)

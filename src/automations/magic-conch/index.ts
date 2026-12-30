@@ -1,3 +1,4 @@
+import { randomIndex } from "../../sdk/numbers.ts"
 import { defineModule } from "../../sdk/define-module.ts"
 import { question, display } from "./ui.ts"
 
@@ -14,7 +15,7 @@ export default defineModule<{ text: string }, { index: number; text: string }>({
     return { ok: true, value: { text: raw.text } }
   },
   run(_, context) {
-    const position = Math.floor(context.random() * answers.length)
+    const position = randomIndex(context, answers.length)
     return { index: position + 1, text: answers[position].text }
   },
   async interactive(ctx) {

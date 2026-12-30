@@ -1,3 +1,4 @@
+export { tableAvailable } from "./table-available.ts"
 import type { Dictionary } from "../../contracts/request.ts"
 
 export type QuantityPrompt = {
@@ -7,7 +8,6 @@ export type QuantityPrompt = {
 }
 
 // 첫 화면은 Scriptable에서 직접 구성한다. 사용자가 실행 버튼을 누른 경우에만 입력을 반환한다.
-export const tableAvailable = () => typeof UITable !== "undefined" && typeof UITableRow !== "undefined"
 export async function quantityTable({ title, field, picker }: QuantityPrompt) {
   const table = new UITable()
   table.showSeparators = true

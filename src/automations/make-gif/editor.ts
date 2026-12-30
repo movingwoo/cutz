@@ -1,9 +1,14 @@
+import { canvasSource, imageReceiver, imageSource, visibleImagePage } from "../../sdk/ui/image-script.ts"
 import { frame, gifParts, quantize } from "./gif.ts"
 import { layout, style } from "./layout.ts"
 import { maxPhotos, maxSide, order } from "./playback.ts"
 
 export function editor(files = 0) {
   const script = String.raw`
+${canvasSource}
+${imageSource}
+${imageReceiver}
+${visibleImagePage}
 const order=${order},quantize=${quantize},frame=${frame},gifParts=${gifParts}
 const nativeCount=${files}, $=selector=>document.querySelector(selector)
 const picker=$("#picker"),strip=$("#strip"),view=$("#stage canvas"),ctx=view.getContext("2d")
@@ -33,6 +38,7 @@ function clear(){
 }
 window.addEventListener("pagehide",()=>{
   clear()
+  view.width=view.height=0
   gif=null
 },{once:true})
 function problem(text){
@@ -42,28 +48,11 @@ function problem(text){
   show("start")
 }
 
-function read(data){
-  return new Promise((resolve,reject)=>{
-    const reader=new FileReader()
-    reader.onerror=reader.onabort=reject
-    reader.onload=()=>resolve(reader.result)
-    reader.readAsDataURL(data)
-  })
-}
 async function decode(source){
   if(typeof source!=="string"&&typeof createImageBitmap==="function"){
     try{return await createImageBitmap(source)}catch{}
   }
-  const image=new Image()
-  image.src=typeof source==="string"?"data:image/png;base64,"+source:await read(source)
-  await image.decode()
-  return image
-}
-function canvas(width,height){
-  const node=document.createElement("canvas")
-  node.width=width
-  node.height=height
-  return node
+  return decodeImage(typeof source==="string"?"data:image/png;base64,"+source:await readDataURL(source))
 }
 
 // 원본 한 장만 디코딩하고 다음 장을 열기 전에 해제한다. 사진마다 색상 번호와 작은 썸네일만 보관한다.
@@ -75,13 +64,13 @@ async function add(source,total){
     if(!strip.isConnected||!image.width||!image.height)throw Error()
     const ratio=Math.min(1,${maxSide}/Math.max(image.width,image.height))
     const width=Math.max(1,Math.round(image.width*ratio)),height=Math.max(1,Math.round(image.height*ratio))
-    reduced=canvas(width,height)
+    reduced=createCanvas(width,height)
     const draw=reduced.getContext("2d",{willReadFrequently:true})
     draw.fillStyle="#fff"
     draw.fillRect(0,0,width,height)
     draw.imageSmoothingQuality="high"
     draw.drawImage(image,0,0,width,height)
-    const thumb=canvas(96,96),side=Math.min(width,height)
+    const thumb=createCanvas(96,96),side=Math.min(width,height)
     thumb.getContext("2d").drawImage(reduced,(width-side)/2,(height-side)/2,side,side,0,0,96,96)
     const {pixels,palette}=quantize(draw.getImageData(0,0,width,height).data)
     photos.push({pixels,palette,width,height,thumb})
@@ -114,7 +103,7 @@ picker.onchange=()=>{
 }
 $("#files").onclick=async()=>{
   status("파일 앱 준비 중")
-  await send("files")
+  if(await send("files")===false||!strip.isConnected)return
   status("이 화면을 닫아 주세요","파일 앱에서 사진을 여러 장 선택할 수 있습니다.")
 }
 
@@ -264,7 +253,7 @@ async function showGIF(){
     const size=384*1024
     for(let offset=0;offset<gif.size;offset+=size){
       status("GIF 준비 중",Math.floor(offset/gif.size*100)+"%")
-      const url=await read(gif.slice(offset,offset+size))
+      const url=await readDataURL(gif.slice(offset,offset+size))
       if(!strip.isConnected)return
       parts.push(url.split(",")[1])
     }
@@ -307,23 +296,10 @@ shareButton.onclick=()=>{if(!shareButton.hidden)share(true)}
 if(nativeCount){
   $("#again").hidden=true
   // 창이 보인 뒤에만 한 번 요청한다. 첫 프레임 알림이 멈추면 타이머가 대신한다.
-  let requested=false
-  function ready(){
-    if(requested||document.hidden||!strip.isConnected)return
-    requested=true
-    document.removeEventListener("visibilitychange",visible)
-    send("ready")
-  }
-  function visible(){
-    if(document.hidden||requested)return
-    requestAnimationFrame(()=>requestAnimationFrame(ready))
-    setTimeout(ready,200)
-  }
-  document.addEventListener("visibilitychange",visible)
-  visible()
+  whenVisible(strip,()=>send("ready"))
 }
 return {
-  load(data){
+  load:receiveImage(data=>{
     add(data,nativeCount).then(()=>{
       if(photos.length===nativeCount)start()
       else send("next")
@@ -333,7 +309,7 @@ return {
       send("error")
     })
     return true
-  },
+  }),
   encode(plan){
     encode(plan)
     return true

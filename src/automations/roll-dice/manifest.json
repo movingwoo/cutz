@@ -5,11 +5,11 @@
   "category": "게임",
   "tags": ["다이스", "랜덤", "확률"],
   "description": "다이스 롤",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "permissions": [],
   "requiredApps": [],
   "networkHosts": [],
   "kind": "module",
   "hostApi": 2,
-  "changes": "모듈 버전만 변경했습니다. 기존 단축어는 그대로 사용하세요."
+  "changes": "다시 굴린 뒤 화면을 불러오지 못하면 새로 굴리지 않고 계산한 결과를 기본 창에 표시합니다."
 }

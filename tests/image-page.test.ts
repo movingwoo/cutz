@@ -1,7 +1,8 @@
 import { afterEach, test } from "node:test"
 import assert from "node:assert/strict"
 import { runInNewContext } from "node:vm"
-import { exportPNG, openImagePage, pickPhoto, savePhoto } from "../src/sdk/ui/image-page.ts"
+import { exportPNG, openImagePage, pickPhoto, savePhoto, transferImage } from "../src/sdk/ui/image-page.ts"
+import { imageReceiver, visibleImagePage } from "../src/sdk/ui/image-script.ts"
 
 afterEach(() => {
   for (const k of ["WebView", "UUID", "DocumentPicker", "Photos", "Image", "Data"]) Reflect.deleteProperty(globalThis, k)
@@ -85,6 +86,7 @@ test("첫 화면에서 X로 닫으면 사용자 응답이나 닫힌 WebView를 �
   })
   const page = await openImagePage({ body: "", style: "", script: "return {}" })
   const answer = page.next()
+  await assert.rejects(page.next(), /이미 화면 응답/)
   dismiss()
   assert.equal(await answer, null)
   const finished = await Promise.race([
@@ -95,12 +97,66 @@ test("첫 화면에서 X로 닫으면 사용자 응답이나 닫힌 WebView를 �
   assert.equal(finished, true)
 })
 
+test("사진 전송은 마지막 조각에서 한 번만 디코딩하고 닫기와 중간 실패 시 중단한다", async () => {
+  const received: string[] = []
+  const receive = runInNewContext(imageReceiver + "\nreceiveImage(data=>{received.push(data);return true})", {
+    window: { addEventListener() {} }, received,
+  })
+  const part = "x".repeat(512 * 1024)
+  for (const data of [part, part + "끝", part + part]) {
+    const lengths: number[] = []
+    assert.equal(await transferImage(data, async (chunk, last) => {
+      lengths.push(chunk.length)
+      assert.equal(received.length, 0)
+      return receive(chunk, last)
+    }), true)
+    assert.deepEqual(received.splice(0), [data])
+    assert.equal(lengths.length, Math.ceil(data.length / part.length))
+    assert.equal(lengths[0], part.length)
+  }
+  let count = 0
+  assert.equal(await transferImage(part + part, async () => { count++; return null }), null)
+  assert.equal(count, 1)
+  await assert.rejects(transferImage(part + part, async () => "오류"), /사진 전달 실패/)
+  assert.equal(await transferImage(part, async () => "다른 크기"), "다른 크기")
+  await assert.rejects(transferImage("", async () => true), /빈 사진/)
+})
+
+test("사진 요청은 숨은 동안 대기하고 프레임과 타이머가 겹치거나 도중에 닫혀도 한 번 이하로 보낸다", () => {
+  for (const close of [true, false]) {
+    const listeners = new Map<string, () => void>()
+    const page = {
+      hidden: true,
+      addEventListener(name: string, fn: () => void) { listeners.set(name, fn) },
+      removeEventListener(name: string) { listeners.delete(name) },
+    }
+    let calls = 0
+    const frames: (() => void)[] = [], timers: (() => void)[] = []
+    runInNewContext(visibleImagePage + "\nwhenVisible({isConnected:true},ready)", {
+      window: page, document: page, ready() { calls++ },
+      requestAnimationFrame: (fn: () => void) => frames.push(fn),
+      setTimeout: (fn: () => void) => timers.push(fn),
+      cancelAnimationFrame() {}, clearTimeout() {},
+    })
+    assert.equal(frames.length + timers.length, 0)
+    page.hidden = false
+    listeners.get("visibilitychange")!()
+    frames.shift()!()
+    if (close) listeners.get("pagehide")!()
+    timers.shift()!()
+    frames.shift()!()
+    assert.equal(calls, close ? 0 : 1)
+    assert.equal(listeners.size, 0)
+  }
+})
+
 test("로컬 이미지 화면은 외부 탐색을 차단하고 빠른 제출과 닫기를 한 번씩 처리한다", async () => {
   let dismiss!: () => void, hide!: () => void
   let visible = false, disposed = false
   let request!: (url: string) => boolean
   const urls: string[] = []
   const sandbox = {
+    replies: [] as [string, boolean][],
     document: {
       currentScript: { remove() {} },
       body: { append() {}, replaceChildren() { disposed = true } },
@@ -152,8 +208,14 @@ test("로컬 이미지 화면은 외부 탐색을 차단하고 빠른 제출과 
   assert.equal(await answer, 2)
   assert.deepEqual(urls, ["cutz-action://local/id0/0", "cutz-action://local/id1/0"])
   const pending = page.next()
+  runInNewContext('for(const v of ["first","second"]) send(v).then(ok=>replies.push([v,ok]))', sandbox)
+  assert.equal(await pending, "first")
+  assert.equal(urls.length, 3, "읽기 전 중복 링크 차단")
+  assert.deepEqual(Object.fromEntries(sandbox.replies), { first: true, second: false })
+  runInNewContext('send("closing").then(ok=>replies.push(["closing",ok]))', sandbox)
   dismiss()
-  assert.equal(await pending, null)
+  assert.equal(await page.next(), null)
+  assert.equal(Object.fromEntries(sandbox.replies).closing, false)
   assert.equal(await page.call("push", 3), null)
   await page.close()
   assert.ok(disposed)

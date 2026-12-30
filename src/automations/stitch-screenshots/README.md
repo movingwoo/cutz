@@ -64,7 +64,7 @@ Scriptable의 **Run Script**에 아래 사전을 전달합니다. `rows`는 사�
 {
   "ok": true,
   "id": "stitch-screenshots",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "data": {
     "overlaps": [3, 0],
     "review": [2],

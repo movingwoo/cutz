@@ -3,7 +3,7 @@ import { MANAGER, moduleTarget, type Platform } from "../../contracts/package.ts
 import { messages } from "../../packages/errors.ts"
 import { isId } from "../../packages/format.ts"
 import { prune } from "../../packages/state.ts"
-import { catalog, checkManager, latestModule, refresh, type Catalog } from "../catalog.ts"
+import { catalog, checkUpdates, latestModule, refresh, type Catalog } from "../catalog.ts"
 import type { Listing } from "../listing.ts"
 import { done, managerUpdate, moduleItem, type Item, type Update } from "./actions.ts"
 
@@ -12,6 +12,18 @@ export const hint = "최신 업데이트 목록을 불러옵니다."
 export const warning = "일부 항목의 설치 상태를 확인할 수 없습니다."
 export const failed = "최신 업데이트 목록을 불러오지 못했습니다. 잠시 후 다시 시도하세요."
 export const current = "최신 버전입니다."
+
+function checkFailure(source: "모듈 목록" | "Manager" | "단축어 목록", error: unknown) {
+  const code = (error as { code?: string })?.code
+  if (code === "BUSY") return source + " · " + messages.BUSY
+  if (code === "INCOMPATIBLE") {
+    return source === "Manager"
+      ? "새 Manager가 현재 Core와 호환되지 않습니다."
+      : source + "에 호환되지 않는 항목이 있습니다."
+  }
+  const subject = source === "Manager" ? "Manager 업데이트를" : source + "을"
+  return subject + (code === "VERIFY_FAILED" ? " 검증하지 못했습니다." : " 불러오지 못했습니다.")
+}
 
 const pageSize = 40
 export function page<T>(items: T[], offset: number) {
@@ -45,6 +57,7 @@ export class Library {
   manager?: Update
   managerError = false
   checked = false
+  partial = false
   error = ""
 
   constructor(admin: Admin, section: Section) {
@@ -59,7 +72,7 @@ export class Library {
     this.load(local)
   }
 
-  private load(local: Set<string>) {
+  private load(local: Set<string>, includeManager = true) {
     const { available } = this.data
     const ids = this.section === "단축어" ? new Set([...available.keys(), ...local]) : local
     this.items.clear()
@@ -67,6 +80,7 @@ export class Library {
     if (this.section === "업데이트") {
       this.managerError = false
       this.manager = undefined
+      if (!includeManager) return
       try {
         this.manager = managerUpdate(this.admin)
       } catch {
@@ -88,24 +102,33 @@ export class Library {
   async refresh() {
     this.error = ""
     this.checked = false
-    const data: Catalog = { available: new Map(), listings: new Map() }
+    this.partial = false
+    let data: Catalog | undefined
+    let managerVerified = false
     try {
-      const commit = await refresh(this.admin, data)
-      if (this.section === "업데이트") await checkManager(this.admin, commit)
-    } catch (error) {
-      const code = (error as { code?: string })?.code
-      if (code === "BUSY" || code === "INCOMPATIBLE") this.error = messages[code]
-      else this.error = this.section === "업데이트" ? failed : "단축어 목록을 불러오지 못했습니다. 잠시 후 다시 시도하세요."
-      if (this.section === "업데이트") {
-        const local = localIds(this.admin.platform)
-        this.data.available = catalog(this.admin.platform, local)
-        this.load(local)
+      if (this.section === "단축어") {
+        data = await refresh(this.admin)
+      } else {
+        const [modules, manager] = await checkUpdates(this.admin)
+        this.partial = modules.status !== manager.status
+        const errors: string[] = []
+        if (modules.status === "fulfilled") data = modules.value
+        else errors.push(checkFailure("모듈 목록", modules.reason))
+        if (manager.status === "fulfilled") managerVerified = true
+        else errors.push(checkFailure("Manager", manager.reason))
+        this.error = errors.join("\n")
       }
-      return
+    } catch (error) {
+      if (this.section === "단축어") {
+        this.error = checkFailure("단축어 목록", error)
+        return
+      }
+      this.error = failed
     }
-    this.data = data
-    this.load(localIds(this.admin.platform))
-    this.checked = true
+    const local = localIds(this.admin.platform)
+    this.data = data ?? { available: catalog(this.admin.platform, local), listings: new Map() }
+    this.load(local, managerVerified)
+    this.checked = !this.error
   }
 
   get incomplete() {
@@ -121,7 +144,10 @@ export class Library {
 
   async apply(updates: Update[]): Promise<ManagerExit | void> {
     for (const entry of updates) {
-      if (entry.id === MANAGER.id) return (await entry.apply()) ? done : undefined
+      if (entry.id === MANAGER.id) {
+        if (entry !== this.manager) return
+        return (await entry.apply()) ? done : undefined
+      }
       if (this.items.get(entry.id)?.update !== entry) return
       const accepted = await entry.apply()
       this.reload(entry.id)

@@ -83,6 +83,75 @@ test("업데이트 확인 직후 최신 상태나 새 목록을 표시하고 모
     }),
   )
 })
+test("표와 기본 메뉴는 검증에 실패한 대상을 알리고 다른 쪽만 승인 후 받는다", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "cutz-manager-update-"))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  await buildTarget("host", key, dir, githubRepository)
+  const { descriptor } = await buildTarget("manager", key, dir)
+  const manager = fixture(MANAGER, descriptor.revision + 1, undefined, descriptor.manifest)
+  const first = fixture(sample)
+  const second = fixture(sample, 2)
+  const catalog = (item: typeof first) =>
+    Buffer.from(JSON.stringify(signCatalog([catalogRow(item.candidate)], key))).toString("base64")
+  const initial = { ...(await exportedFiles(dir, [])), ...filesFor(first), "catalog.json": catalog(first) }
+  const source = (await harness(dir)) + github + `
+  ;(async()=>{
+    await setup([item])
+    const cache=files.get(root+"catalog/signed.json").toRawString()
+    const installed=snapshot(item.id), before=snapshot("manager")
+    const title=expectedListName(target.name)
+    Object.assign(payload,patch)
+    requests.length=0
+    let warning, selected=false
+    installTable(async table=>{
+      if(selected)return
+      await table.edit("업데이트 확인")
+      const rows=table.visible.filter(row=>row.onSelect)
+      if(rows.length!==1 || table.find("모두 업데이트"))return
+      warning=table.visible.find(row=>row.cells[0].title==="일부 업데이트 확인 실패")?.cells[0].subtitle
+      decisions.push(-1)
+      table.select(title)
+      selected=true
+    })
+    await manage("업데이트")
+    checked(selected && warning?.includes(failed),"표에 실패한 대상과 검증된 업데이트 표시")
+    checked(snapshot("manager")===before && snapshot(item.id)===installed,"승인 거절 시 설치본 유지")
+    checked(!requests.some(u=>u.includes("/assets/")),"승인 전 JS 다운로드 금지")
+    delete globalThis.UITable
+    const sheet=Alert.prototype.presentSheet
+    let detail
+    Alert.prototype.presentSheet=function(){
+      if(this.actions.length===1 && this.actions[0]===title+" 업데이트")detail=this.message
+      return sheet.call(this)
+    }
+    await manage("업데이트","업데이트 확인",title+" 업데이트")
+    checked(detail===warning,"기본 메뉴에도 같은 실패 원인과 선택지 표시")
+    checked(requests.filter(u=>u.includes("/assets/")).length===1,"승인 후 JS 한 건만 받기")
+    const saved=files.get(root+"catalog/signed.json").toRawString()
+    if(target.id==="manager"){
+      checked(snapshot("manager")!==before && snapshot(item.id)===installed,"Manager만 갱신")
+      checked(saved===cache,"마지막 정상 목록 보존")
+    }else{
+      checked(snapshot("manager")===before && snapshot(item.id)!==installed,"모듈만 갱신")
+      checked(saved!==cache,"새 정상 목록 반영")
+    }
+    offline=true
+    checked((await call(request(item.id,{}))).ok,"모듈 오프라인 실행")
+    return true
+  })()`
+  const patch = { ...filesFor(manager), ...filesFor(second), "catalog.json": catalog(second) }
+  const badCatalog = { ...signCatalog([catalogRow(second.candidate)], key), signature: Array(64).fill(0) }
+  for (const [target, failed, invalid] of [
+    [manager, "모듈 목록", { "catalog.json": Buffer.from(JSON.stringify(badCatalog)).toString("base64") }],
+    [second, "Manager", { "manager/descriptor.sig": Buffer.alloc(64).toString("base64") }],
+  ] as const) {
+    assert.ok(await runInNewContext(source, {
+      decodeBase64: dec, repo: githubRepository, item: first.candidate.descriptor.manifest,
+      target: target.candidate.descriptor.manifest, failed, payload: { ...initial }, patch: { ...patch, ...invalid },
+    }))
+  }
+})
+
 test("GitHub 설치 후 iCloud 동기화 한 건만 승인하고 복원한다. 같은 번호의 다른 서명본은 거부한다", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "cutz-cloud-"))
   t.after(() => rm(dir, { recursive: true, force: true }))
@@ -193,7 +262,9 @@ test("CUTZ_SYNC_DIR을 임시 문서 폴더로 지정하면 선택한 ID만 복�
       stdio: "pipe",
     })
   for (const item of [sample, other]) invoke("create.ts", [item.id])
+  assert.ok(!(await readdir(join(modules, sample.id))).includes("ui.ts"))
   invoke("modules.ts", [sample.id])
+  assert.ok((await readJSON(join(dir, "dist/graphs", sample.id + ".json"))).includes("src/sdk/default.ts"))
   const folder = join(docs, "CutzPackages")
   assert.deepEqual((await readdir(folder)).sort(), ["assets", "modules"])
   assert.deepEqual(await readdir(join(folder, "modules")), [sample.id])

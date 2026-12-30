@@ -40,7 +40,7 @@ Scriptable의 **Run Script**에 다음 사전을 전달합니다. `count`와 `wi
 {
   "ok": true,
   "id": "draw-lots",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "data": {
     "tickets": [
       { "number": 1, "result": "꽝" },

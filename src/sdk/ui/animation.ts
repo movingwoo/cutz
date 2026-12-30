@@ -1,4 +1,4 @@
-import { duringStartup, localPage } from "./web.ts"
+import { duringStartup, localHTML, localPage, payload } from "./web.ts"
 import { show } from "./dialogs.ts"
 import { deepBlue, primaryBlue, screenBackground } from "./theme.ts"
 
@@ -42,11 +42,24 @@ function showResultImage(host,image,message,repeat){
   }
   const img=new Image()
   const timer=setTimeout(fail,4000)
-  let finished=false
+  let finished=false,frameId,revealTimer,repeatTimer
+  function clearLoad(){
+    clearTimeout(timer)
+    clearTimeout(revealTimer)
+    if(frameId!==undefined)cancelAnimationFrame(frameId)
+  }
+  window.addEventListener("pagehide",()=>{
+    finished=true
+    clearLoad()
+    clearTimeout(repeatTimer)
+    img.onload=img.onerror=null
+    img.removeAttribute("src")
+    root.replaceChildren()
+  },{once:true})
   function fail(){
     if(finished)return
     finished=true
-    clearTimeout(timer)
+    clearLoad()
     status.textContent=message
     if(again)again.disabled=false
   }
@@ -54,13 +67,13 @@ function showResultImage(host,image,message,repeat){
     if(finished)return
     if(!img.naturalWidth)return fail()
     finished=true
-    clearTimeout(timer)
+    clearLoad()
     const frame=document.createElement("figure")
     frame.append(img)
     status.replaceWith(frame)
     if(again){
       if(reduced)again.disabled=false
-      else setTimeout(()=>{again.disabled=false},image.repeat.delayMs)
+      else repeatTimer=setTimeout(()=>{again.disabled=false},image.repeat.delayMs)
     }
   }
   img.alt=message
@@ -69,11 +82,11 @@ function showResultImage(host,image,message,repeat){
     // 창이 붙기 전에 이미지가 준비되면 WebKit에서 다음 프레임 알림이 멈출 수 있다.
     // 이때도 불러온 그림을 표시한다. 먼저 완료한 경로만 결과를 공개한다.
     if(reduced)return reveal()
-    setTimeout(reveal,200)
+    revealTimer=setTimeout(reveal,200)
     try{
       if(img.decode)await img.decode()
       // WebView를 열기 전에 이미지가 준비돼도 첫 화면에서 연출을 시작한다.
-      requestAnimationFrame(()=>requestAnimationFrame(reveal))
+      if(!finished)frameId=requestAnimationFrame(()=>{frameId=requestAnimationFrame(reveal)})
     }catch{fail()}
   }
   if(image.svg){
@@ -86,13 +99,8 @@ function showResultImage(host,image,message,repeat){
 `
 
 export function imagePage(title: string, message: string, image?: ResultImage, repeatURL?: string) {
-  const payload = JSON.stringify({ title, message, image, repeatURL }).replace(/</g, "\\u003c")
   const text = message.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-  return `<!doctype html><html lang="ko"><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<style>
+  const style = `
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:20px;color:#f7faff;
   background:${screenBackground};
@@ -100,9 +108,10 @@ body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center
 main{width:min(100%,460px);min-width:0;text-align:center}
 h1{font-size:clamp(23px,6vw,30px);letter-spacing:-.045em;margin:0 0 22px}
 #result{box-shadow:0 12px 34px #05152555}
-</style></head><body><main>${image?.hideTitle ? "" : "<h1></h1>"}<div id="result">${text}</div></main>
-<script>${imageRenderer}
-const data=${payload}
+`
+  const body = `<main>${image?.hideTitle ? "" : "<h1></h1>"}<div id="result">${text}</div></main>`
+  const script = `${imageRenderer}
+const data=${payload({ title, message, image, repeatURL })}
 if(data.image?.hideTitle)document.querySelector("main").setAttribute("aria-label",data.title)
 else document.querySelector("h1").textContent=data.title
 const host=document.getElementById("result")
@@ -116,7 +125,8 @@ if(data.repeatURL){
 }else if(data.image){
   showResultImage(host,data.image,data.message)
 }
-</script></body></html>`
+`
+  return localHTML({ style, body, script })
 }
 
 // 같은 선택의 결과만 한 창에서 교체한다. 창을 닫으면 대기 중인 반복 요청도 끝난다.
@@ -126,8 +136,8 @@ export function imageDialog() {
   let closed = false
   let textOnly = typeof WebView === "undefined"
   return async (title: string, message: string, image: ResultImage): Promise<boolean> => {
-    if (closed) return false
     if (textOnly) return show(title, message, image.repeat?.label)
+    if (closed) return false
     try {
       const page = (view ??= new WebView())
       let url: string | undefined
@@ -148,8 +158,9 @@ export function imageDialog() {
       return false
     } catch {
       // 이미 뽑은 결과를 기본 창에 한 번만 표시한다.
-      await end?.catch(() => {})
+      // 먼저 닫힌 경우와 로딩 오류 후 이전 창을 닫은 경우를 구분한다.
       if (closed) return false
+      await end?.catch(() => {})
       textOnly = true
       return show(title, message, image.repeat?.label)
     }

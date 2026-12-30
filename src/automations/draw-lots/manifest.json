@@ -6,10 +6,10 @@
   "category": "게임",
   "tags": ["랜덤", "추첨", "뽑기"],
   "description": "제비 뽑기",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "hostApi": 2,
   "requiredApps": [],
   "permissions": [],
   "networkHosts": [],
-  "changes": "모듈 버전만 변경했습니다. 기존 단축어는 그대로 사용하세요."
+  "changes": "인원과 당첨 수의 범위를 검사하고 한 번 정한 추첨 결과를 화면과 기본 메뉴에서 그대로 표시합니다."
 }

@@ -143,6 +143,12 @@ class Alert {
     const key = menu.shift()
     if (typeof key === "string") {
       const index = this.actions.indexOf(key)
+      // 공통 설치·배포·독립성 시나리오에서 원하는 항목이 나올 때까지 실제 메뉴를 넘긴다.
+      if (index < 0 && (this.title === "단축어" || this.title === "업데이트") &&
+          (key.includes(" · ") || key.endsWith(" 업데이트")) && this.actions.includes("더 보기")) {
+        menu.unshift(key)
+        return this.actions.indexOf("더 보기")
+      }
       if (index < 0) throw Error("메뉴에 없는 항목 " + key + " / " + JSON.stringify(this.actions))
       return index
     }
@@ -206,6 +212,17 @@ function installTable(present) {
       const cell = this.find(label)
       if (!cell || cell.dismissOnTap || this.dismissed) throw Error("표에 유지할 버튼 " + label)
       await cell.onTap()
+    }
+    async visitPages(visit) {
+      const seen = new Set()
+      while (true) {
+        const rows = this.visible.filter(row => row.onSelect)
+        const first = rows[0]?.cells[0].title
+        checked(!seen.has(first), "같은 페이지 반복 " + first)
+        seen.add(first)
+        if (visit(rows) || !this.find("더 보기")) return
+        await this.edit("더 보기")
+      }
     }
     select(title) {
       const row = this.visible.find(item => item.cells[0].title === title)

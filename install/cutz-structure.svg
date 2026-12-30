@@ -1,74 +1,79 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="800" height="412" viewBox="0 0 800 412" role="img" aria-labelledby="title desc" lang="ko">
+<svg xmlns="http://www.w3.org/2000/svg" id="still" width="800" height="412" viewBox="0 0 800 412" role="img" aria-labelledby="title desc" lang="ko">
   <title id="title">Cutz의 관리와 실행 경로</title>
   <desc id="desc">단축어 앱에서 Cutz Manager를 열면 Scriptable의 Cutz Core가 관리 화면을 엽니다. 기능별 단축어를 열면 Cutz Core가 해당 모듈을 직접 실행합니다.</desc>
   <defs>
-    <linearGradient id="core" x1="0" x2="1" y1="0" y2="0.3">
-      <stop stop-color="#123260"/>
-      <stop offset="1" stop-color="#0a2547"/>
-    </linearGradient>
     <style>
       text { font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; }
-      .title { font-size: 26px; font-weight: 700; fill: #112948; }
-      .subtitle { font-size: 20px; font-weight: 500; fill: #395170; }
-      .icon { fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
-      .route { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+      .title { font-size: 26px; font-weight: 700; fill: #fff; }
+      .subtitle { font-size: 20px; font-weight: 500; fill: #c6c6c6; }
+      .tile { fill: #303030; }
+      .icon { fill: none; stroke: #f5f5f5; stroke-width: 2.8; }
+      .flow { opacity: 0; }
+      @media (prefers-reduced-motion: no-preference) {
+        svg:not(:target) .flow { animation: downward 2.4s linear infinite; }
+        svg:not(:target) .nodes { animation: relay 2.4s linear infinite; }
+      }
+      @keyframes downward {
+        0% { transform: translateY(0); opacity: 0; }
+        10%, 37%, 64%, 90% { opacity: 1; }
+        43%, 57% { opacity: 0; }
+        100% { transform: translateY(158px); opacity: 0; }
+      }
+      @keyframes relay {
+        37%, 64% { fill: #292929; stroke: #adadad; }
+        45%, 56% { fill: #fff; stroke: #fff; }
+      }
     </style>
-    <path id="link" d="M0 0v34m-7-7 7 7 7-7" class="route"/>
   </defs>
-  <rect width="800" height="412" rx="26" fill="#f1f5fb"/>
-  <g fill="#fff" stroke="#d5e0f0" stroke-width="1.5">
-    <rect x="20" y="20" width="369" height="97" rx="18"/>
-    <rect x="411" y="20" width="369" height="97" rx="18"/>
-    <rect x="20" y="295" width="369" height="97" rx="18"/>
-    <rect x="411" y="295" width="369" height="97" rx="18"/>
+  <rect width="800" height="412" fill="#000"/>
+  <g fill="#161616" stroke="#3b3b3b">
+    <rect x="20" y="20" width="369" height="97"/>
+    <rect x="411" y="20" width="369" height="97"/>
+    <rect x="20" y="295" width="369" height="97"/>
+    <rect x="411" y="295" width="369" height="97"/>
   </g>
 
   <!-- 두 단축어 모두 같은 Scriptable 스크립트를 호출한다. -->
-  <g color="#0968d8">
-    <rect x="40" y="41" width="55" height="55" rx="16" fill="#e5f0ff"/>
-    <g transform="translate(67.5 68.5)" class="icon">
-      <path d="M-15-7 0-15 15-7 0 1Z" fill="#bad9ff"/>
-      <path d="M-15 0 0 8 15 0M-15 7 0 15 15 7"/>
-    </g>
-    <g transform="translate(204.5 122)"><use href="#link"/></g>
-    <g transform="translate(204.5 256)"><use href="#link"/></g>
+  <rect class="tile" x="40" y="41" width="55" height="55"/>
+  <g transform="translate(67.5 68.5)" class="icon">
+    <path d="M-15-7 0-15 15-7 0 1Z" fill="#777"/>
+    <path d="M-15 0 0 8 15 0M-15 7 0 15 15 7"/>
   </g>
-  <g color="#027d73">
-    <rect x="431" y="41" width="55" height="55" rx="16" fill="#dcf6ef"/>
-    <path class="icon" transform="translate(458.5 68.5)" d="M3-16-12 3H-2L-4 16 12-3H2Z" fill="#96e5d4"/>
-    <g transform="translate(595.5 122)"><use href="#link"/></g>
-    <g transform="translate(595.5 256)"><use href="#link"/></g>
-  </g>
+  <rect class="tile" x="431" y="41" width="55" height="55"/>
+  <path transform="translate(458.5 68.5)" d="M3-16-12 3H-2L-4 16 12-3H2Z" fill="#f5f5f5" stroke="#f5f5f5" stroke-width="2"/>
   <text class="title" x="111" y="64">Cutz Manager</text>
   <text class="subtitle" x="111" y="92">관리용 단축어</text>
   <text class="title" x="502" y="64">기능별 단축어</text>
   <text class="subtitle" x="502" y="92">예시 · Cutz 주사위 굴리기</text>
 
-  <rect x="20" y="161" width="760" height="90" rx="18" fill="url(#core)"/>
+  <rect x="20" y="161" width="760" height="90" fill="#292929" stroke="#545454"/>
   <g transform="translate(400 206)" text-anchor="middle">
     <text y="-2" font-size="29" font-weight="700" fill="#fff">Cutz Core</text>
-    <text y="25" font-size="20" font-weight="500" fill="#d2e6ff">Scriptable에서 요청을 구분합니다</text>
+    <text class="subtitle" y="25">Scriptable에서 요청 구분</text>
   </g>
-  <g fill="none" stroke-width="3">
-    <path d="M204.5 161v90" stroke="#69b3ff"/>
-    <path d="M595.5 161v90" stroke="#55daca"/>
-    <circle cx="204.5" cy="206" r="7" fill="#123260" stroke="#69b3ff"/>
-    <circle cx="595.5" cy="206" r="7" fill="#0a2547" stroke="#55daca"/>
+  <g fill="none" stroke-width="2.5">
+    <path d="M204.5 117V295M595.5 117V295" stroke="#707070"/>
+    <path d="M197.5 144l7 7 7-7M588.5 144l7 7 7-7M197.5 278l7 7 7-7M588.5 278l7 7 7-7" stroke="#bdbdbd"/>
+    <path class="flow" d="M204.5 118v16m-7-7 7 7 7-7M595.5 118v16m-7-7 7 7 7-7" stroke="#fff" stroke-width="3"/>
+    <g class="nodes" fill="#292929" stroke="#adadad">
+      <circle cx="204.5" cy="206" r="7"/>
+      <circle cx="595.5" cy="206" r="7"/>
+    </g>
   </g>
 
-  <rect x="40" y="316" width="55" height="55" rx="16" fill="#e5f0ff"/>
-  <g class="icon" color="#0968d8" transform="translate(67.5 343.5)">
+  <rect class="tile" x="40" y="316" width="55" height="55"/>
+  <g class="icon" transform="translate(67.5 343.5)">
     <path d="M-14-10h28M-14 0h28M-14 10h28"/>
-    <g fill="#e5f0ff"><circle cx="-5" cy="-10" r="3.5"/><circle cx="6" r="3.5"/><circle cx="-3" cy="10" r="3.5"/></g>
+    <g class="tile"><circle cx="-5" cy="-10" r="3.5"/><circle cx="6" r="3.5"/><circle cx="-3" cy="10" r="3.5"/></g>
   </g>
   <text class="title" x="111" y="339">Manager</text>
   <text class="subtitle" x="111" y="367">단축어 검색 · 연동 · 업데이트</text>
-  <rect x="431" y="316" width="55" height="55" rx="16" fill="#dcf6ef"/>
-  <g transform="translate(458.5 343.5) rotate(12)" fill="#027d73">
-    <rect x="-14" y="-14" width="28" height="28" rx="6" fill="none" stroke="#027d73" stroke-width="2.8"/>
+  <rect class="tile" x="431" y="316" width="55" height="55"/>
+  <g transform="translate(458.5 343.5) rotate(12)" fill="#f5f5f5">
+    <rect class="icon" x="-14" y="-14" width="28" height="28"/>
     <circle cx="-7" cy="-7" r="2.2"/><circle cx="7" cy="-7" r="2.2"/><circle r="2.2"/>
     <circle cx="-7" cy="7" r="2.2"/><circle cx="7" cy="7" r="2.2"/>
   </g>
   <text class="title" x="502" y="339">기능 모듈</text>
-  <text class="subtitle" x="502" y="367">선택한 기능을 바로 실행</text>
+  <text class="subtitle" x="502" y="367">선택한 모듈 기능 실행</text>
 </svg>

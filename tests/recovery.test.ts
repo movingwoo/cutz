@@ -35,6 +35,27 @@ test("설치 상태 점검은 두 상태 사본에서 참조하지 않는 설치
   assert.equal(restore(d.p, sample, d.state()).current?.revision, 3)
 })
 
+test("삭제 기록 손상으로 격리한 상태가 가리키는 JS와 설정은 점검 뒤에도 복구할 수 있다", () => {
+  const d = device()
+  d.install()
+  const first = transaction(d.p, sample, tx => tx.commit({
+    current: { ...tx.state.current!, ...writeSettings(d.p, sample, { limit: 42 }) },
+  })).current!
+  const refs = [first, d.install(fixture(sample, 2)).current!, d.install(fixture(sample, 3)).current!]
+  d.files.set(root + "delete.pending.json", bytes("broken"))
+  resetBroken(d.p, sample, fingerprint(d.p, sample))
+  const recovery = d.snapshot(root + "recovery/")
+  assert.ok(recovery.length >= 2)
+  const active = d.install(fixture(sample, 4)).current!
+  prune(d.p, sample)
+  for (const ref of refs) {
+    assert.equal(installed(d.p, sample, ref).hash, ref.descriptorHash)
+    assert.equal(settings(d.p, sample, ref).limit, 42)
+  }
+  assert.deepEqual(d.snapshot(root + "recovery/"), recovery)
+  assert.equal(d.state().current?.installId, active.installId)
+})
+
 for (const name of ["descriptor.json", "descriptor.sig", "index.js"]) {
   test("손상 시 import 전 중단 · " + name, async () => {
     const d = device(),

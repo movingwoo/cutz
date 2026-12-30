@@ -237,12 +237,18 @@ export function prune(p: Platform, t: Target) {
   const root = pathFor(t)
   transaction(p, t, () => {
     const keep = new Set<string>()
-    for (const name of [current, backup]) {
-      const state = snapshot(p, root + name)
-      ensure(state)
-      for (const r of [state.current, state.previous, state.retained]) {
-        if (r && "installId" in r) keep.add(String(r.installId))
-        if (r?.settingsId) keep.add(r.settingsId)
+    // 복구 사본을 읽을 수 없으면 참조를 추측해 파일을 지우지 않는다.
+    const saved = root + "recovery"
+    const folders = p.storage.list(saved).filter(isUUID).map(id => saved + "/" + id + "/")
+    for (const dir of [root, ...folders]) {
+      for (const name of [current, backup]) {
+        const state = readJson(p, dir + name)
+        if (dir !== root && state === undefined) continue
+        validate(state)
+        for (const r of [state.current, state.previous, state.retained]) {
+          if (r && "installId" in r) keep.add(String(r.installId))
+          if (r?.settingsId) keep.add(r.settingsId)
+        }
       }
     }
     for (const folder of ["settings", "installs"]) {

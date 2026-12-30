@@ -74,7 +74,8 @@ test("첫 화면에서 X로 닫으면 사용자 응답이나 닫힌 WebView를 �
         calls.push((closed ? "닫은 뒤 " : "표시 중 ") + code)
         return new Promise(() => {})
       }
-      present() {
+      present(fullscreen: boolean) {
+        assert.equal(fullscreen, false, "기본 이미지 창의 표시 방식을 유지한다")
         visible = true
         return new Promise<void>((resolve) => {
           dismiss = () => { closed = true; resolve() }
@@ -135,13 +136,14 @@ test("로컬 이미지 화면은 외부 탐색을 차단하고 빠른 제출과 
           runInNewContext(code, sandbox)
         })
       }
-      present() {
+      present(fullscreen: boolean) {
+        assert.equal(fullscreen, true, "전체 화면을 요청한 편집기에만 적용한다")
         visible = true
         return new Promise<void>((resolve) => { dismiss = () => { hide(); resolve() } })
       }
     },
   })
-  const page = await openImagePage({ body: "", style: "", script: "return {push(v){send(v);return true}}" })
+  const page = await openImagePage({ body: "", style: "", script: "return {push(v){send(v);return true}}", fullscreen: true })
   assert.equal(await page.call("push", "</script>"), true)
   assert.equal(await page.next(), "</script>")
   assert.equal(request(urls[0]), false)

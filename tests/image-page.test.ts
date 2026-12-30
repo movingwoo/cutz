@@ -158,3 +158,33 @@ test("로컬 이미지 화면은 외부 탐색을 차단하고 빠른 제출과 
   await page.close()
   assert.ok(disposed)
 })
+
+test("공유를 켠 로컬 화면은 첫 기준 주소만 한 번 허용하고 외부 요청은 계속 차단한다", async () => {
+  let index = 0
+  const bases = new Set<string>()
+  Object.assign(globalThis, {
+    UUID: { string: () => "Session-" + ++index },
+    WebView: class {
+      shouldAllowRequest!: (request: { url: string }) => boolean
+      async loadHTML(source: string, base?: string) {
+        assert.match(source, /default-src 'none'/)
+        assert.equal(this.shouldAllowRequest({ url: "https://example.com/" }), false)
+        if (base) {
+          assert.match(base, /^https:\/\/session-\d+\.invalid\/$/)
+          assert.equal(this.shouldAllowRequest({ url: base }), true)
+          assert.equal(this.shouldAllowRequest({ url: base }), false)
+          bases.add(base)
+        }
+      }
+      async evaluateJavaScript() {
+        for (const url of bases) assert.equal(this.shouldAllowRequest({ url }), false)
+        return true
+      }
+    },
+  })
+  for (const shareFiles of [false, true, true]) {
+    const page = await openImagePage({ body: "", style: "", script: "return {}", shareFiles })
+    await page.close()
+  }
+  assert.equal(bases.size, 2)
+})

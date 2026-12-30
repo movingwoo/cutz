@@ -31,7 +31,9 @@ export async function exportPNG(base64: string, name: string) {
 
 // 이미지 원본을 HTML이나 링크에 넣지 않는다. 한 번에 한 장씩 전달하고 화면을 닫으면
 // 사용자 응답을 기다리는 작업도 끝낸다. Scriptable 기본 창을 이용한 파일 선택과 저장은 화면 밖에서만 수행한다.
-export async function openImagePage(page: { body: string; style: string; script: string; fullscreen?: boolean }) {
+export async function openImagePage(page: {
+  body: string; style: string; script: string; fullscreen?: boolean; shareFiles?: boolean
+}) {
   const view = new WebView()
   // 첫 화면을 그리거나 입력을 기다리는 동안 WebView에 콜백을 걸어 두지 않는다.
   // 일회용 링크는 읽을 값이 있다는 신호만 보낸다. 사진과 행 데이터는 링크에 싣지 않는다.
@@ -80,7 +82,20 @@ ${page.script}
 })()
 </script></body></html>`
   await duringStartup(async () => {
-    await view.loadHTML(html)
+    if (page.shareFiles) {
+      // Web Share는 보안 컨텍스트가 필요하다. HTML은 로컬에서 공급하고 첫 문서에만
+      // 일회용 기준 주소를 허용한다. 이후 요청에는 기존 링크 검사와 CSP를 그대로 적용한다.
+      const base = "https://" + UUID.string().toLowerCase() + ".invalid/"
+      const allow = view.shouldAllowRequest
+      let initial = true
+      view.shouldAllowRequest = request => {
+        if (!initial || request.url !== base) return allow(request)
+        initial = false
+        return true
+      }
+      await view.loadHTML(html, base)
+      view.shouldAllowRequest = allow
+    } else await view.loadHTML(html)
     if ((await view.evaluateJavaScript('typeof editor==="object" && !!editor', false)) !== true)
       throw Error("화면 준비 실패")
   })

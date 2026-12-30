@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "revision": 5,
+  "revision": 6,
   "manifest": {
     "kind": "module",
     "id": "stitch-screenshots",
     "name": "Cutz 스크린샷 자동 병합",
-    "description": "스크린샷 2~10장의 겹친 부분을 찾아 세로로 잇고 사진 앱이나 파일 앱에 저장합니다.",
+    "description": "스크린샷을 세로로 길게 병합",
     "version": "1.0.0",
     "hostApi": 2,
     "requiredApps": [],

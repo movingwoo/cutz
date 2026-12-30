@@ -23,13 +23,13 @@ function validRef(x: unknown) {
     validSettings(x)
   )
 }
-export function validate(v: unknown): asserts v is State {
+function validate(v: unknown): asserts v is State {
   ensure(record(v) && (v.generation === 0 || positive(v.generation)))
   ensure(v.current === undefined || (positive(v.generation) && validRef(v.current)))
   ensure(v.previous === undefined || (v.current && validRef(v.previous)))
   ensure(v.retained === undefined || (!v.current && record(v.retained) && validSettings(v.retained)))
 }
-function snapshot(p: Platform, path: string) {
+export function snapshot(p: Platform, path: string) {
   try {
     const s = readJson(p, path)
     validate(s)

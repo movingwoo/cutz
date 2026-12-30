@@ -29,9 +29,25 @@ function cache(p: Platform): Cache {
   return { local: [] }
 }
 
+export function latestModule(p: Platform, id: string) {
+  try {
+    return latest(p, moduleTarget(id))
+  } catch {
+    // 한 항목의 손상이 다른 항목을 가리지 않는다.
+    return undefined
+  }
+}
+
 export function catalog(p: Platform, only?: Set<string>, listings?: Map<string, Listing>) {
-  const { remote, local } = cache(p)
   const result = new Map<string, Verified>()
+  if (only && !listings) {
+    for (const id of only) {
+      const v = latestModule(p, id)
+      if (v) result.set(id, v)
+    }
+    return result
+  }
+  const { remote, local } = cache(p)
   if (remote) {
     try {
       const data = verifyCatalog(p, remote)
@@ -92,6 +108,7 @@ export async function refresh(admin: Admin, result?: Catalog) {
   const localSet = new Set(localIds)
   ensure(before.local.every(e => available.has(e.id) || (!e.key && localSet.has(e.id))))
   const unchanged = !!before.remote && JSON.stringify(remote) === JSON.stringify(before.remote)
+  const unchangedIds = new Set<string>()
   if (before.remote && !unchanged) {
     let previous
     try {
@@ -104,6 +121,8 @@ export async function refresh(admin: Admin, result?: Catalog) {
         const next = available.get(id)
         ensure(next)
         checkAdvance(old, next)
+        if (old.hash === next.hash && old.signature.every((byte, i) => byte === next.signature[i]))
+          unchangedIds.add(id)
       }
     }
   }
@@ -134,7 +153,7 @@ export async function refresh(admin: Admin, result?: Catalog) {
     ensure(!names.has(name))
     names.add(name)
     const t = moduleTarget(id)
-    if (unchanged && !localSet.has(id) && matchesLatest(p, t, v.hash)) continue
+    if ((unchanged || unchangedIds.has(id)) && !localSet.has(id) && matchesLatest(p, t, v.hash)) continue
     const old = latest(p, t)
     if (old?.hash === v.hash) {
       ensure(old.signature.every((byte, i) => byte === v.signature[i]))

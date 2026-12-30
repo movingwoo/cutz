@@ -74,6 +74,9 @@ test("GitHub 목록은 한 커밋의 요청 두 번으로 받고 캐시는 서�
   assert.equal(checks, 1)
   assert.deepEqual(d.reads, ["catalog/modules.json"])
   assert.deepEqual(listings.get("tool-0")?.tags, ["변환"])
+  d.reads.length = 0
+  assert.equal(catalog(d.p, new Set(["tool-0"])).get("tool-0")?.descriptor.revision, 1)
+  assert.ok(d.reads.every(path => path.startsWith("seen/module/tool-0/")), "업데이트에서 전체 목록 접근")
   const cache = d.snapshot("catalog/")
   urls.length = 0
   checks = 0
@@ -88,13 +91,21 @@ test("GitHub 목록은 한 커밋의 요청 두 번으로 받고 캐시는 서�
   assert.equal(catalog(d.p).size, 0)
   await refresh(admin)
   assert.deepEqual(d.snapshot("catalog/"), cache)
+  const tagged = rows.slice()
+  tagged[0] = { ...rows[0], listing: { category: "도구", tags: ["변환", "추가"] } }
+  body = signCatalog(tagged, key)
+  checks = 0
+  await refresh(admin)
+  assert.equal(checks, 2, "검색 정보만 바뀌면 이전 목록과 새 목록의 서명만 확인한다")
+  catalog(d.p, undefined, listings)
+  assert.deepEqual(listings.get("tool-0")?.tags, ["변환", "추가"])
   const next = rows.slice()
   const id = moduleTarget("tool-0")
   next[0] = catalogRow(fixture(id, 2).candidate)
   body = signCatalog(next, key)
   await refresh(admin)
   assert.equal(catalog(d.p).get(id.id)?.descriptor.revision, 2)
-  assert.equal(urls.length, 6)
+  assert.equal(urls.length, 8)
   const stable = d.snapshot("catalog/"), seen = d.snapshot("seen/")
   const corrupted = catalogRow(fixture(moduleTarget("tool-1"), 2).candidate)
   corrupted.signature.fill(0)

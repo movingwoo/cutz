@@ -105,7 +105,25 @@ test("목록 캐시가 없어도 실행과 설정 변경을 한 번만 노출하
   assert.match(broken.label, /복구 필요/)
   assert.ok(!broken.children!.some((c) => c.label === "실행"))
   assert.ok(broken.children!.some((c) => c.label === "이전 버전 복원"))
-  assert.deepEqual(new Library(admin, "업데이트").inspect(), [sample.id + " · 복구 필요"])
+  assert.deepEqual(new Library(admin, "업데이트").inspect(), ["Cutz test-value · 복구 필요"])
+})
+
+test("상태 기본 사본 누락과 손상 시 정상 백업으로 목록과 업데이트를 복구한다", () => {
+  for (const broken of [false, true]) {
+    const { admin, d } = model()
+    const state = d.install()
+    const candidate = fixture(sample, 2).candidate
+    transaction(d.p, sample, () => remember(d.p, sample, candidate))
+    putJson(d.p, "catalog/modules.json", [{ id: sample.id, hash: candidate.hash }])
+    const root = "modules/" + sample.id + "/"
+    if (broken) d.files.set(root + "state.json", bytes("broken"))
+    else d.files.delete(root + "state.json")
+    assert.equal(new Library(admin, "단축어").items.get(sample.id)?.stage, "연동")
+    assert.deepEqual(new Library(admin, "업데이트").updates.map(u => u.id), [sample.id])
+    d.files.set(root + "installs/" + state.current!.installId + "/index.js", bytes("broken"))
+    assert.equal(new Library(admin, "단축어").items.get(sample.id)?.stage, "복구 필요")
+    assert.equal(new Library(admin, "업데이트").updates.length, 0)
+  }
 })
 
 test("업데이트는 변경 대상만 검증하고 설치 상태 점검은 모든 연동 모듈을 검사한다", () => {

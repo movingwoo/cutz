@@ -11,7 +11,8 @@ import { choose, confirm, show } from "../sdk/ui/dialogs.ts"
 export async function approve(admin: Admin, state: State, v: Verified, repair = false) {
   const p = admin.platform,
     m = v.descriptor.manifest
-  const label = repair ? "재설치" : state.current ? "업데이트" : "설치"
+  const first = m.kind === "module" ? "연동" : "설치"
+  const label = repair ? "재설치" : state.current ? "업데이트" : first
   let old
   if (state.current) {
     try {

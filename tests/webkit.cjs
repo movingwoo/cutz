@@ -51,17 +51,6 @@ fs.mkdirSync(dir, { recursive: true })
       fs.writeFileSync(dir + "/" + name + ".html", html)
       await page.screenshot({ path: dir + "/" + name + ".png" })
     }
-    const menu = await run('await manage("탭 화면");return screens.at(-1)')
-    await load(menu)
-    assert.equal(await page.locator("nav button").count(), 4)
-    await pick("내 단축어")
-    for (const item of items) {
-      await page.locator("main button").filter({ hasText: item.name }).click()
-      assert.equal(await page.getByRole("button", { name: "실행", exact: true }).count(), 1)
-      assert.equal(await page.locator("main").getByRole("button", { name: "업데이트", exact: true }).count(), 0)
-      await pick("내 단축어")
-    }
-    await preview("manager", menu)
     // DOM에 결과가 있어도 WebKit이 뒷면을 위에 그릴 수 있다. 실제로 그려진 앞면을 비교한다.
     const { cardHTML } = await import("../src/sdk/ui/card.ts")
     const card = cardHTML({ title: "결과", text: "완료", buttons: ["닫기"] }, ["cutz-action://local/sample/0"])

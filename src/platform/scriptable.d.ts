@@ -80,9 +80,4 @@ declare class Notification {
   body: string
   schedule(): Promise<string>
 }
-declare class CallbackURL {
-  constructor(url: string)
-  addParameter(key: string, value: string): void
-  open(): Promise<Record<string, string>>
-}
 declare function importModule(path: string): unknown

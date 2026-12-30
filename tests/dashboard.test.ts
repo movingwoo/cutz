@@ -1,11 +1,14 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { device, fixture } from "./support.ts"
-import { sample } from "./fixtures/modules.ts"
+import { bytes, device, fixture } from "./support.ts"
+import { other, sample } from "./fixtures/modules.ts"
 import { actions } from "../src/manager/ui/actions.ts"
 import type { Admin } from "../src/contracts/manager.ts"
 import { main } from "../src/manager/index.ts"
 import { MANAGER } from "../src/contracts/package.ts"
+import { remember } from "../src/packages/activate.ts"
+import { putJson } from "../src/packages/io.ts"
+import { transaction } from "../src/packages/state.ts"
 
 function model() {
   const d = device()
@@ -13,96 +16,107 @@ function model() {
   const admin = { platform: d.p, session, change: <T>(work: () => T) => work() } as Admin
   return { d, admin }
 }
-test("같은 명령 모델에서 실행과 설정 변경을 한 번만 노출한다", async () => {
+
+test("빈 단축어 목록에서도 새로고침, 업데이트와 설정에 접근한다", () => {
+  const { admin } = model()
+  const menu = actions(admin)
+  assert.deepEqual(menu.map((a) => a.label), ["단축어", "업데이트", "설정"])
+  assert.equal(menu[0].detail, "목록이 비어 있습니다.")
+  assert.deepEqual(menu[0].children!.map((a) => a.label), ["목록 새로고침"])
+  assert.equal(menu[1].children![0].label, "업데이트 확인")
+  assert.deepEqual(menu[2].children!.map((a) => a.label), ["설치 상태 점검", "실행 기록", "Manager 복구"])
+})
+
+test("미설치, 단축어 설치, Manager 연동을 구별하고 각 단계에 맞는 동작을 표시한다", () => {
   const { d, admin } = model()
-  assert.equal(actions(admin).length, 4)
+  const installed = fixture()
+  const available = fixture(other)
+  d.install(installed)
+  transaction(d.p, other, () => remember(d.p, other, available.candidate))
+  const catalog = [installed, available].map(({ t, candidate }) => ({ id: t.id, hash: candidate.hash }))
+  putJson(d.p, "catalog/modules.json", catalog)
+  const { id, name } = available.candidate.descriptor.manifest
+  const shortcut = {
+    id,
+    name,
+    version: "0.1.0",
+    sha256: "1".repeat(64),
+    iCloudURL: "https://www.icloud.com/shortcuts/" + "1".repeat(32),
+  }
+  const path = "shortcuts/" + id + ".json"
+  const list = actions(admin)[0].children!
+  assert.deepEqual(list.map((a) => a.label), ["목록 새로고침", "Cutz test-value · 연동", name + " · 미설치"])
+  assert.ok(list[1].children!.some((a) => a.label === "실행"))
+  assert.ok(!list[1].children!.some((a) => a.label === "업데이트"))
+  assert.equal(list[2].children![0].label, "단축어 없이 연동")
+  for (const receipt of [{ pending: shortcut }, { current: shortcut, found: false }]) {
+    putJson(d.p, path, receipt)
+    const menu = actions(admin)
+    const item = menu[0].children![2]
+    assert.equal(item.label, name + " · 설치")
+    assert.deepEqual(item.children!.map((a) => a.label), ["연동하기", "추가 기록 지우기"])
+    assert.doesNotMatch(JSON.stringify(menu), /단축어 이름 확인|이름 일치|이름 미확인|추가 확인 완료/)
+  }
+  d.install(available)
+  putJson(d.p, path, { current: shortcut, pending: { ...shortcut, version: "0.2.0" } })
+  const linked = actions(admin)[0].children![2]
+  assert.equal(linked.label, name + " · 연동")
+  assert.equal(linked.children![0].label, "실행")
+  assert.ok(linked.children!.some((a) => a.label === "설치 확인"))
+  assert.ok(!linked.children!.some((a) => a.label === "연동하기"))
+})
+
+test("목록 캐시가 없어도 실행과 설정 변경을 한 번만 노출하고 손상된 설치본은 복구로 안내한다", async () => {
+  const { d, admin } = model()
   d.install()
-  const item = actions(admin)[1].children![0]
-  assert.deepEqual(item.children!.filter((c) => c.label === "실행").length, 1)
+  const item = actions(admin)[0].children![1]
+  assert.equal(item.children!.filter((c) => c.label === "실행").length, 1)
   assert.deepEqual(await item.children!.find((c) => c.label === "설정 변경")!.run!(), {
     kind: "settings",
     id: sample.id,
   })
-  d.install(
+  const state = d.install(
     fixture(
       sample,
       2,
       'module.exports={validate:v=>({ok:true,value:v}),run:()=>({}),interactive:async()=>({kind:"done"})}',
     ),
   )
-  assert.ok(!actions(admin)[1].children![0].children!.some((c) => c.label === "설정 변경"))
+  assert.ok(!actions(admin)[0].children![1].children!.some((c) => c.label === "설정 변경"))
+  d.files.set("modules/" + sample.id + "/installs/" + state.current!.installId + "/index.js", bytes("broken"))
+  const broken = actions(admin)[0].children![1]
+  assert.match(broken.label, /복구 필요/)
+  assert.ok(!broken.children!.some((c) => c.label === "실행"))
+  assert.ok(broken.children!.some((c) => c.label === "이전 버전 복원"))
 })
-test("WebView 지연 시 기본 메뉴로 돌아가고 정상 닫기 후 창을 다시 열지 않는다", async () => {
-  for (const stall of [false, true]) {
-    const { admin } = model()
-    let sheets = 0
-    Object.assign(globalThis, {
-      UUID: { string: () => admin.platform.uuid() },
-      Alert: class {
-        addAction() {}
-        addCancelAction() {}
-        presentSheet() {
-          return ++sheets === 1 ? 4 : -1
-        }
-        presentAlert() {
-          return 0
-        }
-      },
-      Timer: {
-        schedule: (_: number, __: boolean, cb: () => void) => {
-          const h = setTimeout(cb, 5)
-          return { invalidate: () => clearTimeout(h) }
-        },
-      },
-      WebView: class {
-        loadHTML() {
-          return stall ? new Promise(() => {}) : Promise.resolve()
-        }
-        evaluateJavaScript() {
-          return true
-        }
-        present() {}
-      },
-    })
-    try {
-      assert.deepEqual(await main(admin), { kind: "done" })
-      assert.equal(sheets, stall ? 2 : 1)
-    } finally {
-      for (const name of ["Alert", "Timer", "WebView", "UUID"]) Reflect.deleteProperty(globalThis, name)
-    }
-  }
-})
-test("탭 화면은 허용한 일회성 동작만 받아 창을 닫은 뒤 실행한다", async () => {
+
+test("기본 메뉴에서 WebView 없이 설정을 닫고 설치한 모듈을 실행한다", async () => {
   const { admin, d } = model()
   d.install()
-  const { web } = await import("../src/manager/ui/web.ts")
-  let closed = false
+  const choices = ["설정", null, "단축어", "Cutz test-value · 연동", "실행"]
+  const sheets: string[][] = []
   Object.assign(globalThis, {
-    UUID: { string: () => d.p.uuid() },
-    WebView: class {
-      html = ""
-      shouldAllowRequest!: (request: { url: string }) => boolean
-      async loadHTML(html: string) {
-        this.html = html
+    Alert: class {
+      labels: string[] = []
+      addAction(label: string) {
+        this.labels.push(label)
       }
-      async evaluateJavaScript() {
-        return true
-      }
-      async present() {
-        assert.ok(!this.shouldAllowRequest({ url: "https://example.org" }))
-        const found = this.html.match(/"label":"실행","url":"([^"]+)"/)
-        assert.ok(found)
-        assert.ok(!this.shouldAllowRequest({ url: found[1] }))
-        this.shouldAllowRequest({ url: found[1].replace(/\d+$/, "0") })
-        closed = true
+      addCancelAction() {}
+      presentSheet() {
+        sheets.push(this.labels)
+        const next = choices.shift()
+        if (!next) return -1
+        assert.ok(this.labels.includes(next), next)
+        return this.labels.indexOf(next)
       }
     },
   })
   try {
-    const action = await web(actions(admin))
-    assert.ok(closed)
-    assert.deepEqual(await action!.run!(), { kind: "interactive", id: sample.id })
+    assert.deepEqual(await main(admin), { kind: "interactive", id: sample.id })
+    assert.deepEqual(sheets[0], ["단축어", "업데이트", "설정"])
+    assert.deepEqual(sheets[1], ["설치 상태 점검", "실행 기록", "Manager 복구"])
+    assert.deepEqual(await main(admin), { kind: "done" })
   } finally {
-    for (const k of ["UUID", "WebView"]) Reflect.deleteProperty(globalThis, k)
+    Reflect.deleteProperty(globalThis, "Alert")
   }
 })

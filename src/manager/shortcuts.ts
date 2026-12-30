@@ -8,7 +8,7 @@ import { sameShortcut } from "../packages/verify.ts"
 import { record } from "../sdk/validation.ts"
 import { confirm } from "../sdk/ui/dialogs.ts"
 
-export type Receipt = { current?: Shortcut; previous?: Shortcut; pending?: Shortcut; found?: boolean }
+export type Receipt = { current?: Shortcut; previous?: Shortcut; pending?: Shortcut }
 function file(id: string) {
   ensure(isId(id))
   return "shortcuts/" + id + ".json"
@@ -36,8 +36,10 @@ export async function deliver(admin: Admin, v: Verified, existing = false) {
   if (
     !(await confirm(
       m.name,
-      existing ? "단축어 이름과 실행 ID를 확인했나요?" : "단축어 앱에서 동작과 실행 ID를 확인하세요.\n" + m.id,
-      existing ? "연결" : "받기",
+      existing
+        ? "단축어 이름과 실행 ID가 맞는지 확인하세요.\n" + m.id
+        : `동작과 실행 ID(${m.id})를 확인하고 단축어 앱에 추가하세요.\nManager의 ‘단축어’에서 이 항목을 다시 여세요.`,
+      existing ? "확인" : "받기",
     ))
   )
     return
@@ -66,8 +68,8 @@ export async function confirmPending(admin: Admin, id: string) {
   const r = receipt(admin.platform, id)
   ensure(r.pending)
   const choice = await confirm(
-    "추가 확인",
-    r.pending.name + "\n단축어의 실행 ID가 " + id + "인지 확인하세요.",
+    "단축어 설치 확인",
+    r.pending.name + "\n단축어 앱에서 실행 ID가 " + id + "인지 확인하세요.",
     "확인",
   )
   if (choice) save(admin, id, r, { current: r.pending, previous: r.current })
@@ -77,21 +79,4 @@ export async function forget(admin: Admin, id: string) {
   const r = receipt(admin.platform, id)
   if (await confirm("추가 기록 지우기", "단축어 앱의 파일은 그대로 남습니다.", "지우기", true))
     save(admin, id, r, r.pending ? { ...r, pending: undefined } : {})
-}
-export async function inventory(admin: Admin, ids: string[]) {
-  const rows = ids.map((id) => ({ id, r: receipt(admin.platform, id) })).filter((e) => e.r.current)
-  const helper = "Cutz 목록 확인"
-  const names = [helper, ...rows.map((e) => e.r.current!.name)]
-  const url = new CallbackURL("shortcuts://x-callback-url/run-shortcut")
-  url.addParameter("name", helper)
-  url.addParameter("input", "text")
-  // Mac에서 공유한 한글 이름은 자모가 분리된 형태로 저장될 수도 있다.
-  const variants = new Set(names.flatMap((n) => [n.normalize("NFC"), n.normalize("NFD")]))
-  url.addParameter("text", [...variants].map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"))
-  const response = await url.open()
-  ensure(typeof response?.result === "string" && response.result.length <= 32000)
-  const found = response.result.split(/\r?\n/).map((v) => v.trim().normalize("NFC"))
-  ensure(found?.includes(helper))
-  for (const { id, r } of rows)
-    save(admin, id, r, { ...r, found: found.includes(r.current!.name.normalize("NFC")) })
 }

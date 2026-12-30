@@ -79,7 +79,7 @@ async function play(
       assert.deepEqual(raw, initial)
       if (failure) return { ok: false, id, error: failure }
       const data = await spec.run(initial, { id, settings: {}, random: () => [0.9, 0.1][draws++] })
-      return { ok: true, id, version: "0.0.1", data }
+      return { ok: true, id, version: "1.0.0", data }
     },
   }
   const exit = await interactive(ctx, {

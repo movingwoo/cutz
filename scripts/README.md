@@ -29,7 +29,7 @@ npm run test:web
 
 서명 키는 `.cutz/signing-private.pem`에 보관한다. CI는 별도 시험 키를 쓴다. `dist/Cutz.zip`의 [시작 안내](../shortcuts/START.txt)를 따라 설치한다. `dist/CutzPackages/`에는 `host/`, `manager/`, `modules/<id>/`와 `assets/`가 있다. 각 설명의 실제 바이트에 서명한다. 각 모듈의 `manifest.json`과 Core·Manager의 `scripts/base.json`에서 버전을 읽는다. 변경된 패키지만 `revision`이 자동으로 올라간다.
 
-`npm run build -- host`와 `npm run build -- manager`는 한 대상만 만든다. `npm run package -- --pack-only`는 현재 소스의 각 ID에 대해 이미 만든 패키지를 검증해 ZIP으로 묶는다. `--github`를 붙인 [GitHub 배포 준비](GITHUB-UPDATES.md)는 `published/`에 게시할 파일을 준비하고 ZIP에 원격 설치용 Manager 단축어를 넣는다. 로컬 시험 중 갱신은 같은 키로 만든 설명·서명과 해시 이름의 JS를 함께 복사한 뒤 **업데이트**에서 **업데이트 확인**을 누른다. 새 모듈은 **둘러보기**에서 **목록 새로고침**을 누른다.
+`npm run build -- host`와 `npm run build -- manager`는 한 대상만 만든다. `npm run package -- --pack-only`는 현재 소스의 각 ID에 대해 이미 만든 패키지를 검증해 ZIP으로 묶는다. `--github`를 붙인 [GitHub 배포 준비](GITHUB-UPDATES.md)는 `published/`에 게시할 파일을 준비하고 ZIP에 원격 설치용 Manager 단축어를 넣는다. 로컬 시험 중 갱신은 같은 키로 만든 설명·서명과 해시 이름의 JS를 함께 복사한 뒤 **업데이트**에서 **업데이트 확인**을 누른다. 새 모듈은 **단축어**에서 **목록 새로고침**을 누른다.
 
 ## iCloud 동기화
 

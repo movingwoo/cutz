@@ -44,15 +44,15 @@ test("빈 목록, 첫 모듈 추가, 설치 거절, 승인, 실제 독립 번들
       `
       seed(${JSON.stringify(await exportedFiles(dir, []))})
       ;(async()=>{
-        await manage("둘러보기","목록 새로고침","내 단축어")
-        checked(events.some(e=>e.includes("표시할 항목이 없습니다")),"빈 카탈로그")
+        await manage("단축어","목록 새로고침","단축어",-1,"업데이트",-1,"설정")
+        checked(events.includes("업데이트") && events.includes("설정"),"빈 목록에서 관리 메뉴 접근")
         const before=snapshot("manager")
         seed(${JSON.stringify(await exportedFiles(dir, [first], false))})
-        await manage("둘러보기","목록 새로고침")
+        await manage("단축어","목록 새로고침")
         decisions.push(-1)
-        await manage("둘러보기",${JSON.stringify(name)},"설치")
+        await manage("단축어",${JSON.stringify(name + " · 미설치")},"단축어 없이 연동")
         checked((await call(request("${first}",{}))).error.code==="NOT_INSTALLED","승인 거절")
-        await manage("둘러보기",${JSON.stringify(name)},"설치")
+        await manage("단축어",${JSON.stringify(name + " · 미설치")},"단축어 없이 연동")
         checked(before===snapshot("manager"),"관리 설치본 유지")
         return "OK"
       })()`

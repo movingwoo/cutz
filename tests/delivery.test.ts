@@ -16,7 +16,7 @@ import { fixture, key, pub } from "./support.ts"
 import { harness, exportedFiles } from "./bundle.ts"
 
 const dec = (s: string) => Buffer.from(s, "base64")
-test("서명한 Manager의 설치 코드로 게시용 Core 설치, iCloud 받기·추가 확인, 오프라인 재시작", async () => {
+test("서명한 Manager의 설치 코드로 게시용 Core 설치, iCloud 받기·연동, 오프라인 재시작", async () => {
   assert.equal(await runInNewContext((await distributionScenario()) + "\nscenario()", { decodeBase64: dec }), "OK")
 })
 
@@ -61,11 +61,11 @@ test("GitHub 설치 후 iCloud 동기화 한 건만 승인하고 복원한다. �
     checked(ref().sha256===hash && assets()===count && opened.length===0,"로컬 JS 한 개만 갱신")
     seed(conflict)
     const cache=files.get(root+"catalog/modules.json").toRawString()
-    await manage("둘러보기","목록 새로고침")
+    await manage("단축어","목록 새로고침")
     checked(events.some(e=>e.startsWith("작업을 완료하지 못했습니다")),"같은 발행 번호 충돌")
     checked(cache===files.get(root+"catalog/modules.json").toRawString(),"서명된 캐시 보존")
     offline=true
-    await manage("내 단축어",name,"이전 버전 복원")
+    await manage("단축어",name+" · 연동","이전 버전 복원")
     checked(ref().installId===installed && snapshot("manager")===mgr && snapshot(items[1].id)===second,"기존 설치본 유지")
     checked((await call(request(id,{}))).ok,"오프라인 사전")
     offline=false

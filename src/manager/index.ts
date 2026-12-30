@@ -4,28 +4,10 @@ import { record } from "../sdk/validation.ts"
 import { show } from "../sdk/ui/dialogs.ts"
 import { actions, done } from "./ui/actions.ts"
 import { basic } from "./ui/basic.ts"
-import { web } from "./ui/web.ts"
 
 export const main: ManagerMain = async (admin) => {
-  let useWeb = false
   while (true) {
-    const tabs = actions(admin)
-    let command
-    if (useWeb) {
-      try {
-        command = await web(tabs)
-      } catch {
-        useWeb = false
-        await show("Cutz Manager", "탭 화면을 준비할 수 없어 기본 메뉴를 엽니다.")
-        continue
-      }
-    } else {
-      command = await basic([...tabs, { label: "탭 화면" }])
-      if (command?.label === "탭 화면") {
-        useWeb = true
-        continue
-      }
-    }
+    const command = await basic(actions(admin))
     if (!command?.run) return done
     try {
       const exit = await command.run()

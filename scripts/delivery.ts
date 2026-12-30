@@ -8,7 +8,7 @@ import { digest } from "../src/packages/crypto.ts"
 import { pathFor } from "../src/packages/format.ts"
 import { checkAdvance } from "../src/packages/verify.ts"
 import { assetPath, ids, readPackage, trust } from "./pipeline.ts"
-import { signedFiles, signedModuleFile } from "./shortcuts.ts"
+import { signedManager, signedModuleFile } from "./shortcuts.ts"
 
 export const githubDir = "published"
 export const hasPackage = (dir: string, t: Target) => existsSync(join(dir, pathFor(t), "descriptor.json"))
@@ -48,7 +48,7 @@ export async function deliverPackage(from: string, to: string, t: Target, p: Tru
 
 export async function verifyPublished(dir = githubDir) {
   const p = trust(installerKey)
-  await signedFiles()
+  await signedManager()
   const modules = existsSync(join(dir, "modules")) ? await ids(join(dir, "modules")) : []
   const targets: Target[] = [{ kind: "host", id: "host" }, MANAGER, ...modules.map(moduleTarget)]
   const names = new Set<string>()

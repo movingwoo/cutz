@@ -279,12 +279,13 @@ function snapshot(id) {
   )
 }
 async function setup(items) {
-  await manage("둘러보기", "목록 새로고침")
+  await manage("단축어", "목록 새로고침")
   for (const item of items) {
     const { id, name } = item
     checked((await call(request(id, {}))).error?.code === "NOT_INSTALLED", "승인 전 차단")
-    await manage("둘러보기", name, "설치")
-    checked(files.has(root + "modules/" + id + "/state.json"), "설치 실패 " + id)
+    await manage("단축어", name + " · 미설치", "단축어 없이 연동")
+    const state = files.get(root + "modules/" + id + "/state.json")
+    checked(state && JSON.parse(state.toRawString()).current.version === item.version, "설치 버전 확인 " + id)
   }
 }
 async function isolated(id, fn) {

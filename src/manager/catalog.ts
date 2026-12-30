@@ -62,6 +62,7 @@ export async function refresh(admin: Admin) {
     if (local) v = await fromFolder(p, t, v)
     ensure(v)
     if (old) checkAdvance(old, v)
+    // Mac에서 공유한 한글 이름은 자모가 분리된 형태로 저장될 수도 있다.
     const name = v.descriptor.manifest.name.normalize("NFC").toLowerCase()
     ensure(!names.has(name))
     names.add(name)

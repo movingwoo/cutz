@@ -3,11 +3,11 @@
   "name": "Cutz 마법의 소라고둥",
   "iCloudURL": "https://www.icloud.com/shortcuts/9994e7b9dae048aab46b9b0b49540639",
   "description": "전지전능한 마법의 소라고둥님이 대답해주신다",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "permissions": [],
   "requiredApps": [],
   "networkHosts": [],
   "kind": "module",
   "hostApi": 2,
-  "changes": "결과 화면의 배경과 물결을 파란색으로 바꿨습니다."
+  "changes": "모듈 버전만 변경했습니다. 기존 단축어는 그대로 사용하세요."
 }

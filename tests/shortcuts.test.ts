@@ -23,7 +23,7 @@ test("모듈마다 하나의 Cutz Core 실행 주소와 이름, 서명 기록을
   }
   for (const name of ["기능", "Cutz Cutz 기능", "Cutz ", "Cutz a/b"]) assert.throws(() => validateModuleName(name))
 })
-test("추가 대기 중 링크는 한 번만 열며 추가 확인은 JS와 독립적", async () => {
+test("단축어를 받을 때 링크는 한 번만 열며 설치 확인과 모듈 연동은 독립적이다", async () => {
   const d = device(),
     s = fixture().candidate.descriptor
   const shortcut = {

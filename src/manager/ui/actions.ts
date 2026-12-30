@@ -6,7 +6,7 @@ import { expectState, prune, transaction } from "../../packages/state.ts"
 import { installed, sameExecution, settings } from "../../packages/verify.ts"
 import { confirm, show } from "../../sdk/ui/dialogs.ts"
 import { catalog, checkManager, refresh } from "../catalog.ts"
-import { receipt, deliver, confirmPending, forget, inventory } from "../shortcuts.ts"
+import { receipt, deliver, confirmPending, forget, type Receipt } from "../shortcuts.ts"
 import { approve, rollback, reinstall, removeModule } from "../installer.ts"
 import { changes, update } from "../updater.ts"
 import { logs, manageSecret, recoverModule } from "../recovery.ts"
@@ -26,12 +26,16 @@ function command(label: string, fn: () => Promise<unknown>): Action {
     },
   }
 }
+function shortcutStage(state: State, active: Verified | undefined, r: Receipt) {
+  if (active) return "연동"
+  if (state.current) return "복구 필요"
+  return r.pending || r.current ? "설치" : "미설치"
+}
 export function actions(admin: Admin): Action[] {
   const p = admin.platform
   const available = catalog(p)
-  const browse: Action[] = [],
-    mine: Action[] = [],
-    updates: Action[] = []
+  const shortcuts: Action[] = []
+  const updates: Action[] = []
   const status: string[] = []
   const batch: (() => Promise<boolean>)[] = []
   const ids = new Set([
@@ -50,9 +54,8 @@ export function actions(admin: Admin): Action[] {
     try {
       state = admin.change(() => transaction(p, t, (tx) => tx.state, true))
     } catch {
-      mine.push({
-        label: id,
-        detail: "설치 상태 확인 필요",
+      shortcuts.push({
+        label: (candidate?.descriptor.manifest.name ?? id) + " · 설치 상태 확인 필요",
         children: [command("복구", () => recoverModule(admin, id))],
       })
       continue
@@ -110,20 +113,21 @@ export function actions(admin: Admin): Action[] {
       children.push({ label: "업데이트", run })
       updates.push({ label: label + " 업데이트", run })
     }
+    const canLink = !state.current && !!candidate
     if (r.pending) {
       children.push(
-        command("추가 확인", async () => {
-          if ((await confirmPending(admin, id)) && !state.current && candidate) await install()
+        command(canLink ? "연동하기" : "설치 확인", async () => {
+          if ((await confirmPending(admin, id)) && canLink) await install()
         }),
       )
     } else if (!r.current && candidate?.descriptor.shortcut) {
       children.push(
         command("받기", () => deliver(admin, candidate)),
-        command("기존 단축어 연결", () => deliver(admin, candidate, true)),
+        command("기존 단축어 사용", () => deliver(admin, candidate, true)),
       )
     }
+    if (canLink && !r.pending) children.push(command(r.current ? "연동하기" : "단축어 없이 연동", install))
     if (r.current || r.pending) children.push(command("추가 기록 지우기", () => forget(admin, id)))
-    if (!state.current && candidate && !r.pending) children.push(command("설치", install))
     if (state.previous) children.push(command("이전 버전 복원", () => rollback(admin, id, state)))
     if (state.current) {
       children.push(command("재설치", () => reinstall(admin, id, state, candidate)))
@@ -133,17 +137,18 @@ export function actions(admin: Admin): Action[] {
       status.push(label + " · " + (active ? "정상" : "복구 필요"))
     }
     if (!children.length) continue
-    const detail = [
-      entry?.descriptor.manifest.description,
-      state.current?.version,
-      r.pending ? "추가 대기" : r.current ? "추가 확인 완료" : "",
-      r.found === undefined ? "" : r.found ? "이름 일치" : "이름 미확인",
-    ]
-      .filter(Boolean)
-      .join(" · ")
-    const group = { label, detail, children }
-    if (state.current || r.current || r.pending) mine.push(group)
-    else browse.push(group)
+    const info = [entry?.descriptor.manifest.description, state.current?.version].filter(Boolean).join(" · ")
+    const details = [info]
+    if (!candidate && !state.current && (r.current || r.pending)) {
+      details.push("연동하려면 단축어 목록을 새로고침하세요.")
+    } else if (r.pending) {
+      details.push(canLink ? "단축어 앱에 추가했다면 ‘연동하기’를 누르세요." : "추가한 뒤 ‘설치 확인’을 누르세요.")
+    }
+    shortcuts.push({
+      label: label + " · " + shortcutStage(state, active, r),
+      detail: details.filter(Boolean).join("\n"),
+      children,
+    })
   }
   let manager: Verified | undefined
   try {
@@ -181,8 +186,11 @@ export function actions(admin: Admin): Action[] {
     await show("업데이트 확인", "승인한 항목만 설치됩니다.")
   })
   return [
-    { label: "둘러보기", children: [command("목록 새로고침", async () => refresh(admin)), ...browse] },
-    { label: "내 단축어", children: mine },
+    {
+      label: "단축어",
+      detail: shortcuts.length ? undefined : "목록이 비어 있습니다.",
+      children: [command("목록 새로고침", () => refresh(admin)), ...shortcuts],
+    },
     { label: "업데이트", children: [check, ...updates] },
     {
       label: "설정",
@@ -198,7 +206,6 @@ export function actions(admin: Admin): Action[] {
           await show("설치 상태 점검", ["Manager " + admin.session.current?.version, ...status].join("\n"))
         }),
         command("실행 기록", () => logs(admin)),
-        ...(mine.length ? [command("단축어 이름 확인", () => inventory(admin, [...ids]))] : []),
         {
           label: "Manager 복구",
           async run() {

@@ -26,8 +26,8 @@ export async function scenarios(dir = localDir, list?: string[]) {
     await setup(items)
     checked((await call("module")).error.code==="INVALID_INPUT","이전 입력 거부")
     checked((await call({schema:1,op:"run",id:"sample",input:{}})).error.code==="INVALID_INPUT","이전 사전 거부")
-    await manage("탭 화면")
-    checked(events.some(e=>e.includes("기본 메뉴")),"탭 실패 시 기본 메뉴")
+    await manage("설정")
+    checked(screens.length===0,"관리 메뉴에서 WebView를 열지 않음")
   `
   for (const id of selected) {
     const base = join("src/automations", id)

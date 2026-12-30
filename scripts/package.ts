@@ -6,7 +6,7 @@ import { localDir, publicBase64, assetPath, ids, readPackage, trust } from "./pi
 import { MANAGER, moduleTarget, type Target } from "../src/contracts/package.ts"
 import { pathFor } from "../src/packages/format.ts"
 import { githubDir, verifyPublished } from "./delivery.ts"
-import { signedFiles } from "./shortcuts.ts"
+import { managerShortcut, signedManager } from "./shortcuts.ts"
 import { digest } from "../src/packages/crypto.ts"
 
 const args = process.argv.slice(2)
@@ -19,12 +19,11 @@ const p = trust(publicBase64(await localSigningKey()))
 const files: Record<string, Buffer> = {}
 const source = github ? githubDir : localDir
 await mkdir("dist/Shortcuts", { recursive: true })
-for (const { def, data } of await signedFiles()) {
-  const name = "Shortcuts/" + def.name + ".shortcut"
-  await writeFile(join("dist", name), data)
-  // GitHub를 사용하는 설치기에만 원격 Core를 확인하는 Manager 단축어를 동봉한다.
-  if (github || def.kind === "helper") files[name] = data
-}
+const managerFile = "Shortcuts/" + managerShortcut.name + ".shortcut"
+const manager = await signedManager()
+await writeFile(join("dist", managerFile), manager)
+// GitHub를 사용하는 설치기에만 원격 Core를 확인하는 Manager 단축어를 동봉한다.
+if (github) files[managerFile] = manager
 // 작업 폴더에 남은 구버전, 키, 임의 파일은 포장하지 않는다.
 const targets: Target[] = [MANAGER, { kind: "host", id: "host" }, ...(await ids()).map(moduleTarget)]
 for (const t of targets) {

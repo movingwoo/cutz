@@ -22,7 +22,7 @@ await direct(id)
 checked(rounds===3 && draws===9 && chosen===1,"같은 수량으로 두 번 다시 굴리기")
 WebView.prototype.present=present
 WebView.prototype.loadHTML=load
-await manage("내 단축어",name,"실행")
+await manage("단축어", name + " · 연동", "실행")
 checked(chosen===2 && draws===12,"수동 실행")
 installTable(async()=>{})
 await direct(id)

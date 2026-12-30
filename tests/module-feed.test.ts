@@ -45,6 +45,15 @@ test("같은 버전에서도 발행 번호를 높이면 JS만 갱신한다", () 
   checkAdvance(old, next)
   assert.deepEqual(changes(old, { current: shortcut }, next), { module: true, shortcut: false })
 })
+test("모듈 버전만 올리면 기존 단축어를 다시 받지 않는다", () => {
+  const next = verify(
+    source,
+    sample,
+    signed({ ...item, revision: 2, manifest: { ...item.manifest, version: "1.0.0" } }),
+  )
+  checkAdvance(old, next)
+  assert.deepEqual(changes(old, { current: shortcut }, next), { module: true, shortcut: false })
+})
 test("발행 번호 재사용, 버전 하향, 단축어 동일 버전 교체 금지", () => {
   for (const invalid of [
     { ...item, sha256: "f".repeat(64) },

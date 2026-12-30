@@ -1,17 +1,17 @@
 {
   "schema": 2,
-  "revision": 4,
+  "revision": 5,
   "manifest": {
     "kind": "module",
     "id": "draw-lots",
     "name": "Cutz 제비 뽑기",
     "description": "제비 뽑기",
-    "version": "0.0.1",
+    "version": "1.0.0",
     "hostApi": 2,
     "requiredApps": [],
     "permissions": [],
     "networkHosts": [],
-    "changes": "전용 단축어를 추가했습니다. 한 화면에서 파란 카드를 골라 뒤집고 전체 확인으로 남은 카드만 한 번에 열 수 있습니다."
+    "changes": "모듈 버전만 변경했습니다. 기존 단축어는 그대로 사용하세요."
   },
   "bytes": 13820,
   "sha256": "4edd5c9cf21c81554a0bbb99a7778646628995241b912237ab9e3fd7b9306b3d",

@@ -18,14 +18,6 @@ export const definitions = [
     glyph: 59770,
   },
   {
-    id: "cutz-inventory",
-    kind: "helper",
-    name: "Cutz 목록 확인",
-    description: "단축어 이름을 대조해 Cutz 항목만 기기 안에서 확인합니다.",
-    color: 0x4285f4ff,
-    glyph: 59511,
-  },
-  {
     id: "cutz-manager",
     kind: "launcher",
     name: "Cutz Manager",
@@ -35,6 +27,7 @@ export const definitions = [
   },
 ] as const
 export type Definition = (typeof definitions)[number]
+export const managerShortcut = definitions.find((def) => def.kind === "launcher")!
 const hash = (data: string | Uint8Array) => createHash("sha256").update(data).digest("hex")
 
 let installer: string | undefined
@@ -67,24 +60,13 @@ export function workflow(entry: Definition, module?: ModuleShortcut) {
     })
     return { Type: "ActionOutput", OutputUUID: UUID }
   }
-  const variable = (Value: object) => ({ WFSerializationType: "WFTextTokenAttachment", Value })
   const text = (output: object, suffix = "", prefix = "") => ({
     WFSerializationType: "WFTextTokenString",
     Value: { string: prefix + "\uFFFC" + suffix, attachmentsByRange: { [`{${prefix.length}, 1}`]: output } },
   })
   const target = "scriptable:///run/" + encodeURIComponent(coreName)
   const questions: object[] = []
-  if (entry.kind === "helper") {
-    const list = add("getmyworkflows")
-    const names = add("getitemname", { WFInput: variable(list) })
-    const lines = add("text.combine", { text: variable(names), WFTextSeparator: "New Lines" })
-    const match = add("text.match", {
-      text: text(lines),
-      WFMatchTextPattern: text({ Type: "ExtensionInput" }, ")$", "(?m)^(?:"),
-      WFMatchTextCaseSensitive: true,
-    })
-    add("text.combine", { text: variable(match), WFTextSeparator: "New Lines" })
-  } else if (entry.kind === "template") {
+  if (entry.kind === "template") {
     // 모듈별 서명본은 이름과 ID를 미리 넣는다. 공통 서명본에서만 다음 절차를 사용한다.
     // 모듈별 값은 iOS의 가져오기 질문으로 채운다. 배포한 서명 파일은 수정하지 않는다.
     if (!module)
@@ -118,7 +100,7 @@ export function workflow(entry: Definition, module?: ModuleShortcut) {
     WFWorkflowIcon: { WFWorkflowIconGlyphNumber: entry.glyph, WFWorkflowIconStartColor: entry.color },
     WFWorkflowActions: actions,
     WFWorkflowTypes: [],
-    WFWorkflowInputContentItemClasses: entry.kind === "helper" ? ["WFStringContentItem"] : [],
+    WFWorkflowInputContentItemClasses: [],
     WFWorkflowMinimumClientVersion: 900,
     WFWorkflowMinimumClientVersionString: "900",
     WFWorkflowClientVersion: "1203.3.2",
@@ -161,35 +143,19 @@ export async function signedModuleFile(module: ModuleShortcut) {
 }
 
 export function managerWorkflow() {
-  return workflow(definitions.find((def) => def.id === "cutz-manager")!)
+  return workflow(managerShortcut)
 }
 export async function signedManager() {
-  const base = folder
-  const entry = definitions.find((def) => def.id === "cutz-manager")!
-  const records = JSON.parse(await readFile(join(base, "index.json"), "utf8"))
-  return verifiedFile(base, entry, JSON.stringify(managerWorkflow()), records[entry.id])
-}
-export async function signedFiles() {
-  const base = folder
-  const index: Record<string, RecordEntry> = JSON.parse(await readFile(join(base, "index.json"), "utf8"))
-  return Promise.all(
-    definitions
-      .filter((def) => def.kind !== "template")
-      .map(async (def) => {
-        const data = await verifiedFile(base, def, JSON.stringify(workflow(def)), index[def.id])
-        return { def, data, sha256: index[def.id].sha256 }
-      }),
-  )
+  const records = JSON.parse(await readFile(join(folder, "index.json"), "utf8"))
+  return verifiedFile(folder, managerShortcut, JSON.stringify(managerWorkflow()), records[managerShortcut.id])
 }
 
 // Apple 검증은 명시적인 서명 명령에서만 실행한다. 일반 빌드는 로컬 서명본을 재사용한다.
-async function signShortcuts(module?: ModuleShortcut, managerOnly = false) {
+async function signShortcuts(module?: ModuleShortcut) {
   const base = module ? join(folder, "modules") : folder
   const entries = module
     ? [{ id: module.id, name: module.name, workflow: moduleWorkflow(module) }]
-    : definitions
-        .filter((def) => (managerOnly ? def.id === "cutz-manager" : def.kind !== "template"))
-        .map((def) => ({ ...def, workflow: workflow(def) }))
+    : [{ ...managerShortcut, workflow: managerWorkflow() }]
   await mkdir(base, { recursive: true })
   const recordPath = join(base, module ? module.id + ".json" : "index.json")
   const saved = JSON.parse(
@@ -233,16 +199,14 @@ async function signShortcuts(module?: ModuleShortcut, managerOnly = false) {
     for (const [target, data] of staged) await writeFile(target, data)
     await writeFile(recordPath, JSON.stringify(module ? index[module.id] : index, null, 2) + "\n")
     if (module) await signedModuleFile(module)
-    else if (managerOnly) await signedManager()
-    else await signedFiles()
+    else await signedManager()
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2)
-  if (args.length === 1 && args[0] === "--manager") await signShortcuts(undefined, true)
-  else if (!args.length) await signShortcuts()
+  if (!args.length || (args.length === 1 && args[0] === "--manager")) await signShortcuts()
   else {
     const [flag, id] = args
     if (flag !== "--module" || args.length !== 2 || !isId(id))

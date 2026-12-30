@@ -10,7 +10,22 @@ import { MANAGER } from "../src/contracts/package.ts"
 import type { Admin } from "../src/contracts/manager.ts"
 import { runContext } from "../src/host/context.ts"
 import { restore } from "../src/packages/activate.ts"
+import { approval } from "../src/packages/installer.ts"
 import { messages } from "../src/packages/errors.ts"
+
+test("Manager와 모듈의 승인 안내에는 이름과 버전만 표시하고 발행 번호는 숨긴다", () => {
+  const { p } = device()
+  for (const target of [MANAGER, sample]) {
+    const previous = fixture(target).candidate
+    const next = fixture(target, 9, undefined, { version: "1.0.1" }).candidate
+    const { name, version, changes } = next.descriptor.manifest
+    for (const message of [approval(p, next), approval(p, next, previous)]) {
+      assert.ok(message.split("\n").includes(name + " " + version))
+      assert.ok(message.includes(changes))
+      assert.doesNotMatch(message, /발행 \d+/)
+    }
+  }
+})
 
 for (const bad of [
   "manager/state.json",

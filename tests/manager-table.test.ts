@@ -98,7 +98,8 @@ test("UITable에서 검색, 조건 초기화, 작업 취소, 개별 갱신과 Ma
     const data = listing(t.id, category, [...tags])
     initial["modules/" + t.id + "/listing.json"] = Buffer.from(JSON.stringify(data)).toString("base64")
     Object.assign(initial, files(fixture(t)))
-    Object.assign(patch, files(fixture(t, 2)))
+    const next = t === other ? fixture(t, 2, undefined, { version: "0.0.2" }) : fixture(t, 2)
+    Object.assign(patch, files(next))
   }
   function files(item: ReturnType<typeof fixture>) {
     const base = item.t.kind === "manager" ? "manager/" : "modules/" + item.t.id + "/"
@@ -187,7 +188,8 @@ test("UITable에서 검색, 조건 초기화, 작업 취소, 개별 갱신과 Ma
         checked(!rows(t).length,"확인 전 빈 목록")
         await t.edit("업데이트 확인")
         checked(rows(t).length===2&&t.find("모두 업데이트"),"새 목록 즉시 표시")
-        checked(t.visible.find(r=>r.cells[0].title===a.title).cells[0].subtitle==="발행 1 → 2","버전 동일 시 발행 번호")
+        checked(t.visible.find(r=>r.cells[0].title===a.title).cells[0].subtitle===a.version,"같은 버전은 한 번만 표시")
+        checked(t.visible.find(r=>r.cells[0].title===b.title).cells[0].subtitle===b.version+" → 0.0.2","변경 전후 버전 표시")
         decisions.push(-1)
         t.select(a.title)
       }else if(step===1){
@@ -214,6 +216,7 @@ test("UITable에서 검색, 조건 초기화, 작업 취소, 개별 갱신과 Ma
     simulate(async t=>{
       await t.edit("업데이트 확인")
       checked(rows(t).join("|")===a.title+"|Manager","업데이트 목록은 접두어 없이 Manager가 마지막")
+      checked(t.visible.find(r=>r.cells[0].title==="Manager").cells[0].subtitle===managerVersion,"Manager도 버전만 표시")
       if(steps++===0)decisions.push(-1)
       t.tap("모두 업데이트")
     })
@@ -224,7 +227,7 @@ test("UITable에서 검색, 조건 초기화, 작업 취소, 개별 갱신과 Ma
   })()`
   assert.ok(await runInNewContext(script, {
     decodeBase64: (s: string) => Buffer.from(s, "base64"),
-    initial, patch,
+    initial, patch, managerVersion: descriptor.manifest.version,
     batch: { ...files(fixture(sample, 3)), ...files(nextManager) },
     items: [sample, other].map(t => fixture(t).candidate.descriptor.manifest),
   }))

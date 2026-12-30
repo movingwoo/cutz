@@ -1,12 +1,12 @@
 {
   "manager": {
     "version": "1.0.0",
-    "changes": "단축어와 업데이트 목록에서 ‘Cutz’ 접두어를 생략합니다.",
+    "changes": "업데이트 목록과 승인 화면에 버전 번호만 표시합니다.",
     "hostApi": 2
   },
   "host": {
     "version": "1.0.0",
     "hostApi": 2,
-    "changes": "설치된 모듈을 독립적으로 실행합니다."
+    "changes": "Manager 설치와 복원 시 승인 화면에 버전 번호만 표시합니다."
   }
 }

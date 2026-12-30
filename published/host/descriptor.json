@@ -1,19 +1,19 @@
 {
   "schema": 2,
-  "revision": 2,
+  "revision": 3,
   "manifest": {
     "kind": "host",
     "id": "host",
     "name": "Cutz",
-    "description": "설치된 모듈을 독립적으로 실행합니다.",
+    "description": "Manager 설치와 복원 시 승인 화면에 버전 번호만 표시합니다.",
     "requiredApps": [],
     "permissions": [],
     "networkHosts": [],
     "version": "1.0.0",
     "hostApi": 2,
-    "changes": "설치된 모듈을 독립적으로 실행합니다."
+    "changes": "Manager 설치와 복원 시 승인 화면에 버전 번호만 표시합니다."
   },
-  "bytes": 59911,
-  "sha256": "8a38020945c4050e35cb867d89284dbea92845aee43f3b0190b388d5b37ded15",
+  "bytes": 59876,
+  "sha256": "60d2d3967e6ac82f9846ce55a35f343bcf3717d34b49a5e8157a66f80135d804",
   "hasSettings": false
 }

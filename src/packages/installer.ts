@@ -4,10 +4,10 @@ import { activate, stage } from "./activate.ts"
 import { transaction } from "./state.ts"
 
 export function approval(p: Platform, v: Verified, old?: Verified) {
-  const { manifest: m, revision } = v.descriptor
+  const { manifest: m } = v.descriptor
   const lines = [
     [p.repository, "Scriptable · CutzPackages"].filter(Boolean).join(" · "),
-    m.name + " " + m.version + " · 발행 " + revision,
+    m.name + " " + m.version,
     m.changes,
   ]
   if (m.description !== m.changes) lines.push(m.description)

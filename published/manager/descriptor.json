@@ -1,19 +1,19 @@
 {
   "schema": 2,
-  "revision": 9,
+  "revision": 10,
   "manifest": {
     "kind": "manager",
     "id": "manager",
     "name": "Cutz Manager",
-    "description": "단축어와 업데이트 목록에서 ‘Cutz’ 접두어를 생략합니다.",
+    "description": "업데이트 목록과 승인 화면에 버전 번호만 표시합니다.",
     "requiredApps": [],
     "permissions": [],
     "networkHosts": [],
     "version": "1.0.0",
-    "changes": "단축어와 업데이트 목록에서 ‘Cutz’ 접두어를 생략합니다.",
+    "changes": "업데이트 목록과 승인 화면에 버전 번호만 표시합니다.",
     "hostApi": 2
   },
-  "bytes": 44940,
-  "sha256": "c637c34957b83a61896054abb0255b45cc3b8a1ab047def1dd2f06b36dc35ff0",
+  "bytes": 44836,
+  "sha256": "1ee7987a000d39cf97608f93d107a3da70c060ee95a42808e0fb9fadc70fcf4a",
   "hasSettings": false
 }

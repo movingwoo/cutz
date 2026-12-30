@@ -26,7 +26,9 @@ npm run verify
 
 Core만 변경했다면 `env -u CUTZ_SYNC_DIR npm run build -- host --github`, Manager만 변경했다면 `env -u CUTZ_SYNC_DIR npm run build -- manager --github`를 사용한다. 각각 해당 패키지만 준비한다. 이미 게시한 JS는 재설치와 복구에 필요하므로 유지한다.
 
-각 대상의 `descriptor.json`과 `descriptor.sig`, 해당 JS를 한 커밋에 담는다. Core는 `host/Cutz.js`, Manager와 모듈은 `assets/<sha256>.js`를 쓴다. [빌더](pipeline.ts)는 JS 또는 설명이 바뀐 패키지의 `revision`을 올린다. 표시 버전이 같아도 새 발행 번호로 갱신할 수 있다.
+각 대상의 `descriptor.json`과 `descriptor.sig`, 해당 JS를 한 커밋에 담는다. Core는 `host/Cutz.js`, Manager와 모듈은 `assets/<sha256>.js`를 쓴다.
+
+내부 발행 번호 `revision`은 Core, Manager, 각 모듈마다 1부터 시작한다. [빌더](pipeline.ts)는 JS나 버전, 변경 내역, 단축어 정보 등 패키지 설명이 달라지면 해당 번호를 1 올린다. 같은 내용으로 다시 빌드하면 번호를 유지한다. 설치와 업데이트 화면에는 `version`만 표시한다. 버전이 같아도 새 발행 번호로 갱신할 수 있다.
 
 모듈에는 분류와 태그를 별도로 서명한 `listing.json`도 포함한다. 검색 정보만 변경한 경우 이 파일만 배포하고 기기에서 **목록 새로고침**을 누르면 된다. 검색 정보가 없거나 검증에 실패하면 Manager는 해당 모듈을 **기타**로 분류한다. Apple 단축어만 교체할 때는 [단축어 서명 절차](README.md#apple-단축어-만들기)에 따라 `shortcutVersion`을 올린다.
 

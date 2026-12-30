@@ -57,9 +57,9 @@ export type Item = {
 }
 
 function versionChange(before: Descriptor, after: Descriptor) {
-  return before.manifest.version === after.manifest.version
-    ? "발행 " + before.revision + " → " + after.revision
-    : before.manifest.version + " → " + after.manifest.version
+  const current = before.manifest.version
+  const next = after.manifest.version
+  return current === next ? next : current + " → " + next
 }
 
 export function moduleItem(admin: Admin, id: string, candidate?: Verified, local = true): Item {

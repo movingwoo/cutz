@@ -60,7 +60,7 @@ declare class UITableCell {
 }
 declare class WebView {
   shouldAllowRequest: (request: { url: string }) => boolean
-  loadHTML(source: string): Promise<void>
+  loadHTML(source: string, baseURL?: string): Promise<void>
   present(fullscreen?: boolean): Promise<void>
   evaluateJavaScript(script: string, useCallback: boolean): Promise<unknown>
 }

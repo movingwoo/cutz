@@ -23,7 +23,10 @@ const managerFile = "Shortcuts/" + managerShortcut.name + ".shortcut"
 const manager = await signedManager()
 await writeFile(join("dist", managerFile), manager)
 // GitHub를 사용하는 설치기에만 원격 Core를 확인하는 Manager 단축어를 동봉한다.
-if (github) files[managerFile] = manager
+if (github) {
+  files[managerFile] = manager
+  files["CutzPackages/catalog.json"] = await readFile(join(source, "catalog.json"))
+}
 // 작업 폴더에 남은 구버전, 키, 임의 파일은 포장하지 않는다.
 const targets: Target[] = [MANAGER, { kind: "host", id: "host" }, ...(await ids()).map(moduleTarget)]
 for (const t of targets) {

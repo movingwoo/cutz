@@ -7,6 +7,7 @@ import { tmpdir } from "node:os"
 import { runInNewContext } from "node:vm"
 import { deliverPackage } from "../scripts/delivery.ts"
 import { buildArgs, buildTarget } from "../scripts/build.ts"
+import { catalogRow, signCatalog } from "../scripts/catalog.ts"
 import { github, distributionScenario } from "./delivery-bundle.ts"
 import { assetPath, readJSON, readPackage, trust } from "../scripts/pipeline.ts"
 import { githubRepository } from "../src/host/installer.ts"
@@ -92,7 +93,10 @@ test("GitHub 설치 후 iCloud 동기화 한 건만 승인하고 복원한다. �
     c = fixture(other)
   const update = fixture(sample, 3)
   const conflict = fixture(sample, 2, undefined, { description: "충돌" })
-  const payload = { ...(await exportedFiles(dir, [])), ...filesFor(a), ...filesFor(c) }
+  const index = (item: typeof a) => ({
+    "catalog.json": Buffer.from(JSON.stringify(signCatalog([item, c].map(f => catalogRow(f.candidate)), key))).toString("base64"),
+  })
+  const payload = { ...(await exportedFiles(dir, [])), ...index(a), ...filesFor(a), ...filesFor(c) }
   const code =
     (await harness(dir)) +
     github +
@@ -148,7 +152,7 @@ test("GitHub 설치 후 iCloud 동기화 한 건만 승인하고 복원한다. �
       payload,
       patch: filesFor(b),
       conflict: filesFor(conflict),
-      upstream: filesFor(update),
+      upstream: { ...index(update), ...filesFor(update) },
       upstreamHash: update.candidate.descriptor.sha256,
       hash: b.candidate.descriptor.sha256,
     }),

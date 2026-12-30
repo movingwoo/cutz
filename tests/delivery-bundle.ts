@@ -17,14 +17,6 @@ Request.prototype.load=async function(){
   if(offline)throw Error("offline")
   this.response={statusCode:200}
   if(url===prefix+"commits/main")return Data.fromString(JSON.stringify({sha}))
-  if(url===prefix+"git/trees/"+sha+"?recursive=1")return Data.fromString(JSON.stringify({
-    sha,truncated:false,tree:items.flatMap(({id},i)=>{
-      const path="published/modules/"+id
-      const rows=[{type:"tree",path,sha:i===0?sha:(i+1).toString(16).padStart(40,"0")}]
-      if(payload["modules/"+id+"/listing.json"])rows.push({type:"blob",path:path+"/listing.json",sha})
-      return rows
-    })
-  }))
   const ref=url.includes("/assets/")?"main":sha
   const start="https://raw.githubusercontent.com/"+repo+"/"+ref+"/published/"
   checked(url.startsWith(start),"같은 커밋의 원본 확인 "+url)
@@ -38,7 +30,7 @@ Request.prototype.load=async function(){
 export async function distributionScenario() {
   const ids = await verifyPublished()
   const payload = await exportedFiles(githubDir, ids)
-  for (const file of ["host/Cutz.js", "host/descriptor.json", "host/descriptor.sig"])
+  for (const file of ["host/Cutz.js", "host/descriptor.json", "host/descriptor.sig", "catalog.json"])
     payload[file] = await readFile(join(githubDir, file), "base64")
   const descriptors = await Promise.all(
     ids.map((id) => readJSON(join(githubDir, "modules", id, "descriptor.json"))),

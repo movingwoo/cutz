@@ -14,7 +14,9 @@
 | [기능 모듈](../src/automations/) | ID마다 입력 규칙, 계산, 화면과 설정을 독립적으로 구현한다. |
 | [SDK](../src/sdk/) | 빌드할 때 각 패키지에 필요한 공통 도구를 포함한다. 기기 코드는 Scriptable과 JavaScriptCore에서 실행한다. Node.js는 빌드와 시험에만 쓴다. |
 
-Manager의 [첫 메뉴](../src/manager/index.ts)는 모듈 목록을 읽지 않는다. **단축어**와 **업데이트**를 열 때 [목록 모델](../src/manager/ui/library.ts)을 만들고 [UITable](../src/manager/ui/table.ts)에 표시한다. 검색·필터·정렬은 메모리에서 처리하고 개별 작업 뒤에는 해당 ID만 다시 읽는다. 표를 열 수 없으면 [기본 메뉴](../src/manager/ui/basic.ts)에서 같은 작업을 제공한다.
+Manager의 [첫 메뉴](../src/manager/index.ts)는 모듈 목록을 읽지 않는다. **단축어**와 **업데이트**를 열 때 [목록 모델](../src/manager/ui/library.ts)을 만든다. [UITable](../src/manager/ui/table.ts)은 전체 목록에서 검색·필터·정렬을 마친 뒤 40개씩 표시한다. 표를 열 수 없으면 [기본 메뉴](../src/manager/ui/basic.ts)에서도 같은 단위로 이전 목록과 다음 목록을 열 수 있다.
+
+**단축어**에서는 [서명된 목록](../src/manager/sources/catalog.ts)과 [설치 상태](../src/manager/preview.ts)를 읽는다. 설치한 버전이 목록과 다르면 해당 설치본의 설명을 확인한다. 상세 메뉴를 열 때 선택한 모듈의 JS와 설정을 검증하고, **업데이트**에서는 설명이 변경된 설치본을 검사한다. **설치 상태 점검**은 전체 설치본을 검사하고 두 상태 파일 어디에도 연결되지 않은 설치본과 설정을 정리한다.
 
 ## 실행 규약
 
@@ -77,7 +79,7 @@ npm run test:web
 
 새 모듈을 만들기 전에 기존 모듈을 포함한 패키지를 준비하고 `npm run baseline`을 실행한다. 추적·미추적 소스와 산출물의 SHA-256, 모의 기기 설치본을 `.cutz/extension-baseline.json`에 보관한다. 새 모듈만 생성·구현·빌드하고 `npm run verify:extension -- "$id"`로 비교한다. 각 모듈의 `scenario.js`가 필요하다. 기존 Host와 Manager로 추가 승인 전후, 갱신, 오프라인 복원과 기존 앱 재실행을 확인한다. 결과는 `dist/extension-check.json`에 쓴다.
 
-새 모듈은 해당 폴더와 전용 패키지·단축어 파일만 추가해 동작해야 한다. Core, Manager, SDK, 기존 모듈과 설치본이 바뀌면 [독립성 검사](independence.ts)가 실패한다.
+새 모듈은 해당 폴더와 전용 패키지·단축어 파일만 추가해 동작해야 한다. GitHub 배포 준비 시에는 [통합 목록](catalog.ts)도 갱신한다. [독립성 검사](independence.ts)는 통합 목록이 게시할 모듈 전체와 일치하는지 검사한다. Core, Manager, SDK, 기존 모듈과 설치본이 바뀌면 실패한다.
 
 | 확인할 동작 | 시험 |
 | --- | --- |

@@ -50,9 +50,9 @@ function updateActions(library: Library): Action[] {
 export function fallback(library: Library): Action {
   const label = library.section
   if (label === "단축어") {
-    const shortcuts = [...library.items.values()].flatMap(item => item.shortcut ? [{
-      label: item.shortcut.label,
-      open: () => library.reload(item.id).shortcut,
+    const shortcuts = [...library.items.values()].flatMap(({ id, shortcut }) => shortcut ? [{
+      get label() { return library.items.get(id)?.shortcut?.label ?? shortcut.label },
+      open: () => library.reload(id).shortcut,
     }] : [])
     return {
       label,

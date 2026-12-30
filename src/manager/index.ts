@@ -13,7 +13,7 @@ export const main: ManagerMain = async (admin) => {
     children: [
       { label: "단축어", run: () => browse(admin, "단축어") },
       { label: "업데이트", run: () => browse(admin, "업데이트") },
-      settingsMenu(admin, () => new Library(admin, "업데이트").inspect()),
+      settingsMenu(admin, () => Library.inspect(admin)),
     ],
   }
   while (true) {

@@ -130,18 +130,22 @@ export class Library {
     if (updates.length && !this.error) this.checked = true
   }
 
-  inspect() {
+  static inspect(admin: Admin) {
     const lines: string[] = []
-    for (const id of this.items.keys()) {
-      const item = this.reload(id)
+    for (const id of localIds(admin.platform)) {
+      const item = moduleItem(admin, id, latestModule(admin.platform, id))
       try {
-        this.admin.change(() => prune(this.admin.platform, moduleTarget(item.id)))
+        admin.change(() => prune(admin.platform, moduleTarget(id)))
       } catch {
         /* 손상본은 보존한다. */
       }
       if (item.status) lines.push(item.status)
     }
-    if (this.managerError) lines.push("Manager 갱신 기록 확인 필요")
+    try {
+      managerUpdate(admin)
+    } catch {
+      lines.push("Manager 갱신 기록 확인 필요")
+    }
     return lines
   }
 }

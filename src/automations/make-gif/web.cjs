@@ -137,8 +137,10 @@ module.exports = async ({ page, run, load, pick, assert, preview }) => {
       assert.equal(await page.locator("#status").isVisible(), files)
       if (files) assert.equal(await page.locator("#status h1").textContent(), "사진 불러오는 중")
       else {
+        assert.ok(await page.locator("#start svg").isVisible(), "첫 화면 그림")
+        assert.ok(await page.getByRole("heading", { name: "GIF 만들기", level: 1, exact: true }).isVisible())
         assert.deepEqual(await page.getByRole("button").allTextContents(), ["사진 선택", "파일 앱에서 선택"])
-        assert.equal(await page.locator("#start > :visible").count(), 2)
+        assert.equal(await page.locator("#start p:visible").count(), 0, "선택 전에는 안내 문구를 표시하지 않는다")
       }
       assert.deepEqual(duringPresentation, [])
       assert.deepEqual(reads, [])

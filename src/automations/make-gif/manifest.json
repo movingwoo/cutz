@@ -1,0 +1,16 @@
+{
+  "kind": "module",
+  "id": "make-gif",
+  "name": "Cutz GIF 만들기",
+  "iCloudURL": "https://www.icloud.com/shortcuts/c846c5a1e0e24732a225cc7094d8a2fd",
+  "description": "사진 순서와 재생 속도를 맞춰 GIF 만들기",
+  "category": "사진",
+  "tags": ["GIF", "움짤", "사진", "애니메이션", "왕복"],
+  "version": "1.0.0",
+  "shortcutVersion": "1.0.0",
+  "hostApi": 2,
+  "requiredApps": [],
+  "permissions": [],
+  "networkHosts": [],
+  "changes": "사진 2~60장의 순서와 재생 속도를 조절해 GIF를 만듭니다. 정방향, 역방향, 왕복으로 미리 보고 공유 시트에서 이미지 저장을 눌러 사진 앱에 추가할 수 있습니다."
+}

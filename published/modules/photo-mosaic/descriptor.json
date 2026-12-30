@@ -1,0 +1,26 @@
+{
+  "schema": 2,
+  "revision": 6,
+  "manifest": {
+    "kind": "module",
+    "id": "photo-mosaic",
+    "name": "Cutz 모자이크 도구",
+    "description": "사진의 원하는 부분 모자이크",
+    "version": "1.0.0",
+    "hostApi": 2,
+    "requiredApps": [],
+    "permissions": [],
+    "networkHosts": [],
+    "changes": "사진 한 장을 골라 브러시나 사각형으로 원하는 부분을 가립니다. 모자이크 크기를 8~256px로 조절하고 사진 앱에 원본 해상도의 사본을 저장할 수 있습니다."
+  },
+  "bytes": 32999,
+  "sha256": "d1fd2fa14409e4bfc4a203c0876a68ef806f6ebd1ecc3864e89ae88004da002e",
+  "hasSettings": false,
+  "shortcut": {
+    "id": "photo-mosaic",
+    "name": "Cutz 모자이크 도구",
+    "version": "1.0.0",
+    "iCloudURL": "https://www.icloud.com/shortcuts/177c3ce596f84469be6fce958b91ffa0",
+    "sha256": "6b2eb013b4eb632668886fc6337983eb158cbff980fa49bec8d00aa10d894849"
+  }
+}

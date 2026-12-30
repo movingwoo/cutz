@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "revision": 11,
+  "revision": 12,
   "manifest": {
     "kind": "manager",
     "id": "manager",
@@ -13,7 +13,7 @@
     "changes": "서명된 통합 목록을 받아 40개씩 표시합니다. 상세 화면에서 선택한 모듈을 검증하고 설치 상태 점검에서 불필요한 구버전 파일을 정리합니다.",
     "hostApi": 2
   },
-  "bytes": 47284,
-  "sha256": "1dda99cf92880d93730428379e691cf2523289119fddce86c18c00af8152514d",
+  "bytes": 47794,
+  "sha256": "71cba54a17590288b7f9884117eefa317425d83b02c2780501f9aacf44deac80",
   "hasSettings": false
 }

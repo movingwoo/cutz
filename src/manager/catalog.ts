@@ -1,7 +1,7 @@
 import type { Admin } from "../contracts/manager.ts"
 import { MANAGER, moduleTarget, type Platform, type Target, type Verified } from "../contracts/package.ts"
 import { checkAdvance, verify } from "../packages/verify.ts"
-import { latest, remember } from "../packages/activate.ts"
+import { latest, matchesLatest, remember } from "../packages/activate.ts"
 import { isHash, isId } from "../packages/format.ts"
 import { ensure } from "../packages/errors.ts"
 import { parse, putJson, readJson } from "../packages/io.ts"
@@ -91,7 +91,8 @@ export async function refresh(admin: Admin, result?: Catalog) {
   const localIds = localModules()
   const localSet = new Set(localIds)
   ensure(before.local.every(e => available.has(e.id) || (!e.key && localSet.has(e.id))))
-  if (before.remote) {
+  const unchanged = !!before.remote && JSON.stringify(remote) === JSON.stringify(before.remote)
+  if (before.remote && !unchanged) {
     let previous
     try {
       previous = verifyCatalog(p, before.remote)
@@ -133,8 +134,12 @@ export async function refresh(admin: Admin, result?: Catalog) {
     ensure(!names.has(name))
     names.add(name)
     const t = moduleTarget(id)
+    if (unchanged && !localSet.has(id) && matchesLatest(p, t, v.hash)) continue
     const old = latest(p, t)
-    if (old?.hash === v.hash) continue
+    if (old?.hash === v.hash) {
+      ensure(old.signature.every((byte, i) => byte === v.signature[i]))
+      continue
+    }
     if (old) checkAdvance(old, v)
     // 모든 변경분의 개별 서명을 먼저 검사해 잘못된 목록이 일부만 반영되지 않게 한다.
     changed.push(verify(p, t, v))

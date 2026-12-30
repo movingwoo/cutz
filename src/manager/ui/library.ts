@@ -49,7 +49,7 @@ export class Library {
     const { available } = this.data
     const ids = this.section === "단축어" ? new Set([...available.keys(), ...local]) : local
     this.items.clear()
-    for (const id of ids) this.items.set(id, moduleItem(this.admin, id, available.get(id), local.has(id)))
+    for (const id of ids) this.items.set(id, moduleItem(this.admin, id, available.get(id), local.has(id), this.section))
     if (this.section === "업데이트") {
       this.managerError = false
       this.manager = undefined
@@ -109,7 +109,8 @@ export class Library {
 
   inspect() {
     const lines: string[] = []
-    for (const item of this.items.values()) {
+    for (const id of this.items.keys()) {
+      const item = this.reload(id)
       try {
         this.admin.change(() => prune(this.admin.platform, moduleTarget(item.id)))
       } catch {

@@ -76,8 +76,10 @@ test("GitHub 목록은 한 커밋의 요청 두 번으로 받고 캐시는 서�
   assert.deepEqual(listings.get("tool-0")?.tags, ["변환"])
   const cache = d.snapshot("catalog/")
   urls.length = 0
+  checks = 0
   await refresh(admin)
   assert.equal(urls.length, 2)
+  assert.equal(checks, 1)
   assert.deepEqual(d.snapshot("catalog/"), cache)
   const saved = d.files.get("catalog/modules.json")!
   const broken = JSON.parse(Buffer.from(saved).toString())

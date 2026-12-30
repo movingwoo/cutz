@@ -7,7 +7,7 @@ import { isHash, isUUID, pathFor, positive, validKey, version } from "./format.t
 import { locked, putJson, readJson, replace } from "./io.ts"
 import { installed, settings } from "./verify.ts"
 
-const current = "state.json",
+export const current = "state.json",
   backup = "state.previous.json",
   deletion = "delete.pending.json"
 const validSettings = (x: Record<string, unknown>) =>
@@ -23,7 +23,7 @@ function validRef(x: unknown) {
     validSettings(x)
   )
 }
-function validate(v: unknown): asserts v is State {
+export function validate(v: unknown): asserts v is State {
   ensure(record(v) && (v.generation === 0 || positive(v.generation)))
   ensure(v.current === undefined || (positive(v.generation) && validRef(v.current)))
   ensure(v.previous === undefined || (v.current && validRef(v.previous)))

@@ -68,9 +68,11 @@ test("모듈 100개 중 30개 연동. 검색·분류·상태·정렬에는 파�
   putJson(d.p, "catalog/modules.json", cache)
   d.reads.length = 0
   const updates = new Library(admin, "업데이트")
+  assert.ok(!d.reads.some(path => path.endsWith("/index.js")))
   assert.equal(updates.items.size, 30)
   assert.ok(!d.reads.some(path => path.includes("test-99/")))
   const library = new Library(admin, "단축어")
+  assert.ok(!d.reads.some(path => path.endsWith("/index.js")))
   d.reads.length = 0
   const all = filtered(library, defaults())
   assert.deepEqual([all.rows.length, all.rows[0].stage, all.rows.at(-1)?.stage], [100, "연동", "미설치"])

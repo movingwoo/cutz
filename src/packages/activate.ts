@@ -7,6 +7,12 @@ import { checkAdvance, installDir, load, readSigned, settings, verify } from "./
 import { expectState, transaction, writeSettings, type Transaction } from "./state.ts"
 
 const seenRoot = (t: Target) => "seen/" + t.kind + "/" + t.id + "/"
+// 서명한 목록을 다시 받았을 때의 비교용이다. 활성화할 때는 latest로 원본을 검증한다.
+export function matchesLatest(p: Platform, t: Target, hash: string) {
+  pathFor(t)
+  return readJson(p, seenRoot(t) + "latest.json") === hash
+}
+
 export function latest(p: Platform, t: Target) {
   pathFor(t)
   const root = seenRoot(t)

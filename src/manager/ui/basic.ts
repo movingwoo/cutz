@@ -18,7 +18,8 @@ export async function basic(root: Action): Promise<Action | undefined> {
       current.detail ?? "",
       options.map((c) => c.label),
     )
-    const item = options[index]
+    const selected = options[index]
+    const item = selected?.open ? selected.open() : selected
     if (!item) stack.pop()
     else if (item.children) stack.push(item)
     else return item
@@ -40,7 +41,10 @@ function updateActions(library: Library): Action[] {
 export function fallback(library: Library): Action {
   const label = library.section
   if (label === "단축어") {
-    const shortcuts = [...library.items.values()].flatMap(item => item.shortcut ? [item.shortcut] : [])
+    const shortcuts = [...library.items.values()].flatMap(item => item.shortcut ? [{
+      label: item.shortcut.label,
+      open: () => library.reload(item.id).shortcut,
+    }] : [])
     return {
       label,
       detail: shortcuts.length ? undefined : "목록이 비어 있습니다.",

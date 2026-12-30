@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "revision": 9,
+  "revision": 10,
   "manifest": {
     "kind": "module",
     "id": "make-gif",
@@ -13,8 +13,8 @@
     "networkHosts": [],
     "changes": "사진 2~60장의 순서와 재생 속도를 조절해 GIF를 만듭니다. 정방향, 역방향, 왕복으로 미리 보고 공유 시트에서 이미지 저장을 눌러 사진 앱에 추가할 수 있습니다."
   },
-  "bytes": 25686,
-  "sha256": "0fee5f63e4f6f69fc1145d21b1795a64bfae15a809d305ef9f19dc64679ea8f6",
+  "bytes": 26384,
+  "sha256": "91b416357b5a972eeedd443ae1a1b86d834182280e2fe5ff146333db29b5b0e3",
   "hasSettings": false,
   "shortcut": {
     "id": "make-gif",

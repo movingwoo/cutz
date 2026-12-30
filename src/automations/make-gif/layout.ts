@@ -3,7 +3,17 @@ import { deepBlue, lightBlue, screenBackground, secondaryText } from "../../sdk/
 export function layout(files: boolean) {
   return `
 <main>
-  <section id="start" aria-label="GIF 만들기"${files ? " hidden" : ""}>
+  <section id="start"${files ? " hidden" : ""}>
+    <svg class="icon" viewBox="0 0 108 96" aria-hidden="true">
+      <rect x="10" y="18" width="75" height="58" rx="13" fill="#2a69d1" transform="rotate(-14 48 48)"/>
+      <rect x="19" y="18" width="75" height="58" rx="12" fill="#97d8ff" stroke="#e0f5ff" stroke-width="3"/>
+      <circle cx="72" cy="34" r="7" fill="#fff5bb"/>
+      <path d="M21 57 40 37 73 74H31Q21 74 21 63" fill="#368cff"/>
+      <path d="M33 74 63 45 92 66Q91 74 82 74" fill="#105ac7"/>
+      <circle cx="86" cy="71" r="19" fill="#f3fbff"/>
+      <path d="M81 62 95 71 81 80Z" fill="#0754c7" stroke="#0754c7" stroke-linejoin="round" stroke-width="2"/>
+    </svg>
+    <h1>GIF 만들기</h1>
     <p id="problem" role="alert" hidden></p>
     <button class="primary" id="choose">사진 선택</button>
     <button id="files">파일 앱에서 선택</button>
@@ -69,8 +79,9 @@ button:focus-visible,input:focus-visible{outline:2px solid white;outline-offset:
 .primary{background:${deepBlue};color:white;font-size:17px;min-height:50px;width:100%}
 #start,#status{max-width:440px;margin:auto;text-align:center;justify-content:center}
 #result{max-width:100%;max-height:60vh;align-self:center;object-fit:contain;-webkit-touch-callout:default}
-#start{gap:12px}
-#start button{min-height:50px}
+#start h1{font-size:29px}
+.icon{width:100px;margin:0 auto 18px}
+#start button{margin-top:12px;min-height:50px}
 #problem{color:#ffdda4;margin:0 0 6px}
 #edit{height:100%;padding-top:6px}
 header,.row,#mode,#strip{display:flex;align-items:center;gap:8px}

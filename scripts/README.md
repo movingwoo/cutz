@@ -60,6 +60,23 @@ env -u CUTZ_SYNC_DIR npm run modules -- "$id"
 
 실행 대상이 달라지면 `id`를 먼저 바꾼다. Core와 Manager를 다시 빌드하지 않고 선택한 모듈의 JS, 설명·서명과 검색 정보를 만든다. `npm run watch`는 시작할 때 전체를 다시 빌드하지 않는다. 공용 소스 변경은 `dist/graphs/`의 기존 빌드 입력을 따라간다.
 
+## WebView 첫 화면
+
+Scriptable에서 검은 화면이 나타나면 **창이 보이는 시점**과 **내용을 처음 그리는 시점**을 따로 확인한다. 주사위는 창을 띄우는 중에 WebView 콜백을 기다리던 방식을 고쳤다(`447a1dd`). 모자이크는 Mac의 WKWebView에서 사진 크기가 정상이고 PNG 생성도 성공했지만 첫 화면의 사진 중앙 픽셀이 투명했다. iPhone에서 보고된 검은 화면 전체의 원인은 실기기에서 추가 확인이 필요하다.
+
+### 구현 순서
+
+1. 첫 HTML에 결과나 로딩 문구를 넣는다. `loadHTML()` 완료만으로는 화면이 보이는지 알 수 없다. `present(false)`가 반환한 Promise는 창을 닫을 때 끝난다. 창을 띄우는 동안 `evaluateJavaScript`를 호출하거나 사용자 응답을 기다리는 콜백을 걸어 두지 않는다.
+2. 창을 연 다음 사진을 보내야 한다면 [이미지 화면](../src/sdk/ui/image-page.ts)의 일회용 신호를 사용한다. 모자이크에서는 문서가 보일 때 `send("ready")`를 한 번 보내고, Scriptable 쪽에서 `await page.next()`로 이 신호를 받은 뒤에만 `page.call("load", …)`를 호출한다. 동시에 시작하면 첫 화면과 사진 전달이 겹친다. 창을 닫아 `null`을 받으면 전송과 저장을 중단한다.
+3. 사진을 받는 함수는 동기 값으로 수신 여부를 반환하고 디코딩은 화면 안에서 끝낸다. WebKit이 반환값으로 받은 `Promise`를 거부하면 편집기가 열리기 전에 종료될 수 있다. Playwright는 이 값을 자동으로 기다려 오류를 놓칠 수 있다.
+4. 첫 캔버스는 크기가 정해지는 즉시 그린 뒤 로딩 문구를 숨긴다. 크기가 0이면 `resize`나 `visibilitychange`에서 다시 확인한다. 준비 신호나 첫 표시가 `requestAnimationFrame`에 의존하면 [주사위 화면](../src/sdk/ui/animation.ts)처럼 타이머로도 진행하되 먼저 성공한 경로만 한 번 처리한다.
+
+### 회귀 시험
+
+- [WebKit 시험](../tests/webkit.cjs)이 읽는 로컬 패키지를 먼저 갱신하고 `npm run test:web`을 실행한다. 모듈의 `web.cjs`에서 문서를 숨긴 채 창을 열고 표시 중 JS 호출이 0건인지 확인한다. 프레임 콜백을 멈추고 화면 크기를 늦게 확정해도 **첫 터치 전에** 결과가 보여야 한다. 캔버스는 불투명한 시험 이미지의 실제 픽셀을 비교한다. `src/automations/photo-mosaic/web.cjs`의 `stalledFrame`을 참고한다.
+- `node --test tests/page.test.ts tests/image-page.test.ts`로 준비 실패와 창 닫기를 확인한다. 모듈 시험에서는 준비 전 닫기, 전송 중 닫기, 중복 신호에도 닫힌 창에 추가 호출이나 저장이 없는지 확인한다.
+- 기기에서는 화면을 건드리기 전에 닫기 버튼만 보이는지, 로딩 문구가 멈췄는지, 도구는 보이고 그림만 비었는지 구분해 기록한다. Mac 모의 시험과 iPhone·iPad에서 직접 확인한 결과를 구분한다.
+
 ## 설치 패키지 만들기
 
 ```sh

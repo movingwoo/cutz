@@ -31,7 +31,7 @@ export async function exportPNG(base64: string, name: string) {
 
 // 이미지 원본을 HTML이나 링크에 넣지 않는다. 한 번에 한 장씩 전달하고 화면을 닫으면
 // 사용자 응답을 기다리는 작업도 끝낸다. Scriptable 기본 창을 이용한 파일 선택과 저장은 화면 밖에서만 수행한다.
-export async function openImagePage(page: { body: string; style: string; script: string }) {
+export async function openImagePage(page: { body: string; style: string; script: string; fullscreen?: boolean }) {
   const view = new WebView()
   // 첫 화면을 그리거나 입력을 기다리는 동안 WebView에 콜백을 걸어 두지 않는다.
   // 일회용 링크는 읽을 값이 있다는 신호만 보낸다. 사진과 행 데이터는 링크에 싣지 않는다.
@@ -100,7 +100,7 @@ ${page.script}
       ))
     },
     async next() {
-      dismissed ??= view.present(false).then(() => {
+      dismissed ??= view.present(page.fullscreen ?? false).then(() => {
         closed = true
         return null
       })

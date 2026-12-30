@@ -52,6 +52,7 @@ export function device() {
       return files.get(safePath(path))?.slice()
     },
     list(dir) {
+      safePath(dir)
       reads.push(dir)
       return [
         ...new Set(

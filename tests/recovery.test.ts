@@ -18,6 +18,23 @@ import { pathFor } from "../src/packages/format.ts"
 
 const root = pathFor(sample)
 const deleteOptions = { removeData: true, removeSecrets: true, removeSettings: true }
+test("설치 상태 점검은 두 상태 사본에서 참조하지 않는 설치본과 설정만 정리한다", () => {
+  const d = device()
+  const first = d.install().current!
+  const original = transaction(d.p, sample, tx => tx.commit({
+    current: { ...first, ...writeSettings(d.p, sample, { limit: 42 }) },
+  })).current!
+  const refs = [original, ...[2, 3, 4].map(revision => d.install(fixture(sample, revision)).current!)]
+  const before = d.snapshot("seen/")
+  prune(d.p, sample)
+  for (const [i, ref] of refs.entries()) {
+    assert.equal(d.files.has(installDir(sample, ref) + "index.js"), i > 0)
+    assert.equal(d.files.has(root + "settings/" + ref.settingsId + ".json"), i > 0)
+  }
+  assert.deepEqual(d.snapshot("seen/"), before)
+  assert.equal(restore(d.p, sample, d.state()).current?.revision, 3)
+})
+
 for (const name of ["descriptor.json", "descriptor.sig", "index.js"]) {
   test("손상 시 import 전 중단 · " + name, async () => {
     const d = device(),

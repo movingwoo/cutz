@@ -245,10 +245,11 @@ export function prune(p: Platform, t: Target) {
         if (r?.settingsId) keep.add(r.settingsId)
       }
     }
-    for (const folder of ["settings/", "installs/"]) {
+    for (const folder of ["settings", "installs"]) {
       for (const name of p.storage.list(root + folder)) {
-        const id = name.replace(/\.json$/, "")
-        if (isUUID(id) && !keep.has(id)) p.storage.remove(root + folder + name)
+        if (folder === "settings" && !name.endsWith(".json")) continue
+        const id = folder === "settings" ? name.slice(0, -5) : name
+        if (isUUID(id) && !keep.has(id)) p.storage.remove(root + folder + "/" + name)
       }
     }
   })

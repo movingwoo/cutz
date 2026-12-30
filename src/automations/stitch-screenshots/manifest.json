@@ -1,0 +1,16 @@
+{
+  "kind": "module",
+  "id": "stitch-screenshots",
+  "name": "Cutz 스크린샷 자동 병합",
+  "iCloudURL": "https://www.icloud.com/shortcuts/6ee8c8a3ebe34f399644c36516515f2f",
+  "description": "스크린샷 2~10장의 겹친 부분을 찾아 세로로 잇고 사진 앱이나 파일 앱에 저장합니다.",
+  "category": "사진",
+  "tags": ["스크린샷", "캡처", "이미지", "병합", "이어 붙이기"],
+  "version": "1.0.0",
+  "shortcutVersion": "1.0.0",
+  "hostApi": 2,
+  "requiredApps": [],
+  "permissions": [],
+  "networkHosts": [],
+  "changes": "스크린샷을 최대 10장까지 자동으로 이어 붙입니다. 경계를 직접 조정한 뒤 사진에 저장하거나 PNG로 내보낼 수 있습니다."
+}

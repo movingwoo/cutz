@@ -17,6 +17,7 @@ import {
 import { moduleWorkflow, signedModuleFile } from "./shortcuts.ts"
 import { githubRepository, installerKey } from "../src/host/installer.ts"
 import { deliverPackage, githubDir, hasPackage } from "./delivery.ts"
+import { writeCatalog } from "./catalog.ts"
 import { moduleTarget, MANAGER } from "../src/contracts/package.ts"
 import { isId } from "../src/packages/format.ts"
 
@@ -85,6 +86,7 @@ export async function buildPackages(selected?: string, github = false, modulesOn
     if (github) await deliverPackage(localDir, githubDir, target, p)
     if (sync) await deliverPackage(localDir, sync, target, p)
   }
+  if (github && selected !== "host") await writeCatalog(githubDir, key)
 }
 export function buildArgs(args: string[]) {
   const names = args.filter((arg) => arg !== "--github")

@@ -7,8 +7,22 @@ import { runInNewContext } from "node:vm"
 import { buildTarget } from "../scripts/build.ts"
 import { compileModule, ids, readPackage, trust, writePackage } from "../scripts/pipeline.ts"
 import { moduleTarget, MANAGER } from "../src/contracts/package.ts"
-import { key, pub } from "./support.ts"
+import { fixture, key, pub } from "./support.ts"
 import { harness, exportedFiles, scenarios } from "./bundle.ts"
+
+test("공통 모의 기기는 두 번째 페이지의 41번째 모듈까지 설치하고 확인한다", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "cutz-many-"))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  await buildTarget("host", key, dir)
+  await buildTarget("manager", key, dir)
+  const list = Array.from({ length: 41 }, (_, i) => "test-" + String(i).padStart(3, "0"))
+  for (const id of list) {
+    const { code, candidate } = fixture(moduleTarget(id))
+    await writePackage(dir, key, { ...candidate.descriptor, code, inputs: [] })
+  }
+  const program = (await scenarios(dir, list)) + "scenario()"
+  assert.equal(await runInNewContext(program, { decodeBase64: (s: string) => Buffer.from(s, "base64") }), "OK")
+})
 
 test("기본 목록 없이 한 모듈만 빌드하고 나머지 설치본 및 서명을 보존", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "cutz-build-"))

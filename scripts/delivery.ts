@@ -10,6 +10,8 @@ import { pathFor } from "../src/packages/format.ts"
 import { checkAdvance } from "../src/packages/verify.ts"
 import { assetPath, ids, readPackage, trust } from "./pipeline.ts"
 import { signedManager, signedModuleFile } from "./shortcuts.ts"
+import { catalogRow } from "./catalog.ts"
+import { verifyCatalog, type CatalogRow } from "../src/manager/sources/catalog.ts"
 
 export const githubDir = "published"
 export const hasPackage = (dir: string, t: Target) => existsSync(join(dir, pathFor(t), "descriptor.json"))
@@ -66,17 +68,20 @@ export async function verifyPublished(dir = githubDir) {
   const modules = existsSync(join(dir, "modules")) ? await ids(join(dir, "modules")) : []
   const targets: Target[] = [{ kind: "host", id: "host" }, MANAGER, ...modules.map(moduleTarget)]
   const names = new Set<string>()
+  const rows: CatalogRow[] = []
   for (const target of targets) {
-    const {
-      descriptor: { manifest, shortcut },
-    } = await readPackage(dir, target, p)
-    await listingFile(dir, target, p)
+    const v = await readPackage(dir, target, p)
+    const { manifest, shortcut } = v.descriptor
+    if (target.kind === "module") rows.push(catalogRow(v, await listingFile(dir, target, p)))
     const name = manifest.name.normalize("NFC").toLowerCase()
     if (names.has(name)) throw Error("중복 이름 · " + manifest.name)
     names.add(name)
     if (shortcut && digest(await signedModuleFile(manifest)) !== shortcut.sha256)
       throw Error("단축어 변경 · " + manifest.name)
   }
+  const catalog = JSON.parse(await readFile(join(dir, "catalog.json"), "utf8"))
+  verifyCatalog(p, catalog)
+  if (JSON.stringify(catalog.modules) !== JSON.stringify(rows)) throw Error("통합 목록과 게시 모듈이 다릅니다.")
   return modules
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

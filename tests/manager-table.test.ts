@@ -5,12 +5,14 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { runInNewContext } from "node:vm"
 import { buildTarget } from "../scripts/build.ts"
+import { catalogRow, signCatalog } from "../scripts/catalog.ts"
+import { github } from "./delivery-bundle.ts"
 import { assetPath, signedBytes, trust, writePackage } from "../scripts/pipeline.ts"
 import { deliverPackage, listingFile } from "../scripts/delivery.ts"
 import { moduleTarget, MANAGER } from "../src/contracts/package.ts"
 import type { Admin } from "../src/contracts/manager.ts"
 import { listingText, verifyListing } from "../src/manager/listing.ts"
-import { Library } from "../src/manager/ui/library.ts"
+import { Library, page } from "../src/manager/ui/library.ts"
 import { defaults, filtered } from "../src/manager/ui/filter.ts"
 import { remember } from "../src/packages/activate.ts"
 import { transaction } from "../src/packages/state.ts"
@@ -68,9 +70,11 @@ test("모듈 100개 중 30개 연동. 검색·분류·상태·정렬에는 파�
   putJson(d.p, "catalog/modules.json", cache)
   d.reads.length = 0
   const updates = new Library(admin, "업데이트")
+  assert.ok(!d.reads.some(path => path.endsWith("/index.js")))
   assert.equal(updates.items.size, 30)
   assert.ok(!d.reads.some(path => path.includes("test-99/")))
   const library = new Library(admin, "단축어")
+  assert.ok(!d.reads.some(path => path.endsWith("/index.js")))
   d.reads.length = 0
   const all = filtered(library, defaults())
   assert.deepEqual([all.rows.length, all.rows[0].stage, all.rows.at(-1)?.stage], [100, "연동", "미설치"])
@@ -231,4 +235,77 @@ test("UITable에서 검색, 조건 초기화, 작업 취소, 개별 갱신과 Ma
     batch: { ...files(fixture(sample, 3)), ...files(nextManager) },
     items: [sample, other].map(t => fixture(t).candidate.descriptor.manifest),
   }))
+})
+
+test("페이지 경계와 마지막 업데이트 적용 후 이전 페이지 복귀", () => {
+  const entries = Array.from({ length: 41 }, (_, i) => i)
+  assert.equal(page([], 0).range, "")
+  assert.equal(page(entries.slice(0, 40), 0).next, undefined)
+  assert.deepEqual(page(entries, 40).rows, [40])
+  assert.equal(page(entries.slice(0, 40), 40).start, 0)
+})
+
+test("85개 단축어를 표와 기본 메뉴에서 40개씩 표시하고 전체 검색과 취소 후 위치를 유지한다", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "cutz-pages-"))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const repo = "example/cutz"
+  await buildTarget("host", key, dir, repo)
+  await buildTarget("manager", key, dir)
+  const payload = await exportedFiles(dir, [])
+  const entries = Array.from({ length: 85 }, (_, n) => {
+    const f = fixture(moduleTarget("test-" + String(n).padStart(3, "0")))
+    payload[assetPath(f.candidate.descriptor)] = Buffer.from(f.code).toString("base64")
+    const row = catalogRow(f.candidate)
+    if (n === 84) row.listing = { category: "특별", tags: ["마지막"] }
+    return row
+  })
+  payload["catalog.json"] = Buffer.from(JSON.stringify(signCatalog(entries, key))).toString("base64")
+  const script = (await harness(dir)) + github + `
+  ;(async()=>{
+    await manage()
+    requests.length=0
+    await manage("단축어","목록 새로고침")
+    checked(requests.length===2,"모듈 수와 무관한 요청 수")
+    const rows=t=>t.visible.filter(r=>r.onSelect).map(r=>r.cells[0].title)
+    let step=0, error
+    installTable(async t=>{
+      try {
+        if(step++===0){
+          checked(rows(t).length===40&&!t.find("이전")&&t.find("더 보기"),"첫 목록")
+          const before=reads.length
+          await t.edit("더 보기")
+          checked(rows(t)[0]==="test-040"&&t.find("이전"),"두 번째 목록")
+          await t.edit("더 보기")
+          checked(rows(t).length===5&&!t.find("더 보기"),"마지막 목록")
+          await t.edit("이전")
+          answers.push(null)
+          await t.edit("검색")
+          checked(rows(t)[0]==="test-040","검색 취소 시 위치 유지")
+          checked(reads.length===before,"페이지 이동 중 파일 읽기 없음")
+          menu.push(-1)
+          t.select("test-042")
+        }else{
+          checked(rows(t)[0]==="test-040","상세 취소 후 위치 유지")
+          answers.push(["마지막"])
+          await t.edit("검색")
+          checked(rows(t).join()==="test-084"&&!t.find("이전")&&!t.find("더 보기"),"모든 페이지 검색")
+          await t.edit("초기화")
+          checked(rows(t)[0]==="test-000","검색 초기화 후 첫 목록")
+          await t.edit("더 보기")
+          menu.push("특별")
+          await t.edit("분류")
+          checked(rows(t).join()==="test-084","전체 분류 필터")
+        }
+      } catch(e){error=e}
+    })
+    await manage("단축어")
+    if(error)throw error
+    checked(step===2,"표 유지")
+    delete globalThis.UITable
+    delete globalThis.UITableRow
+    await manage("단축어","더 보기","이전","더 보기","더 보기","test-084 · 미설치","단축어 없이 연동")
+    checked((await call(request("test-084",{}))).ok,"기본 메뉴 마지막 페이지에서 연동")
+    return true
+  })()`
+  assert.ok(await runInNewContext(script, { repo, payload, decodeBase64: (s: string) => Buffer.from(s, "base64") }))
 })

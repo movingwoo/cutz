@@ -1,12 +1,15 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { device, fixture, key } from "./support.ts"
-import { listingText, type Listing } from "../src/manager/listing.ts"
-import { signedBytes } from "../scripts/pipeline.ts"
-import { sample } from "./fixtures/modules.ts"
+import type { Listing } from "../src/manager/listing.ts"
+import { catalogRow, signCatalog } from "../scripts/catalog.ts"
+import { verifyCatalog } from "../src/manager/sources/catalog.ts"
+import { other, sample } from "./fixtures/modules.ts"
 import type { Admin } from "../src/contracts/manager.ts"
 import { catalog, refresh } from "../src/manager/catalog.ts"
-import { MANAGER } from "../src/contracts/package.ts"
+import { Library } from "../src/manager/ui/library.ts"
+import { latest } from "../src/packages/activate.ts"
+import { MANAGER, moduleTarget } from "../src/contracts/package.ts"
 import { fetchSigned } from "../src/platform/transport.ts"
 
 test("GitHub에서 Manager 서명을 문자 변환 없이 64바이트 그대로 받는다", async () => {
@@ -35,73 +38,147 @@ test("GitHub에서 Manager 서명을 문자 변환 없이 64바이트 그대로 
   }
 })
 
-test("GitHub 발행 시점 고정, 변경된 설명만 요청, 서명과 부분 응답 실패 시 캐시 유지", async () => {
+test("GitHub 목록은 한 커밋의 요청 두 번으로 받고 캐시는 서명 한 번으로 연다", async t => {
   const d = device()
   d.p.repository = "example/cutz"
   const admin = { platform: d.p, change: <T>(fn: () => T) => fn() } as Admin
   const sha = "1".repeat(40)
   const urls: string[] = []
-  let state = "good"
-  const v = fixture().candidate
-  const info = { category: "도구", tags: ["변환"] }
-  const signature = Array.from(signedBytes(Buffer.from(listingText(sample.id, info)), key))
-  const listing = Buffer.from(JSON.stringify({ id: sample.id, ...info, signature }))
+  const rows = Array.from({ length: 100 }, (_, i) =>
+    catalogRow(fixture(moduleTarget("tool-" + i)).candidate))
+  rows[0].listing = { category: "도구", tags: ["변환"] }
+  let body: unknown = signCatalog(rows, key)
   class Mock {
     url: string
     response = { statusCode: 200 }
-    constructor(url: string) {
-      this.url = url
-    }
+    constructor(url: string) { this.url = url }
     async load() {
-      const url = this.url
-      urls.push(url)
-      if (url.endsWith("/commits/main")) return { toRawString: () => JSON.stringify({ sha }) }
-      if (url.endsWith("?recursive=1"))
-        return {
-          toRawString: () =>
-            JSON.stringify({
-              sha: "b".repeat(40),
-              truncated: state === "partial",
-              tree:
-                state === "empty"
-                  ? []
-                  : [
-                      { type: "blob", path: "published/modules/" + sample.id + "/listing.json", sha },
-                      {
-                        path: "published/modules/" + sample.id,
-                        type: "tree",
-                        sha: (state === "bad" ? "3" : "2").repeat(40),
-                      },
-                    ],
-            }),
-        }
-      assert.ok(url.startsWith("https://raw.githubusercontent.com/example/cutz/" + sha + "/published/modules/"))
-      if (url.endsWith("/listing.json")) return { getBytes: () => listing }
-      return {
-        getBytes: () => (url.includes(".json") ? v.bytes : state === "bad" ? new Uint8Array(64) : v.signature),
-      }
+      urls.push(this.url)
+      if (this.url.endsWith("/commits/main")) return { toRawString: () => JSON.stringify({ sha }) }
+      assert.equal(this.url, "https://raw.githubusercontent.com/example/cutz/" + sha + "/published/catalog.json")
+      return { getBytes: () => Buffer.from(JSON.stringify(body)) }
     }
   }
   const previous = globalThis.Request
   Object.assign(globalThis, { Request: Mock })
-  try {
-    await refresh(admin)
-    assert.equal(urls.filter((u) => u.includes("descriptor")).length, 2)
-    assert.ok(!urls.some((u) => u.includes("/assets/")))
-    assert.equal(urls.filter(u => u.endsWith("/listing.json")).length, 1)
-    const listings = new Map<string, Listing>()
-    catalog(d.p, undefined, listings)
-    assert.deepEqual(listings.get(sample.id)?.tags, ["변환"])
-    const cache = d.snapshot("catalog/")
-    urls.length = 0
-    await refresh(admin)
-    assert.ok(!urls.some((u) => u.includes("descriptor") || u.endsWith("/listing.json")))
-    for (state of ["bad", "empty", "partial"]) {
-      await assert.rejects(refresh(admin))
-      assert.deepEqual(d.snapshot("catalog/"), cache)
-      assert.equal(catalog(d.p).get(sample.id)?.hash, v.hash)
-    }
-  } finally {
-    Object.assign(globalThis, { Request: previous })
+  t.after(() => { Object.assign(globalThis, { Request: previous }) })
+  const legacy = Buffer.from(JSON.stringify([{ id: "tool-0", key: sha, hash: "a".repeat(64) }]))
+  d.files.set("catalog/modules.json", legacy)
+  await refresh(admin)
+  assert.ok(legacy.equals(d.files.get("catalog/modules.json")!), "1.0 Manager의 배열 캐시 보존")
+  assert.equal(urls.length, 2)
+  const listings = new Map<string, Listing>()
+  const verify = d.p.verifySignature
+  let checks = 0
+  d.p.verifySignature = (bytes, signature) => {
+    checks++
+    return verify(bytes, signature)
   }
+  d.reads.length = 0
+  assert.equal(catalog(d.p, undefined, listings).size, 100)
+  assert.equal(checks, 1)
+  assert.deepEqual(d.reads, ["catalog/signed.json"])
+  assert.deepEqual(listings.get("tool-0")?.tags, ["변환"])
+  d.reads.length = 0
+  assert.equal(catalog(d.p, new Set(["tool-0"])).get("tool-0")?.descriptor.revision, 1)
+  assert.ok(d.reads.every(path => path.startsWith("seen/module/tool-0/")), "업데이트에서 전체 목록 접근")
+  const cache = d.snapshot("catalog/")
+  urls.length = 0
+  checks = 0
+  await refresh(admin)
+  assert.equal(urls.length, 2)
+  assert.equal(checks, 1)
+  assert.deepEqual(d.snapshot("catalog/"), cache)
+  const saved = d.files.get("catalog/signed.json")!
+  const broken = JSON.parse(Buffer.from(saved).toString())
+  broken.remote.modules[0].listing.tags.push("위조")
+  d.files.set("catalog/signed.json", Buffer.from(JSON.stringify(broken)))
+  assert.equal(catalog(d.p).size, 0)
+  await refresh(admin)
+  assert.deepEqual(d.snapshot("catalog/"), cache)
+  const tagged = rows.slice()
+  tagged[0] = { ...rows[0], listing: { category: "도구", tags: ["변환", "추가"] } }
+  body = signCatalog(tagged, key)
+  checks = 0
+  await refresh(admin)
+  assert.equal(checks, 2, "검색 정보만 바뀌면 이전 목록과 새 목록의 서명만 확인한다")
+  catalog(d.p, undefined, listings)
+  assert.deepEqual(listings.get("tool-0")?.tags, ["변환", "추가"])
+  const next = rows.slice()
+  const id = moduleTarget("tool-0")
+  next[0] = catalogRow(fixture(id, 2).candidate)
+  body = signCatalog(next, key)
+  await refresh(admin)
+  assert.equal(catalog(d.p).get(id.id)?.descriptor.revision, 2)
+  assert.equal(urls.length, 8)
+  const stable = d.snapshot("catalog/"), seen = d.snapshot("seen/")
+  const corrupted = catalogRow(fixture(moduleTarget("tool-1"), 2).candidate)
+  corrupted.signature.fill(0)
+  for (body of [
+    { ...signCatalog(next, key), modules: [] },
+    signCatalog([], key),
+    signCatalog(rows, key),
+    signCatalog([catalogRow(fixture(id, 2, undefined, { description: "충돌" }).candidate), ...next.slice(1)], key),
+    signCatalog([catalogRow(fixture(id, 3).candidate), corrupted, ...next.slice(2)], key),
+  ]) {
+    await assert.rejects(refresh(admin))
+    assert.deepEqual(d.snapshot("catalog/"), stable)
+    assert.deepEqual(d.snapshot("seen/"), seen)
+  }
+})
+
+test("통합 목록은 빈 목록을 허용하고 중복, 종류, 검색 정보와 호환성을 검사한다", () => {
+  const { p } = device()
+  const row = catalogRow(fixture().candidate)
+  assert.equal(verifyCatalog(p, signCatalog([], key)).available.size, 0)
+  for (const rows of [
+    [row, row],
+    [row, catalogRow(fixture(other, 1, undefined, { name: "Cutz " + sample.id }).candidate)],
+    [catalogRow(fixture(MANAGER).candidate)],
+    [{ ...row, listing: { category: "", tags: [] } }],
+    [{ ...row, descriptor: row.descriptor.replace('"hostApi": 2', '"hostApi": 99') }],
+  ]) assert.throws(() => verifyCatalog(p, signCatalog(rows, key)))
+})
+
+test("새로고침 중단 뒤 상세 메뉴와 업데이트는 이미 기록한 최신 후보를 사용한다", async t => {
+  const d = device()
+  const session = d.install(fixture(MANAGER))
+  d.install(fixture(sample))
+  d.p.repository = "example/cutz"
+  const admin = { platform: d.p, session, change: <T>(fn: () => T) => fn() } as Admin
+  const sha = "a".repeat(40)
+  const feed = (n: number) => signCatalog([sample, other].map(target =>
+    catalogRow(fixture(target, n, undefined, { version: "0.0." + n }).candidate)), key)
+  let body = feed(2)
+  const previous = globalThis.Request
+  Object.assign(globalThis, { Request: class {
+    response = { statusCode: 200 }
+    url: string
+    constructor(url: string) { this.url = url }
+    async load() {
+      if (this.url.endsWith("/commits/main")) return { toRawString: () => JSON.stringify({ sha }) }
+      assert.ok(this.url.endsWith("/catalog.json"))
+      return { getBytes: () => Buffer.from(JSON.stringify(body)) }
+    }
+  } })
+  t.after(() => { Object.assign(globalThis, { Request: previous }) })
+  await refresh(admin)
+  const shortcuts = new Library(admin, "단축어")
+  const updates = new Library(admin, "업데이트")
+  const stale = updates.updates[0]
+  const cache = d.snapshot("catalog/")
+  body = feed(3)
+  d.files.set("modules/" + other.id + "/state.lock", new Uint8Array([1]))
+  await updates.refresh()
+  assert.ok(updates.error)
+  assert.deepEqual(d.snapshot("catalog/"), cache)
+  assert.equal(latest(d.p, sample)?.descriptor.revision, 3)
+  assert.equal(latest(d.p, other)?.descriptor.revision, 2)
+  await assert.rejects(stale.apply(), { code: "BUSY" })
+  assert.match(shortcuts.reload(sample.id).update!.detail, /0\.0\.3$/)
+  assert.match(updates.updates[0].detail, /0\.0\.3$/)
+  assert.match(new Library(admin, "업데이트").updates[0].detail, /0\.0\.3$/)
+  d.files.delete("modules/" + other.id + "/state.lock")
+  await refresh(admin)
+  assert.equal(latest(d.p, other)?.descriptor.revision, 3)
 })

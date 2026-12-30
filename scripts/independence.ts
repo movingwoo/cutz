@@ -9,7 +9,7 @@ import { digest } from "../src/packages/crypto.ts"
 import { isId } from "../src/packages/format.ts"
 import { moduleTarget } from "../src/contracts/package.ts"
 import { localSigningKey } from "./build.ts"
-import { githubDir, hasPackage } from "./delivery.ts"
+import { githubDir, hasPackage, verifyPublished } from "./delivery.ts"
 import {
   localDir,
   ids,
@@ -95,6 +95,8 @@ async function check(id: string) {
   const target = moduleTarget(id)
   const staged = hasPackage(githubDir, target)
   if (staged) {
+    await verifyPublished()
+    allowed.add(githubDir + "/catalog.json")
     const published = await readPackage(githubDir, target, trust(publicBase64(key)))
     assert.equal(published.hash, v.hash, "로컬과 GitHub 게시용 설명이 다릅니다.")
     for (const path of [
@@ -105,7 +107,8 @@ async function check(id: string) {
     ])
       allowed.add(githubDir + "/" + path)
   }
-  const changed = Object.keys(before).filter((path) => before[path] !== after[path])
+  const changed = Object.keys(before).filter((path) =>
+    before[path] !== after[path] && !(staged && path === githubDir + "/catalog.json"))
   const extra = Object.keys(after).filter(
     (path) =>
       !Object.hasOwn(before, path) && !path.startsWith("src/automations/" + id + "/") && !allowed.has(path),

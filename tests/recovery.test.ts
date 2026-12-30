@@ -18,6 +18,53 @@ import { pathFor } from "../src/packages/format.ts"
 
 const root = pathFor(sample)
 const deleteOptions = { removeData: true, removeSecrets: true, removeSettings: true }
+test("설치 상태 점검은 두 상태 사본에서 참조하지 않는 설치본과 설정만 정리한다", () => {
+  const d = device()
+  const first = d.install().current!
+  const original = transaction(d.p, sample, tx => tx.commit({
+    current: { ...first, ...writeSettings(d.p, sample, { limit: 42 }) },
+  })).current!
+  const refs = [original, ...[2, 3, 4].map(revision => d.install(fixture(sample, revision)).current!)]
+  const before = d.snapshot("seen/")
+  prune(d.p, sample)
+  for (const [i, ref] of refs.entries()) {
+    assert.equal(d.files.has(installDir(sample, ref) + "index.js"), i > 0)
+    assert.equal(d.files.has(root + "settings/" + ref.settingsId + ".json"), i > 0)
+  }
+  assert.deepEqual(d.snapshot("seen/"), before)
+  assert.equal(restore(d.p, sample, d.state()).current?.revision, 3)
+})
+
+test("삭제 기록 손상으로 격리한 상태가 가리키는 JS와 설정은 점검 뒤에도 복구할 수 있다", () => {
+  const d = device()
+  d.install()
+  const first = transaction(d.p, sample, tx => tx.commit({
+    current: { ...tx.state.current!, ...writeSettings(d.p, sample, { limit: 42 }) },
+  })).current!
+  const refs = [first, d.install(fixture(sample, 2)).current!, d.install(fixture(sample, 3)).current!]
+  d.files.set(root + "delete.pending.json", bytes("broken"))
+  resetBroken(d.p, sample, fingerprint(d.p, sample))
+  const recovery = d.snapshot(root + "recovery/")
+  assert.ok(recovery.length >= 2)
+  const active = d.install(fixture(sample, 4)).current!
+  prune(d.p, sample)
+  for (const ref of refs) {
+    assert.equal(installed(d.p, sample, ref).hash, ref.descriptorHash)
+    assert.equal(settings(d.p, sample, ref).limit, 42)
+  }
+  assert.deepEqual(d.snapshot(root + "recovery/"), recovery)
+  assert.equal(d.state().current?.installId, active.installId)
+})
+
+test("격리한 상태 사본을 읽을 수 없으면 오래된 설치본도 정리하지 않는다", () => {
+  const d = device()
+  for (const revision of [1, 2, 3, 4]) d.install(fixture(sample, revision))
+  d.files.set(root + "recovery/" + d.p.uuid() + "/state.previous.json", bytes("broken"))
+  const before = d.snapshot(root)
+  assert.throws(() => prune(d.p, sample), { code: "VERIFY_FAILED" })
+  assert.deepEqual(d.snapshot(root), before)
+})
+
 for (const name of ["descriptor.json", "descriptor.sig", "index.js"]) {
   test("손상 시 import 전 중단 · " + name, async () => {
     const d = device(),

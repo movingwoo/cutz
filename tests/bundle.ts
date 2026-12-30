@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs"
-import { readdir, readFile } from "node:fs/promises"
+import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { assetPath, localDir, ids, readJSON } from "../scripts/pipeline.ts"
 
@@ -38,9 +38,18 @@ export async function scenarios(dir = localDir, list?: string[]) {
         checked(table.visible.some(r=>r.cells[0].title==="최신 버전입니다."),"표에서 최신 버전 안내")
       }else{
         checked(!!table.find("목록 새로고침"),"단축어 표")
+        const cells=new Map()
+        await table.visitPages(rows=>{
+          for(const row of rows){
+            const cell=row.cells[0]
+            checked(!cells.has(cell.title),"목록에 중복된 항목 "+cell.title)
+            cells.set(cell.title,cell)
+          }
+        })
+        checked(cells.size===items.length,"전체 페이지 항목 수")
         for(const item of items){
           const title=expectedListName(item.name)
-          const cell=table.visible.find(r=>r.cells[0].title===title)?.cells[0]
+          const cell=cells.get(title)
           checked(cell?.subtitle===item.description,"분류나 태그 없이 소개글만 표시 "+item.id)
         }
         if(items.length){
@@ -63,7 +72,7 @@ export async function scenarios(dir = localDir, list?: string[]) {
   `
   for (const id of selected) {
     const base = join("src/automations", id)
-    if ((await readdir(base)).includes("scenario.js")) {
+    if (existsSync(join(base, "scenario.js"))) {
       js += "\nawait (async()=>{\n" + (await readFile(join(base, "scenario.js"), "utf8")) + "\n})()\n"
     }
   }

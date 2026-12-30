@@ -1,6 +1,6 @@
 # Cutz GitHub 갱신
 
-**Cutz Manager** 단축어는 `movingwoo/cutz`의 `main`에서 `published/host/`를 확인한다. GitHub API로 커밋과 목록을 조회하고, 설명과 바이너리 서명, Core는 `raw.githubusercontent.com`에서 같은 커밋의 원본을 받는다. 해시로 식별하는 JS는 `main`에서 받아 검증한다. 기기 사용법은 [설치 안내](../install/README.md)를 따른다.
+**Cutz Manager** 단축어는 `movingwoo/cutz`의 `main`에서 `published/host/`를 확인한다. GitHub API로 커밋을 조회하고, 통합 목록과 패키지 설명, 바이너리 서명, Core는 `raw.githubusercontent.com`에서 같은 커밋의 원본을 받는다. 해시로 식별하는 JS는 `main`에서 받아 검증한다. 기기 사용법은 [설치 안내](../install/README.md)를 따른다.
 
 GitHub `main`에 검증한 패키지를 푸시하면 기기에서 확인할 수 있다. 별도 태그나 GitHub Release는 필요 없다.
 
@@ -30,13 +30,15 @@ Core만 변경했다면 `env -u CUTZ_SYNC_DIR npm run build -- host --github`, M
 
 내부 발행 번호 `revision`은 Core, Manager, 각 모듈마다 1부터 시작한다. [빌더](pipeline.ts)는 JS나 버전, 변경 내역, 단축어 정보 등 패키지 설명이 달라지면 해당 번호를 1 올린다. 같은 내용으로 다시 빌드하면 번호를 유지한다. 설치와 업데이트 화면에는 `version`만 표시한다. 버전이 같아도 새 발행 번호로 갱신할 수 있다.
 
-모듈에는 분류와 태그를 별도로 서명한 `listing.json`도 포함한다. 검색 정보만 변경한 경우 이 파일만 배포하고 기기에서 **목록 새로고침**을 누르면 된다. 검색 정보가 없거나 검증에 실패하면 Manager는 해당 모듈을 **기타**로 분류한다. Apple 단축어만 교체할 때는 [단축어 서명 절차](README.md#apple-단축어-만들기)에 따라 `shortcutVersion`을 올린다.
+모듈이나 Manager에 `--github`를 붙여 빌드하면 [목록 생성기](catalog.ts)가 게시 폴더의 모듈별 설명 원본과 서명, 검색 정보를 모아 [published/catalog.json](../published/catalog.json)에 서명한다. 모듈이 없으면 빈 목록에 서명한다. `npm run verify`는 통합 목록의 서명과 각 모듈 파일의 일치 여부를 확인한다. 기존 Manager를 위해 개별 파일도 계속 배포한다.
+
+검색 정보만 변경한 경우 모듈의 `listing.json`과 `published/catalog.json`을 함께 배포하고 기기에서 **목록 새로고침**을 누른다. Apple 단축어만 교체할 때는 [단축어 서명 절차](README.md#apple-단축어-만들기)에 따라 `shortcutVersion`을 올린다.
 
 ## 기기에서 확인하기
 
 **Cutz Manager** 단축어가 한 커밋에서 Core 설명·서명과 필요한 JS를 확인한다. 설치본이 있으면 검증한 원본을 `Cutz Core.js.previous`로 백업한다. 네트워크 실패 시 기존 검증본으로 시작한다. 다른 스크립트나 직접 편집한 파일은 자동 교체하지 않는다.
 
-**단축어**의 **목록 새로고침**이 한 커밋의 모듈 목록과 변경된 설명을 검사한다. **업데이트 확인**은 같은 커밋의 Manager도 확인한다. 동기화 폴더에 같은 ID가 있으면 양쪽 서명을 검증한 뒤 높은 발행 번호를 택한다. 같은 번호의 다른 설명은 거절한다. 사용자 승인 뒤에만 JS를 읽고 파일 길이와 해시를 검증한다. [기기 시험표](../shortcuts/MANAGER.md)에 실제로 관찰한 결과만 남긴다.
+**단축어**의 **목록 새로고침**은 GitHub에 커밋과 통합 목록을 한 번씩 요청한다. 서명 오류, 항목 누락, 발행 번호 하락이 있으면 기존 목록을 유지한다. **업데이트 확인**은 같은 커밋의 Manager 설명과 서명도 확인한다. 로컬 시험과 iCloud 동기화는 모듈별 파일을 읽는다. 같은 ID가 양쪽에 있으면 서명을 검증한 뒤 높은 발행 번호를 택한다. 같은 번호의 다른 설명은 거절한다. 사용자 승인 뒤에만 새 JS를 받고 파일 길이와 해시를 검증한다. [기기 시험표](../shortcuts/MANAGER.md)에 실제로 관찰한 결과만 남긴다.
 
 ## Manager와 모듈의 설치 및 복원
 
@@ -50,7 +52,9 @@ Core만 변경했다면 `env -u CUTZ_SYNC_DIR npm run build -- host --github`, M
 | --- | --- |
 | `state.json`의 `current`와 `previous` | 현재 설치본과 사용자가 복원할 수 있는 직전 정상 설치본이다. 각 참조는 JS와 당시 설정을 함께 가리킨다. |
 | `state.previous.json`과 `.swap` | 상태 기록이나 [파일 교체](../src/platform/storage.ts)가 중단됐을 때 검증할 사본이다. |
+| `recovery/<UUID>/` | 손상된 상태를 초기화하기 전에 보관한 사본이다. 설치 상태 점검에서는 이 사본이 가리키는 설치본과 설정도 보존한다. |
 | `delete.pending.json` | 삭제가 확정되면 실행을 차단한다. 다음 관리 작업에서 선택한 정리를 마친 뒤 기록을 지운다. |
+| `catalog/signed.json` | Manager 1.1.0의 통합 목록과 로컬 항목이다. 1.0.0으로 오프라인 복원할 때 쓸 기존 `catalog/modules.json` 배열은 그대로 둔다. |
 | `seen/<종류>/<id>/` | 검증한 최고 발행 기록이다. 오프라인에서 이전 버전을 복원해도 이 기록은 유지한다. |
 | `shortcuts/<id>.json` | Apple 단축어의 추가 대기·확인 기록이다. 모듈 설치 상태와 분리해 단축어만 갱신할 수 있다. |
 

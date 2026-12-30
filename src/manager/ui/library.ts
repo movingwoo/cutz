@@ -3,7 +3,7 @@ import { MANAGER, moduleTarget, type Platform } from "../../contracts/package.ts
 import { messages } from "../../packages/errors.ts"
 import { isId } from "../../packages/format.ts"
 import { prune } from "../../packages/state.ts"
-import { catalog, checkManager, refresh, type Catalog } from "../catalog.ts"
+import { catalog, checkManager, latestModule, refresh, type Catalog } from "../catalog.ts"
 import type { Listing } from "../listing.ts"
 import { done, managerUpdate, moduleItem, type Item, type Update } from "./actions.ts"
 
@@ -12,6 +12,20 @@ export const hint = "최신 업데이트 목록을 불러옵니다."
 export const warning = "일부 항목의 설치 상태를 확인할 수 없습니다."
 export const failed = "최신 업데이트 목록을 불러오지 못했습니다. 잠시 후 다시 시도하세요."
 export const current = "최신 버전입니다."
+
+const pageSize = 40
+export function page<T>(items: T[], offset: number) {
+  const last = Math.max(0, Math.ceil(items.length / pageSize) - 1) * pageSize
+  const start = Math.min(offset, last)
+  const end = Math.min(start + pageSize, items.length)
+  return {
+    rows: items.slice(start, end),
+    start,
+    previous: start > 0 ? start - pageSize : undefined,
+    next: end < items.length ? end : undefined,
+    range: last ? `${start + 1}–${end} / ${items.length}개` : "",
+  }
+}
 
 function localIds(p: Platform) {
   const ids = new Set(p.storage.list("shortcuts").map(f => f.replace(/\.json(?:\.swap)?$/, "")).filter(isId))
@@ -49,7 +63,7 @@ export class Library {
     const { available } = this.data
     const ids = this.section === "단축어" ? new Set([...available.keys(), ...local]) : local
     this.items.clear()
-    for (const id of ids) this.items.set(id, moduleItem(this.admin, id, available.get(id), local.has(id)))
+    for (const id of ids) this.items.set(id, moduleItem(this.admin, id, available.get(id), local.has(id), this.section))
     if (this.section === "업데이트") {
       this.managerError = false
       this.manager = undefined
@@ -62,7 +76,11 @@ export class Library {
   }
 
   reload(id: string) {
-    const item = moduleItem(this.admin, id, this.data.available.get(id))
+    // 다른 ID의 잠금으로 목록 저장이 중단돼도 이 ID의 발행 기록은 앞서갈 수 있다.
+    const candidate = latestModule(this.admin.platform, id)
+    if (candidate) this.data.available.set(id, candidate)
+    else this.data.available.delete(id)
+    const item = moduleItem(this.admin, id, candidate)
     this.items.set(id, item)
     return item
   }
@@ -78,6 +96,11 @@ export class Library {
       const code = (error as { code?: string })?.code
       if (code === "BUSY" || code === "INCOMPATIBLE") this.error = messages[code]
       else this.error = this.section === "업데이트" ? failed : "단축어 목록을 불러오지 못했습니다. 잠시 후 다시 시도하세요."
+      if (this.section === "업데이트") {
+        const local = localIds(this.admin.platform)
+        this.data.available = catalog(this.admin.platform, local)
+        this.load(local)
+      }
       return
     }
     this.data = data
@@ -107,17 +130,22 @@ export class Library {
     if (updates.length && !this.error) this.checked = true
   }
 
-  inspect() {
+  static inspect(admin: Admin) {
     const lines: string[] = []
-    for (const item of this.items.values()) {
+    for (const id of localIds(admin.platform)) {
+      const item = moduleItem(admin, id, latestModule(admin.platform, id))
       try {
-        this.admin.change(() => prune(this.admin.platform, moduleTarget(item.id)))
+        admin.change(() => prune(admin.platform, moduleTarget(id)))
       } catch {
         /* 손상본은 보존한다. */
       }
       if (item.status) lines.push(item.status)
     }
-    if (this.managerError) lines.push("Manager 갱신 기록 확인 필요")
+    try {
+      managerUpdate(admin)
+    } catch {
+      lines.push("Manager 갱신 기록 확인 필요")
+    }
     return lines
   }
 }

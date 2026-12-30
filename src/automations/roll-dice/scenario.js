@@ -4,7 +4,9 @@ const random=Math.random, present=WebView.prototype.present,load=WebView.prototy
 Math.random=()=>{draws++;return 0}
 installTable(async table=>{
   if(table.find("목록 새로고침")){
-    table.select(expectedListName(name))
+    const title=expectedListName(name)
+    await table.visitPages(rows=>rows.some(row=>row.cells[0].title===title))
+    table.select(title)
     return
   }
   chosen++

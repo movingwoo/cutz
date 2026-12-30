@@ -13,6 +13,20 @@ export const warning = "일부 항목의 설치 상태를 확인할 수 없습�
 export const failed = "최신 업데이트 목록을 불러오지 못했습니다. 잠시 후 다시 시도하세요."
 export const current = "최신 버전입니다."
 
+const pageSize = 40
+export function page<T>(items: T[], offset: number) {
+  const last = Math.max(0, Math.ceil(items.length / pageSize) - 1) * pageSize
+  const start = Math.min(offset, last)
+  const end = Math.min(start + pageSize, items.length)
+  return {
+    rows: items.slice(start, end),
+    start,
+    previous: start > 0 ? start - pageSize : undefined,
+    next: end < items.length ? end : undefined,
+    range: last ? `${start + 1}–${end} / ${items.length}개` : "",
+  }
+}
+
 function localIds(p: Platform) {
   const ids = new Set(p.storage.list("shortcuts").map(f => f.replace(/\.json(?:\.swap)?$/, "")).filter(isId))
   for (const id of p.storage.list("modules").filter(isId)) {

@@ -16,6 +16,7 @@ export type Action = {
   title?: string
   detail?: string
   children?: Action[]
+  pinned?: number
   open?: () => Action | undefined
   run?: () => Promise<ManagerExit | void>
 }

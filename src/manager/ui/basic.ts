@@ -1,23 +1,32 @@
 import { listName, type Action } from "./actions.ts"
 import { choose, show } from "../../sdk/ui/dialogs.ts"
-import { current, hint, warning, type Library } from "./library.ts"
+import { current, hint, page, warning, type Library } from "./library.ts"
 
 export async function basic(root: Action): Promise<Action | undefined> {
   const stack = [root]
+  let offset = 0
   while (stack.length) {
     const current = stack[stack.length - 1]
     const title = current.title ?? current.label
-    const options = current.children!
+    const all = current.children!
+    const pinned = current.pinned
+    const part = pinned === undefined ? undefined : page(all.slice(pinned), offset)
+    const options = part ? [...all.slice(0, pinned), ...part.rows] : all
     if (!options.length) {
       await show(title, "표시할 항목이 없습니다.")
       stack.pop()
       continue
     }
-    const index = await choose(
-      title,
-      current.detail ?? "",
-      options.map((c) => c.label),
-    )
+    const labels = options.map(c => c.label)
+    const pages = new Map<number, number>()
+    if (part?.previous !== undefined) pages.set(labels.push("이전") - 1, part.previous)
+    if (part?.next !== undefined) pages.set(labels.push("더 보기") - 1, part.next)
+    const index = await choose(title, [current.detail, part?.range].filter(Boolean).join("\n"), labels)
+    const destination = pages.get(index)
+    if (destination !== undefined) {
+      offset = destination
+      continue
+    }
     const selected = options[index]
     const item = selected?.open ? selected.open() : selected
     if (!item) stack.pop()
@@ -47,6 +56,7 @@ export function fallback(library: Library): Action {
     }] : [])
     return {
       label,
+      pinned: 1,
       detail: shortcuts.length ? undefined : "목록이 비어 있습니다.",
       children: [{
         label: "목록 새로고침",
@@ -71,9 +81,10 @@ export function fallback(library: Library): Action {
         await show(label, message || current)
         return
       }
-      const selected = await basic({ label, detail: message, children: items })
+      const selected = await basic({ label, detail: message, children: items, pinned: items.length > 1 ? 1 : 0 })
       return selected?.run?.()
     },
   }
-  return { label, detail: hint, children: [check, ...updateActions(library)] }
+  const items = updateActions(library)
+  return { label, detail: hint, children: [check, ...items], pinned: items.length > 1 ? 2 : 1 }
 }

@@ -4,7 +4,7 @@ import { tableAvailable } from "../../sdk/ui/table.ts"
 import { listName } from "./actions.ts"
 import { basic, fallback } from "./basic.ts"
 import { defaults, filtered } from "./filter.ts"
-import { current, hint, Library, warning, type Section } from "./library.ts"
+import { current, hint, Library, page, warning, type Section } from "./library.ts"
 
 type Task = () => Promise<ManagerExit | void>
 type Edit = () => Promise<void>
@@ -14,6 +14,7 @@ function makeTable(library: Library) {
   const table = new UITable()
   table.showSeparators = true
   let filter = defaults()
+  let offset = 0
   let selection: Task | undefined
   let pending: Promise<void> | undefined
   let closed = false
@@ -61,12 +62,30 @@ function makeTable(library: Library) {
     table.addRow(item)
   }
 
+  function drawPage<T>(entries: T[], drawEntry: (entry: T) => void) {
+    const { rows, start, previous, next, range } = page(entries, offset)
+    offset = start
+    for (const entry of rows) drawEntry(entry)
+    if (!range) return
+    const controls = row(52)
+    if (previous !== undefined) button(controls, "이전", async () => { offset = previous })
+    controls.addText(range).widthWeight = 2
+    if (next !== undefined) button(controls, "더 보기", async () => { offset = next })
+    table.addRow(controls)
+  }
+
+  function changeFilter(next: typeof filter) {
+    filter = next
+    offset = 0
+  }
+
   async function refresh() {
     busy = true
     draw()
     table.reload()
     try {
       await library.refresh()
+      if (library.checked) offset = 0
     } finally {
       busy = false
     }
@@ -81,19 +100,19 @@ function makeTable(library: Library) {
     const controls = row(50)
     button(controls, "검색", async () => {
       const result = await ask("단축어 검색", [{ label: "이름, 설명, 태그", value: filter.query }], "검색")
-      if (result) filter.query = result[0].trim()
+      if (result) changeFilter({ ...filter, query: result[0].trim() })
     })
     if (stages.length > 1 || filter.stage) button(controls, "상태", async () => {
       const index = await choose("상태", "", ["전체", ...stages])
-      if (index >= 0) filter.stage = stages[index - 1]
+      if (index >= 0) changeFilter({ ...filter, stage: stages[index - 1] })
     })
     if (categories.length > 1 || filter.category) button(controls, "분류", async () => {
       const index = await choose("분류", "", ["전체", ...categories])
-      if (index >= 0) filter.category = categories[index - 1]
+      if (index >= 0) changeFilter({ ...filter, category: categories[index - 1] })
     })
     if (total > 1) button(controls, "정렬", async () => {
       const index = await choose("정렬", "", ["상태순", "가나다순"])
-      if (index >= 0) filter.byName = index === 1
+      if (index >= 0) changeFilter({ ...filter, byName: index === 1 })
     })
     table.addRow(controls)
 
@@ -102,12 +121,12 @@ function makeTable(library: Library) {
     if (conditions) {
       const item = row(64)
       item.addText(rows.length + "개 / 전체 " + total + "개", conditions).widthWeight = 3
-      button(item, "초기화", async () => { filter = defaults() })
+      button(item, "초기화", async () => changeFilter(defaults()))
       table.addRow(item)
     }
     if (!rows.length) text("일치하는 단축어가 없습니다.")
     const subtitleFont = Font.footnote()
-    for (const entry of rows) {
+    drawPage(rows, entry => {
       const item = row(70)
       const name = item.addText(listName(entry.name), entry.description || undefined)
       name.widthWeight = 3
@@ -124,7 +143,7 @@ function makeTable(library: Library) {
         if (!exit) library.reload(entry.id)
         return exit
       })
-    }
+    })
   }
 
   function updates() {
@@ -142,11 +161,11 @@ function makeTable(library: Library) {
       all.onTap = () => select(() => library.apply(updates))
       table.addRow(item)
     }
-    for (const update of updates) {
+    drawPage(updates, update => {
       const item = row(70)
       item.addText(listName(update.name), update.detail)
       selectable(item, () => library.apply([update]))
-    }
+    })
   }
 
   function draw() {

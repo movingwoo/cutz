@@ -12,14 +12,15 @@ import { localModules, verifyCatalog, type Catalog, type SignedCatalog } from ".
 import { verifyListing, type SignedListing, type Listing } from "./listing.ts"
 
 export type { Catalog }
-const cachePath = "catalog/modules.json"
+const cachePath = "catalog/signed.json"
+const legacyPath = "catalog/modules.json"
 type Entry = { id: string; key?: string; hash: string; listing?: SignedListing }
 type Cache = { remote?: SignedCatalog; local: Entry[] }
 
 // 1.0의 배열 캐시와 개발 폴더의 개별 서명도 계속 읽는다.
 function cache(p: Platform): Cache {
   try {
-    const value = readJson(p, cachePath)
+    const value = readJson(p, cachePath) ?? readJson(p, legacyPath)
     const data = Array.isArray(value) ? { local: value } : value
     if (record(data) && Array.isArray(data.local) &&
         data.local.every(e => record(e) && isId(e.id) && isHash(e.hash))) return data as Cache

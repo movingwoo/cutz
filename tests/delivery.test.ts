@@ -118,10 +118,10 @@ test("GitHub 설치 후 iCloud 동기화 한 건만 승인하고 복원한다. �
     await manage("업데이트",name+" 업데이트")
     checked(ref().sha256===hash && assets()===count && opened.length===0,"로컬 JS 한 개만 갱신")
     seed(conflict)
-    const cache=files.get(root+"catalog/modules.json").toRawString()
+    const cache=files.get(root+"catalog/signed.json").toRawString()
     await manage("단축어","목록 새로고침")
     checked(events.some(e=>e.startsWith("작업을 완료하지 못했습니다")),"같은 발행 번호 충돌")
-    checked(cache===files.get(root+"catalog/modules.json").toRawString(),"서명된 캐시 보존")
+    checked(cache===files.get(root+"catalog/signed.json").toRawString(),"서명된 캐시 보존")
     offline=true
     const start=events.length
     await manage("업데이트","업데이트 확인")

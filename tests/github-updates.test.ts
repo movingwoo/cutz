@@ -7,6 +7,8 @@ import { verifyCatalog } from "../src/manager/sources/catalog.ts"
 import { other, sample } from "./fixtures/modules.ts"
 import type { Admin } from "../src/contracts/manager.ts"
 import { catalog, refresh } from "../src/manager/catalog.ts"
+import { Library } from "../src/manager/ui/library.ts"
+import { latest } from "../src/packages/activate.ts"
 import { MANAGER, moduleTarget } from "../src/contracts/package.ts"
 import { fetchSigned } from "../src/platform/transport.ts"
 
@@ -60,7 +62,10 @@ test("GitHub 목록은 한 커밋의 요청 두 번으로 받고 캐시는 서�
   const previous = globalThis.Request
   Object.assign(globalThis, { Request: Mock })
   t.after(() => { Object.assign(globalThis, { Request: previous }) })
+  const legacy = Buffer.from(JSON.stringify([{ id: "tool-0", key: sha, hash: "a".repeat(64) }]))
+  d.files.set("catalog/modules.json", legacy)
   await refresh(admin)
+  assert.ok(legacy.equals(d.files.get("catalog/modules.json")!), "1.0 Manager의 배열 캐시 보존")
   assert.equal(urls.length, 2)
   const listings = new Map<string, Listing>()
   const verify = d.p.verifySignature
@@ -72,7 +77,7 @@ test("GitHub 목록은 한 커밋의 요청 두 번으로 받고 캐시는 서�
   d.reads.length = 0
   assert.equal(catalog(d.p, undefined, listings).size, 100)
   assert.equal(checks, 1)
-  assert.deepEqual(d.reads, ["catalog/modules.json"])
+  assert.deepEqual(d.reads, ["catalog/signed.json"])
   assert.deepEqual(listings.get("tool-0")?.tags, ["변환"])
   d.reads.length = 0
   assert.equal(catalog(d.p, new Set(["tool-0"])).get("tool-0")?.descriptor.revision, 1)
@@ -84,10 +89,10 @@ test("GitHub 목록은 한 커밋의 요청 두 번으로 받고 캐시는 서�
   assert.equal(urls.length, 2)
   assert.equal(checks, 1)
   assert.deepEqual(d.snapshot("catalog/"), cache)
-  const saved = d.files.get("catalog/modules.json")!
+  const saved = d.files.get("catalog/signed.json")!
   const broken = JSON.parse(Buffer.from(saved).toString())
   broken.remote.modules[0].listing.tags.push("위조")
-  d.files.set("catalog/modules.json", Buffer.from(JSON.stringify(broken)))
+  d.files.set("catalog/signed.json", Buffer.from(JSON.stringify(broken)))
   assert.equal(catalog(d.p).size, 0)
   await refresh(admin)
   assert.deepEqual(d.snapshot("catalog/"), cache)
@@ -133,4 +138,47 @@ test("통합 목록은 빈 목록을 허용하고 중복, 종류, 검색 정보�
     [{ ...row, listing: { category: "", tags: [] } }],
     [{ ...row, descriptor: row.descriptor.replace('"hostApi": 2', '"hostApi": 99') }],
   ]) assert.throws(() => verifyCatalog(p, signCatalog(rows, key)))
+})
+
+test("새로고침 중단 뒤 상세 메뉴와 업데이트는 이미 기록한 최신 후보를 사용한다", async t => {
+  const d = device()
+  const session = d.install(fixture(MANAGER))
+  d.install(fixture(sample))
+  d.p.repository = "example/cutz"
+  const admin = { platform: d.p, session, change: <T>(fn: () => T) => fn() } as Admin
+  const sha = "a".repeat(40)
+  const feed = (n: number) => signCatalog([sample, other].map(target =>
+    catalogRow(fixture(target, n, undefined, { version: "0.0." + n }).candidate)), key)
+  let body = feed(2)
+  const previous = globalThis.Request
+  Object.assign(globalThis, { Request: class {
+    response = { statusCode: 200 }
+    url: string
+    constructor(url: string) { this.url = url }
+    async load() {
+      if (this.url.endsWith("/commits/main")) return { toRawString: () => JSON.stringify({ sha }) }
+      assert.ok(this.url.endsWith("/catalog.json"))
+      return { getBytes: () => Buffer.from(JSON.stringify(body)) }
+    }
+  } })
+  t.after(() => { Object.assign(globalThis, { Request: previous }) })
+  await refresh(admin)
+  const shortcuts = new Library(admin, "단축어")
+  const updates = new Library(admin, "업데이트")
+  const stale = updates.updates[0]
+  const cache = d.snapshot("catalog/")
+  body = feed(3)
+  d.files.set("modules/" + other.id + "/state.lock", new Uint8Array([1]))
+  await updates.refresh()
+  assert.ok(updates.error)
+  assert.deepEqual(d.snapshot("catalog/"), cache)
+  assert.equal(latest(d.p, sample)?.descriptor.revision, 3)
+  assert.equal(latest(d.p, other)?.descriptor.revision, 2)
+  await assert.rejects(stale.apply(), { code: "BUSY" })
+  assert.match(shortcuts.reload(sample.id).update!.detail, /0\.0\.3$/)
+  assert.match(updates.updates[0].detail, /0\.0\.3$/)
+  assert.match(new Library(admin, "업데이트").updates[0].detail, /0\.0\.3$/)
+  d.files.delete("modules/" + other.id + "/state.lock")
+  await refresh(admin)
+  assert.equal(latest(d.p, other)?.descriptor.revision, 3)
 })

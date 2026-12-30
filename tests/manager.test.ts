@@ -33,6 +33,7 @@ for (const bad of [
   "manager/state.lock",
   "manager/installs/manager.js",
   "catalog/modules.json",
+  "catalog/signed.json",
   "seen/manager/manager/latest.json",
 ]) {
   test("실행 중 관리 저장소 접근 0회 · " + bad, async () => {

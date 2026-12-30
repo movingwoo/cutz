@@ -4,13 +4,14 @@ import { moduleTarget } from "../contracts/package.ts"
 import { ensure } from "../packages/errors.ts"
 import { approval, install } from "../packages/installer.ts"
 import { installed, settings } from "../packages/verify.ts"
-import { repairCandidate, restore } from "../packages/activate.ts"
+import { matchesLatest, repairCandidate, restore } from "../packages/activate.ts"
 import { expectState, transaction } from "../packages/state.ts"
 import { choose, confirm, show } from "../sdk/ui/dialogs.ts"
 
 export async function approve(admin: Admin, state: State, v: Verified, repair = false) {
   const p = admin.platform,
     m = v.descriptor.manifest
+  if (!repair) ensure(matchesLatest(p, m, v.hash), "BUSY")
   const first = m.kind === "module" ? "연동" : "설치"
   const label = repair ? "재설치" : state.current ? "업데이트" : first
   let old

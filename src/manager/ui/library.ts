@@ -3,7 +3,7 @@ import { MANAGER, moduleTarget, type Platform } from "../../contracts/package.ts
 import { messages } from "../../packages/errors.ts"
 import { isId } from "../../packages/format.ts"
 import { prune } from "../../packages/state.ts"
-import { catalog, checkManager, refresh, type Catalog } from "../catalog.ts"
+import { catalog, checkManager, latestModule, refresh, type Catalog } from "../catalog.ts"
 import type { Listing } from "../listing.ts"
 import { done, managerUpdate, moduleItem, type Item, type Update } from "./actions.ts"
 
@@ -76,7 +76,11 @@ export class Library {
   }
 
   reload(id: string) {
-    const item = moduleItem(this.admin, id, this.data.available.get(id))
+    // 다른 ID의 잠금으로 목록 저장이 중단돼도 이 ID의 발행 기록은 앞서갈 수 있다.
+    const candidate = latestModule(this.admin.platform, id)
+    if (candidate) this.data.available.set(id, candidate)
+    else this.data.available.delete(id)
+    const item = moduleItem(this.admin, id, candidate)
     this.items.set(id, item)
     return item
   }
@@ -92,6 +96,11 @@ export class Library {
       const code = (error as { code?: string })?.code
       if (code === "BUSY" || code === "INCOMPATIBLE") this.error = messages[code]
       else this.error = this.section === "업데이트" ? failed : "단축어 목록을 불러오지 못했습니다. 잠시 후 다시 시도하세요."
+      if (this.section === "업데이트") {
+        const local = localIds(this.admin.platform)
+        this.data.available = catalog(this.admin.platform, local)
+        this.load(local)
+      }
       return
     }
     this.data = data

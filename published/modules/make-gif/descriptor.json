@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "revision": 8,
+  "revision": 9,
   "manifest": {
     "kind": "module",
     "id": "make-gif",
     "name": "Cutz GIF 만들기",
-    "description": "사진 순서와 재생 속도를 맞춰 GIF 만들기",
+    "description": "움짤 만들기",
     "version": "1.0.0",
     "hostApi": 2,
     "requiredApps": [],

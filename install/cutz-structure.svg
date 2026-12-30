@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="412" viewBox="0 0 800 412" role="img" aria-labelledby="title desc" lang="ko">
+  <title id="title">Cutz의 관리와 실행 경로</title>
+  <desc id="desc">단축어 앱에서 Cutz Manager를 열면 Scriptable의 Cutz Core가 관리 화면을 엽니다. 기능별 단축어를 열면 Cutz Core가 해당 모듈을 직접 실행합니다.</desc>
+  <defs>
+    <linearGradient id="core" x1="0" x2="1" y1="0" y2="0.3">
+      <stop stop-color="#123260"/>
+      <stop offset="1" stop-color="#0a2547"/>
+    </linearGradient>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; }
+      .title { font-size: 26px; font-weight: 700; fill: #112948; }
+      .subtitle { font-size: 20px; font-weight: 500; fill: #395170; }
+      .icon { fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+      .route { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+    </style>
+    <path id="link" d="M0 0v34m-7-7 7 7 7-7" class="route"/>
+  </defs>
+  <rect width="800" height="412" rx="26" fill="#f1f5fb"/>
+  <g fill="#fff" stroke="#d5e0f0" stroke-width="1.5">
+    <rect x="20" y="20" width="369" height="97" rx="18"/>
+    <rect x="411" y="20" width="369" height="97" rx="18"/>
+    <rect x="20" y="295" width="369" height="97" rx="18"/>
+    <rect x="411" y="295" width="369" height="97" rx="18"/>
+  </g>
+
+  <!-- 두 단축어 모두 같은 Scriptable 스크립트를 호출한다. -->
+  <g color="#0968d8">
+    <rect x="40" y="41" width="55" height="55" rx="16" fill="#e5f0ff"/>
+    <g transform="translate(67.5 68.5)" class="icon">
+      <path d="M-15-7 0-15 15-7 0 1Z" fill="#bad9ff"/>
+      <path d="M-15 0 0 8 15 0M-15 7 0 15 15 7"/>
+    </g>
+    <g transform="translate(204.5 122)"><use href="#link"/></g>
+    <g transform="translate(204.5 256)"><use href="#link"/></g>
+  </g>
+  <g color="#027d73">
+    <rect x="431" y="41" width="55" height="55" rx="16" fill="#dcf6ef"/>
+    <path class="icon" transform="translate(458.5 68.5)" d="M3-16-12 3H-2L-4 16 12-3H2Z" fill="#96e5d4"/>
+    <g transform="translate(595.5 122)"><use href="#link"/></g>
+    <g transform="translate(595.5 256)"><use href="#link"/></g>
+  </g>
+  <text class="title" x="111" y="64">Cutz Manager</text>
+  <text class="subtitle" x="111" y="92">관리용 단축어</text>
+  <text class="title" x="502" y="64">기능별 단축어</text>
+  <text class="subtitle" x="502" y="92">예시 · Cutz 주사위 굴리기</text>
+
+  <rect x="20" y="161" width="760" height="90" rx="18" fill="url(#core)"/>
+  <g transform="translate(400 206)" text-anchor="middle">
+    <text y="-2" font-size="29" font-weight="700" fill="#fff">Cutz Core</text>
+    <text y="25" font-size="20" font-weight="500" fill="#d2e6ff">Scriptable에서 요청을 구분합니다</text>
+  </g>
+  <g fill="none" stroke-width="3">
+    <path d="M204.5 161v90" stroke="#69b3ff"/>
+    <path d="M595.5 161v90" stroke="#55daca"/>
+    <circle cx="204.5" cy="206" r="7" fill="#123260" stroke="#69b3ff"/>
+    <circle cx="595.5" cy="206" r="7" fill="#0a2547" stroke="#55daca"/>
+  </g>
+
+  <rect x="40" y="316" width="55" height="55" rx="16" fill="#e5f0ff"/>
+  <g class="icon" color="#0968d8" transform="translate(67.5 343.5)">
+    <path d="M-14-10h28M-14 0h28M-14 10h28"/>
+    <g fill="#e5f0ff"><circle cx="-5" cy="-10" r="3.5"/><circle cx="6" r="3.5"/><circle cx="-3" cy="10" r="3.5"/></g>
+  </g>
+  <text class="title" x="111" y="339">Manager</text>
+  <text class="subtitle" x="111" y="367">단축어 검색 · 연동 · 업데이트</text>
+  <rect x="431" y="316" width="55" height="55" rx="16" fill="#dcf6ef"/>
+  <g transform="translate(458.5 343.5) rotate(12)" fill="#027d73">
+    <rect x="-14" y="-14" width="28" height="28" rx="6" fill="none" stroke="#027d73" stroke-width="2.8"/>
+    <circle cx="-7" cy="-7" r="2.2"/><circle cx="7" cy="-7" r="2.2"/><circle r="2.2"/>
+    <circle cx="-7" cy="7" r="2.2"/><circle cx="7" cy="7" r="2.2"/>
+  </g>
+  <text class="title" x="502" y="339">기능 모듈</text>
+  <text class="subtitle" x="502" y="367">선택한 기능을 바로 실행</text>
+</svg>

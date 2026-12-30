@@ -26,10 +26,30 @@ npm run verify
 
 Core만 변경했다면 `env -u CUTZ_SYNC_DIR npm run build -- host --github`, Manager만 변경했다면 `env -u CUTZ_SYNC_DIR npm run build -- manager --github`를 사용한다. 각각 해당 패키지만 준비한다. 이미 게시한 JS는 재설치와 복구에 필요하므로 유지한다.
 
-각 대상의 `descriptor.json`과 `descriptor.sig`, 해당 JS를 한 커밋에 담는다. 모듈에는 서명된 `listing.json`도 포함한다. 검색 정보만 변경한 경우 이 파일만 배포하고 기기에서 **목록 새로고침**을 누르면 된다. Core는 `host/Cutz.js`, Manager와 모듈은 `assets/<sha256>.js`를 쓴다. 실행 파일을 바꾸지 않은 대상은 기존 발행 번호를 유지한다. 단축어 링크만 변경할 수 있다.
+각 대상의 `descriptor.json`과 `descriptor.sig`, 해당 JS를 한 커밋에 담는다. Core는 `host/Cutz.js`, Manager와 모듈은 `assets/<sha256>.js`를 쓴다. [빌더](pipeline.ts)는 JS 또는 설명이 바뀐 패키지의 `revision`을 올린다. 표시 버전이 같아도 새 발행 번호로 갱신할 수 있다.
+
+모듈에는 분류와 태그를 별도로 서명한 `listing.json`도 포함한다. 검색 정보만 변경한 경우 이 파일만 배포하고 기기에서 **목록 새로고침**을 누르면 된다. 검색 정보가 없거나 검증에 실패하면 Manager는 해당 모듈을 **기타**로 분류한다. Apple 단축어만 교체할 때는 [단축어 서명 절차](README.md#apple-단축어-만들기)에 따라 `shortcutVersion`을 올린다.
 
 ## 기기에서 확인하기
 
 **Cutz Manager** 단축어가 한 커밋에서 Core 설명·서명과 필요한 JS를 확인한다. 설치본이 있으면 검증한 원본을 `Cutz Core.js.previous`로 백업한다. 네트워크 실패 시 기존 검증본으로 시작한다. 다른 스크립트나 직접 편집한 파일은 자동 교체하지 않는다.
 
 **단축어**의 **목록 새로고침**이 한 커밋의 모듈 목록과 변경된 설명을 검사한다. **업데이트 확인**은 같은 커밋의 Manager도 확인한다. 동기화 폴더에 같은 ID가 있으면 양쪽 서명을 검증한 뒤 높은 발행 번호를 택한다. 같은 번호의 다른 설명은 거절한다. 사용자 승인 뒤에만 JS를 읽고 파일 길이와 해시를 검증한다. [기기 시험표](../shortcuts/MANAGER.md)에 실제로 관찰한 결과만 남긴다.
+
+## Manager와 모듈의 설치 및 복원
+
+1. [패키지 검증](../src/packages/verify.ts)에서 설명 원본의 Ed25519 서명을 확인하고 종류, ID, Host API와 발행 기록을 검사한다. [목록 조회](../src/manager/catalog.ts)는 활성 설치본을 바꾸지 않는다. 원격 버전이나 발행 번호가 이전으로 돌아가면 갱신을 거절한다.
+2. [설치 승인](../src/packages/installer.ts) 후 JS를 임시 폴더에 받고 크기와 SHA-256을 확인한다. 사용자 입력이나 네트워크 응답을 기다리는 동안에는 저장소 잠금을 잡지 않는다.
+3. 관리 작업은 Manager 잠금을 먼저 얻고 모듈 잠금을 얻는다. 설치 세대와 설치 ID가 달라졌거나 승인한 후보가 바뀌면 전환을 중단한다. [새 설치본](../src/packages/activate.ts)을 고유 경로에서 다시 검증한 뒤 설정과 함께 활성화한다. Manager가 교체되면 기존 메뉴를 종료하고 다음에 열 때 새 Manager를 실행한다.
+
+기기별 저장소는 Scriptable의 로컬 라이브러리 아래 `Cutz/`에 있다. [상태 관리](../src/packages/state.ts)는 `manager/`와 각 `modules/<id>/`를 따로 처리한다.
+
+| 기록 | 역할 |
+| --- | --- |
+| `state.json`의 `current`와 `previous` | 현재 설치본과 사용자가 복원할 수 있는 직전 정상 설치본이다. 각 참조는 JS와 당시 설정을 함께 가리킨다. |
+| `state.previous.json`과 `.swap` | 상태 기록이나 [파일 교체](../src/platform/storage.ts)가 중단됐을 때 검증할 사본이다. |
+| `delete.pending.json` | 삭제가 확정되면 실행을 차단한다. 다음 관리 작업에서 선택한 정리를 마친 뒤 기록을 지운다. |
+| `seen/<종류>/<id>/` | 검증한 최고 발행 기록이다. 오프라인에서 이전 버전을 복원해도 이 기록은 유지한다. |
+| `shortcuts/<id>.json` | Apple 단축어의 추가 대기·확인 기록이다. 모듈 설치 상태와 분리해 단축어만 갱신할 수 있다. |
+
+복원은 JS와 당시 설정에만 적용된다. 저장한 데이터, Keychain 값, 외부 요청의 결과와 Apple 단축어는 그대로 남는다. 데이터 형식을 바꾸는 모듈은 복원한 버전도 기존 데이터를 읽을 수 있게 한다. 문제가 생기면 [기기별 복구 절차](../shortcuts/MANAGER.md#복구)를 따른다.

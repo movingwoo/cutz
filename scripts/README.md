@@ -2,6 +2,42 @@
 
 [Node.js 버전](../.node-version)은 26이다. fnm 사용자는 루트에서 `fnm use`를 실행한다. 의존성이 없으면 `npm ci`로 설치한다. 최소 지원 버전은 22.18.0이다.
 
+## 실행 구조
+
+[구조도와 설치 순서](../README.md) · [단축어 사용법](../install/README.md) · [패키지 배포와 복구](GITHUB-UPDATES.md) · [기기 시험](../shortcuts/MANAGER.md)
+
+| 구성 요소 | 책임 |
+| --- | --- |
+| [Cutz Manager 단축어](../src/host/installer.ts) | 실행 전 Core의 서명과 파일을 확인하고 Scriptable에서 `Cutz Core`를 연다. |
+| [Cutz Core](../src/host/entry.ts) | 요청을 분류하고 필요한 설치본만 검증해 불러온다. 입력 없이 열었을 때 Manager 설치와 복구를 담당한다. |
+| [Manager 패키지](../src/manager/index.ts) | 단축어 검색, 연동, 업데이트, 복원과 설정을 관리한다. 특정 모듈 ID에 의존하지 않는다. |
+| [기능 모듈](../src/automations/) | ID마다 입력 규칙, 계산, 화면과 설정을 독립적으로 구현한다. |
+| [SDK](../src/sdk/) | 빌드할 때 각 패키지에 필요한 공통 도구를 포함한다. 기기 코드는 Scriptable과 JavaScriptCore에서 실행한다. Node.js는 빌드와 시험에만 쓴다. |
+
+Manager의 [첫 메뉴](../src/manager/index.ts)는 모듈 목록을 읽지 않는다. **단축어**와 **업데이트**를 열 때 [목록 모델](../src/manager/ui/library.ts)을 만들고 [UITable](../src/manager/ui/table.ts)에 표시한다. 검색·필터·정렬은 메모리에서 처리하고 개별 작업 뒤에는 해당 ID만 다시 읽는다. 표를 열 수 없으면 [기본 메뉴](../src/manager/ui/basic.ts)에서 같은 작업을 제공한다.
+
+## 실행 규약
+
+[요청 분류](../src/host/route.ts)는 다음 순서를 따른다. 인식할 수 없는 입력은 `INVALID_INPUT`으로 끝낸다.
+
+| 입력 | 처리 |
+| --- | --- |
+| `args.shortcutParameter`가 있으면 | URL보다 우선한다. [요청 사전](../src/contracts/request.ts)의 네 필드만 받는다. 숫자 `schema: 2`, `op: "run"`, 모듈 `id`, JSON 사전 `input`이 필요하다. |
+| 파라미터 없이 `?cutz=<id>`만 있으면 | 해당 모듈의 대화형 화면을 연다. ID 형식과 예약어는 [isId](../src/packages/format.ts)에서 검사한다. |
+| 파라미터와 쿼리가 모두 없으면 | [Manager를 연다](../src/host/manage.ts). 설치본이 없거나 손상된 경우에만 설치·복구를 제안한다. |
+
+URL과 사전 호출은 Manager와 목록을 조회하지 않는다. 정상 설치된 모듈은 Manager가 손상돼도 실행할 수 있다. [관리 진입점](../src/contracts/manager.ts) `main(admin)`은 종료(`done`), 실행(`interactive`), 설정 편집(`settings`) 중 하나를 반환한다. 실행과 설정 편집에는 모듈 ID를 함께 보낸다. Core는 메뉴를 닫은 뒤 **실행**과 URL에 같은 대화형 함수를 사용한다.
+
+- **사전 호출**은 화면을 열지 않는다. [실행기](../src/host/execute.ts)는 `validate`가 통과한 입력으로만 `run`을 한 번 호출한다. 결과는 성공 시 `ok`, `id`, `version`, `data`, 실패 시 `ok`, `error`와 확인 가능한 `id`를 담아 한 번 전달한다. [호출 예시](../install/README.md#개인용-자동화)와 [오류 코드](../src/packages/errors.ts)를 참고한다.
+- **대화형 실행**은 모듈의 `interactive`가 입력과 결과 화면을 맡는다. 처음에는 `context.execute(input, { kind: "submit", sequence: 1 })`을 호출한다. 성공 후 사용자가 다시 실행한 경우에만 `retry`와 다음 연속 번호를 보낸다. 중복 제출과 종료된 화면의 응답은 `BUSY`로 거절한다. 첫 제출 전에 취소하면 실행과 기록이 모두 생략된다.
+- **설정 편집**은 [모듈 규약](../src/contracts/module.ts)의 `settings`가 있을 때만 제공한다. `save`로 반환한 사전을 저장하고 `cancelled`이면 기존 설정을 유지한다.
+
+## 권한과 기록
+
+[실행 컨텍스트](../src/host/context.ts)는 승인한 권한에 따라 모듈 전용 JSON 저장소(`store`), 지정한 Keychain 값(`secret:<이름>`), `networkHosts`에 등록한 HTTPS 호스트의 JSON 조회(`network`)를 제공한다. 모듈 코드는 Scriptable 전역 API와 같은 실행 환경을 쓰므로 서명 전에 소스와 권한을 함께 검토한다.
+
+[실행 기록](../src/host/logs.ts)은 기기에 최근 50건만 남긴다. 시각, 모듈 ID, 버전, 성공 여부, 오류 코드를 저장한다. 입력과 결과 본문, 설정, 비밀값은 기록하지 않는다. 기록 저장이나 화면 표시, 결과 전달이 실패해도 동작을 다시 실행하지 않는다.
+
 ## JS 모듈 작업
 
 `npm run create -- my-module`로 새 ID의 폴더를 만든다. `manifest.json`의 이름은 `Cutz `로 한 번만 시작한다. ID를 바꾸지 않는다. `index.ts`의 기본 내보내기는 `defineModule`로 선언한다. `validate`는 입력 사전을 정규화하고 `run`은 JSON 사전을 반환한다. 난수는 `context.random()`으로만 얻는다. `ui.ts`가 입력과 결과, 취소, 반복을 담당한다. `interactive`를 생략하려면 빈 사전을 허용해야 한다.
@@ -18,7 +54,7 @@ npm test
 env -u CUTZ_SYNC_DIR npm run modules -- "$id"
 ```
 
-실행 대상이 달라지면 `id`를 먼저 바꾼다. 기본 설치본 없이 선택한 모듈의 JS와 개별 설명·서명만 생성된다. `npm run watch`는 시작할 때 전체를 다시 빌드하지 않는다. 공용 소스 변경은 `dist/graphs/`의 기존 빌드 입력을 따라간다. 변경된 패키지만 다시 검증하고 배포한다.
+실행 대상이 달라지면 `id`를 먼저 바꾼다. Core와 Manager를 다시 빌드하지 않고 선택한 모듈의 JS, 설명·서명과 검색 정보를 만든다. `npm run watch`는 시작할 때 전체를 다시 빌드하지 않는다. 공용 소스 변경은 `dist/graphs/`의 기존 빌드 입력을 따라간다.
 
 ## 설치 패키지 만들기
 
@@ -40,6 +76,17 @@ npm run test:web
 ## 독립성 검증
 
 새 모듈을 만들기 전에 기존 모듈을 포함한 패키지를 준비하고 `npm run baseline`을 실행한다. 추적·미추적 소스와 산출물의 SHA-256, 모의 기기 설치본을 `.cutz/extension-baseline.json`에 보관한다. 새 모듈만 생성·구현·빌드하고 `npm run verify:extension -- "$id"`로 비교한다. 각 모듈의 `scenario.js`가 필요하다. 기존 Host와 Manager로 추가 승인 전후, 갱신, 오프라인 복원과 기존 앱 재실행을 확인한다. 결과는 `dist/extension-check.json`에 쓴다.
+
+새 모듈은 해당 폴더와 전용 패키지·단축어 파일만 추가해 동작해야 한다. Core, Manager, SDK, 기존 모듈과 설치본이 바뀌면 [독립성 검사](independence.ts)가 실패한다.
+
+| 확인할 동작 | 시험 |
+| --- | --- |
+| 빈 목록에 첫 모듈 추가, 승인 전 실행 차단, JS와 단축어의 독립 갱신 | `node --test tests/modules.test.ts tests/module-feed.test.ts` |
+| 요청 우선순위, 한 번만 실행·출력, 권한과 기록 | `node --test tests/contracts.test.ts tests/manager.test.ts` |
+| 손상된 상태, 교체·삭제 도중 중단, 오프라인 복원 | `node --test tests/recovery.test.ts tests/storage.test.ts` |
+| 표에서 조건 유지, 조회 실패, 일괄 승인과 기본 메뉴 | `node --test tests/manager-table.test.ts tests/dashboard.test.ts tests/delivery.test.ts` |
+
+Mac 시험은 Scriptable과 단축어 앱을 모의 실행한다. [iPhone·iPad 시험표](../shortcuts/MANAGER.md#인수-시험)에는 실제 기기에서 관찰한 결과만 기록한다.
 
 ## Apple 단축어 만들기
 

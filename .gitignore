@@ -1,11 +1,6 @@
 # Local project documentation and agent instructions
-/DESIGN.md
 /AGENTS.md
 /TODO.md
-/REFACTOR.md
-
-# Keep the root README local until it is ready to publish.
-/README.md
 
 # Local Cutz keys, recovery copies and device exports
 .cutz/

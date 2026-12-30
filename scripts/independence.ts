@@ -36,7 +36,7 @@ async function hashes() {
       .split("\0")
       .filter((f) => f && existsSync(f)),
   )
-  for (const name of ["AGENTS.md", "DESIGN.md", "TODO.md", "README.md"]) if (existsSync(name)) files.add(name)
+  for (const name of ["AGENTS.md", "TODO.md"]) if (existsSync(name)) files.add(name)
   for (const dir of [localDir, "dist/graphs", "dist/Shortcuts"]) {
     for (const entry of await readdir(dir, { recursive: true, withFileTypes: true }))
       if (entry.isFile()) files.add(join(entry.parentPath, entry.name))

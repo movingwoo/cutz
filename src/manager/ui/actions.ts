@@ -12,11 +12,19 @@ import { logs, manageSecret, recoverModule } from "../recovery.ts"
 
 export type Action = {
   label: string
+  title?: string
   detail?: string
   children?: Action[]
   run?: () => Promise<ManagerExit | void>
 }
 export const done = { kind: "done" } as const
+export const listName = (name: string) => name.replace(/^Cutz /, "")
+
+// 목록에서만 접두어를 생략하고 상세 화면에는 단축어 앱의 이름을 그대로 보여 준다.
+function shortcutMenu(title: string, children: Action[], detail?: string): Action {
+  return { label: listName(title), title, children, detail }
+}
+
 function command(label: string, fn: () => Promise<unknown>): Action {
   return {
     label,
@@ -67,10 +75,7 @@ export function moduleItem(admin: Admin, id: string, candidate?: Verified, local
     const name = candidate?.descriptor.manifest.name ?? id
     return {
       id, name, stage: "복구 필요", description: "설치 상태 확인 필요", incomplete: true,
-      shortcut: {
-        label: name + " · 설치 상태 확인 필요",
-        children: [command("복구", () => recoverModule(admin, id))],
-      },
+      shortcut: shortcutMenu(name + " · 설치 상태 확인 필요", [command("복구", () => recoverModule(admin, id))]),
       status: name + " · 설치 상태 확인 필요",
     }
   }
@@ -163,11 +168,9 @@ export function moduleItem(admin: Admin, id: string, candidate?: Verified, local
     id, name: label, stage, incomplete,
     description: entry?.descriptor.manifest.description ?? "",
     status: state.current ? label + " · " + (active ? "정상" : "복구 필요") : undefined,
-    shortcut: children.length ? {
-      label: label + " · " + stage,
-      detail: details.filter(Boolean).join("\n"),
-      children,
-    } : undefined,
+    shortcut: children.length
+      ? shortcutMenu(label + " · " + stage, children, details.filter(Boolean).join("\n"))
+      : undefined,
     update: updateItem,
   }
 }

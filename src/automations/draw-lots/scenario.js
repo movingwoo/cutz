@@ -27,7 +27,7 @@ try {
   checked(screens[first].includes('id="cards"') && screens[first].includes("전체 확인"), "카드와 전체 확인")
   checked(summaries().length === start, "카드판 닫을 때 자동 공개 금지")
   answers.push(["5", "2"])
-  await manage("단축어", name + " · 연동", "실행")
+  await manage("단축어", expectedListName(name) + " · 연동", "실행")
   checked(draws === 6 && screens.length === first + 2 && menus.length === 0, "Manager에서 같은 화면 사용")
 
   await isolated(id, async () => {

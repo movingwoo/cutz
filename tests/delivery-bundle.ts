@@ -65,26 +65,29 @@ export async function distributionScenario() {
     checked(files.has(root+"manager/state.json"),"Manager 승인")
     const base=snapshot("manager")
     for(const {manifest:{name,id},shortcut:s} of descriptors){
+      const title=expectedListName(name)
       checked((await call(request(id,{}))).error.code==="NOT_INSTALLED","승인 전 실행 금지")
       if(s){
-        await manage("단축어",name+" · 미설치","받기")
+        await manage("단축어",title+" · 미설치","받기")
         checked(opened.at(-1)===s.iCloudURL&&!files.has(root+"modules/"+id+"/state.json"),"URL과 설치 분리")
+        const receipt=()=>JSON.parse(files.get(root+"shortcuts/"+id+".json").toRawString())
+        checked(receipt().pending?.name===name,"받은 단축어 이름 유지")
         const count=opened.length
         if(count===1){
-          const receipt=()=>JSON.parse(files.get(root+"shortcuts/"+id+".json").toRawString())
           decisions.push(-1)
-          await manage("단축어",name+" · 설치","연동하기")
+          await manage("단축어",title+" · 설치","연동하기")
           checked(receipt().pending?.id===id,"설치 확인 취소 후 재시도 가능")
           decisions.push(0,-1)
-          await manage("단축어",name+" · 설치","연동하기")
+          await manage("단축어",title+" · 설치","연동하기")
           checked(receipt().current?.id===id&&!receipt().pending,"연동 승인 거절 후 설치 기록 유지")
           checked((await call(request(id,{}))).error.code==="NOT_INSTALLED","연동 전 실행 차단")
         }
-        await manage("단축어",name+" · 설치","연동하기")
+        await manage("단축어",title+" · 설치","연동하기")
+        checked(receipt().current?.name===name,"연동된 단축어 이름 유지")
         checked(opened.length===count,"연동할 때 링크를 다시 열지 않음")
-      } else await manage("단축어",name+" · 미설치","단축어 없이 연동")
+      } else await manage("단축어",title+" · 미설치","단축어 없이 연동")
       checked(files.has(root+"modules/"+id+"/state.json"),"모듈 승인")
-      await manage("단축어",name+" · 연동")
+      await manage("단축어",title+" · 연동")
     }
     checked(snapshot("manager")===base,"모듈 추가 후 관리 설치본 유지")
     offline=true

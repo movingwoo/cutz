@@ -1,6 +1,7 @@
 import type { Admin, ManagerExit } from "../../contracts/manager.ts"
 import { ask, choose } from "../../sdk/ui/dialogs.ts"
 import { tableAvailable } from "../../sdk/ui/table.ts"
+import { listName } from "./actions.ts"
 import { basic, fallback } from "./basic.ts"
 import { defaults, filtered } from "./filter.ts"
 import { current, hint, Library, warning, type Section } from "./library.ts"
@@ -108,7 +109,7 @@ function makeTable(library: Library) {
     const subtitleFont = Font.footnote()
     for (const entry of rows) {
       const item = row(70)
-      const name = item.addText(entry.name, entry.description || undefined)
+      const name = item.addText(listName(entry.name), entry.description || undefined)
       name.widthWeight = 3
       name.subtitleFont = subtitleFont
       const state = item.addText(entry.stage)
@@ -143,7 +144,7 @@ function makeTable(library: Library) {
     }
     for (const update of updates) {
       const item = row(70)
-      item.addText(update.name, update.detail)
+      item.addText(listName(update.name), update.detail)
       selectable(item, () => library.apply([update]))
     }
   }

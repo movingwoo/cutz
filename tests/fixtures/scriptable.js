@@ -293,12 +293,16 @@ function snapshot(id) {
       .map(([path, data]) => [path, data.getBytes()]),
   )
 }
+function expectedListName(name) {
+  checked(name.startsWith("Cutz "), "원본 이름 접두어 유지")
+  return name.slice("Cutz ".length)
+}
 async function setup(items) {
   await manage("단축어", "목록 새로고침")
   for (const item of items) {
     const { id, name } = item
     checked((await call(request(id, {}))).error?.code === "NOT_INSTALLED", "승인 전 차단")
-    await manage("단축어", name + " · 미설치", "단축어 없이 연동")
+    await manage("단축어", expectedListName(name) + " · 미설치", "단축어 없이 연동")
     const state = files.get(root + "modules/" + id + "/state.json")
     checked(state && JSON.parse(state.toRawString()).current.version === item.version, "설치 버전 확인 " + id)
   }

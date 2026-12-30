@@ -41,7 +41,8 @@ test("빈 단축어 목록에서도 새로고침, 업데이트와 설정에 접�
 test("미설치, 단축어 설치, Manager 연동을 구별하고 각 단계에 맞는 동작을 표시한다", () => {
   const { d, admin } = model()
   const installed = fixture()
-  const available = fixture(other)
+  const title = "나의 Cutz 도구"
+  const available = fixture(other, 1, undefined, { name: "Cutz " + title })
   d.install(installed)
   transaction(d.p, other, () => remember(d.p, other, available.candidate))
   const catalog = [installed, available].map(({ t, candidate }) => ({ id: t.id, hash: candidate.hash }))
@@ -56,7 +57,7 @@ test("미설치, 단축어 설치, Manager 연동을 구별하고 각 단계에 
   }
   const path = "shortcuts/" + id + ".json"
   const list = actions(admin)[0].children!
-  assert.deepEqual(list.map((a) => a.label), ["목록 새로고침", "Cutz test-value · 연동", name + " · 미설치"])
+  assert.deepEqual(list.map((a) => a.label), ["목록 새로고침", "test-value · 연동", title + " · 미설치"])
   assert.ok(list[1].children!.some((a) => a.label === "실행"))
   assert.ok(!list[1].children!.some((a) => a.label === "업데이트"))
   assert.equal(list[2].children![0].label, "단축어 없이 연동")
@@ -64,14 +65,14 @@ test("미설치, 단축어 설치, Manager 연동을 구별하고 각 단계에 
     putJson(d.p, path, receipt)
     const menu = actions(admin)
     const item = menu[0].children![2]
-    assert.equal(item.label, name + " · 설치")
+    assert.equal(item.label, title + " · 설치")
     assert.deepEqual(item.children!.map((a) => a.label), ["연동하기", "추가 기록 지우기"])
     assert.doesNotMatch(JSON.stringify(menu), /단축어 이름 확인|이름 일치|이름 미확인|추가 확인 완료/)
   }
   d.install(available)
   putJson(d.p, path, { current: shortcut, pending: { ...shortcut, version: "0.2.0" } })
   const linked = actions(admin)[0].children![2]
-  assert.equal(linked.label, name + " · 연동")
+  assert.equal(linked.label, title + " · 연동")
   assert.equal(linked.children![0].label, "실행")
   assert.ok(linked.children!.some((a) => a.label === "설치 확인"))
   assert.ok(!linked.children!.some((a) => a.label === "연동하기"))
@@ -104,7 +105,7 @@ test("목록 캐시가 없어도 실행과 설정 변경을 한 번만 노출하
 test("기본 메뉴에서 WebView 없이 설정을 닫고 설치한 모듈을 실행한다", async () => {
   const { admin, d } = model()
   d.install()
-  const choices = ["설정", null, "단축어", "Cutz test-value · 연동", "실행"]
+  const choices = ["설정", null, "단축어", "test-value · 연동", "실행"]
   const sheets: string[][] = []
   Object.assign(globalThis, {
     Alert: class {

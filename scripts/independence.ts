@@ -138,7 +138,8 @@ async function check(id: string) {
     seed(addition)
     await manage("단축어","목록 새로고침")
     checked((await call(request(id,{}))).error?.code==="NOT_INSTALLED","승인 전 실행")
-    await manage("단축어",name+" · 미설치","단축어 없이 연동")
+    const title=expectedListName(name)
+    await manage("단축어",title+" · 미설치","단축어 없이 연동")
     const state=()=>JSON.parse(files.get(root+"modules/"+id+"/state.json").toRawString())
     const first=state().current
     checked(first.sha256===hash && frozen()===original,"설치 격리")
@@ -151,10 +152,10 @@ async function check(id: string) {
     seed(patch)
     await manage("단축어","목록 새로고침")
     checked(state().current.installId===first.installId,"승인 전 유지")
-    await manage("업데이트",name+" 업데이트")
+    await manage("업데이트",title+" 업데이트")
     checked(state().current.sha256===updated && frozen()===original,"갱신 격리")
     for(const path of [...files.keys()])if(path.startsWith(remote))files.delete(path)
-    await manage("단축어",name+" · 연동","이전 버전 복원")
+    await manage("단축어",title+" · 연동","이전 버전 복원")
     checked(state().current.installId===first.installId && frozen()===original,"오프라인 복원 격리")
     ${(await Promise.all(base.ids.map(scenario))).join("\n")}
     checked(frozen()===original,"기존 설치본 보존")

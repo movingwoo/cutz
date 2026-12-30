@@ -6,7 +6,7 @@ Math.random=()=>{count++;return 0.6}
 const before=screens.length
 answers.push([req.input.text],[req.input.text],null)
 await direct(id)
-await manage("단축어", name + " · 연동", "실행")
+await manage("단축어", expectedListName(name) + " · 연동", "실행")
 await direct(id)
 checked(prompts.at(-1)[0]==="마법의 소라고둥님, ","기본 문구")
 checked(screens.length===before+2 && count===2,"취소 시 추첨 금지")

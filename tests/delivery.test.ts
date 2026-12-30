@@ -64,7 +64,7 @@ test("업데이트 확인 직후 최신 상태나 새 목록을 표시하고 모
     const start=events.length
     await manage("업데이트","업데이트 확인")
     checked(events.slice(start).join("|")==="Cutz Manager|업데이트|업데이트|Cutz Manager","안내창 없이 결과를 표시하고 취소")
-    checked(sheets.at(-2).join("|")==="모두 업데이트|"+item.name+" 업데이트|Manager 업데이트","갱신된 목록만 표시")
+    checked(sheets.at(-2).join("|")==="모두 업데이트|"+expectedListName(item.name)+" 업데이트|Manager 업데이트","갱신된 목록에 접두어 없이 표시")
     decisions.push(-1)
     await manage("업데이트","업데이트 확인","모두 업데이트")
     checked(snapshot(item.id)===before && snapshot("manager")===manager,"첫 승인 거절 시 전체 중단")
@@ -99,7 +99,7 @@ test("GitHub 설치 후 iCloud 동기화 한 건만 승인하고 복원한다. �
     `
   ;(async()=>{
     await setup(items)
-    const {id,name}=items[0]
+    const {id}=items[0], name=expectedListName(items[0].name)
     const prev=snapshot(id), second=snapshot(items[1].id), mgr=snapshot("manager")
     const ref=()=>JSON.parse(files.get(root+"modules/"+id+"/state.json").toRawString()).current
     const installed=ref().installId

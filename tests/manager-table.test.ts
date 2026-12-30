@@ -111,7 +111,7 @@ test("UITable에서 검색, 조건 초기화, 작업 취소, 개별 갱신과 Ma
   const script = (await harness(dir)) + `
   ;(async()=>{
     seed(initial)
-    const [a,b]=items
+    const [a,b]=items.map(item=>({...item,title:expectedListName(item.name)}))
     let empty=false
     installTable(async t=>{
       checked(t.visible.some(r=>r.cells[0].title==="목록이 비어 있습니다."),"빈 목록 표시")
@@ -125,7 +125,8 @@ test("UITable에서 검색, 조건 초기화, 작업 취소, 개별 갱신과 Ma
     await manage("단축어")
     checked(empty,"새로고침 후 표 유지")
     installTable(async()=>{throw Error("표 표시 실패")})
-    await manage("단축어",a.name+" · 미설치","단축어 없이 연동")
+    await manage("단축어",a.title+" · 미설치","단축어 없이 연동")
+    checked(events.includes(a.name+" · 미설치"),"기본 메뉴 상세 제목에 원본 이름 유지")
     checked(files.has(root+"modules/"+a.id+"/state.json"),"표 오류 시 기본 메뉴 사용")
     let steps=0
     const errors=[]
@@ -133,38 +134,45 @@ test("UITable에서 검색, 조건 초기화, 작업 취소, 개별 갱신과 Ma
       try{await run(t)}catch(e){errors.push(e);throw e}
     })
     const titles=t=>t.visible.map(r=>r.cells[0].title)
-    const rows=t=>titles(t).filter(s=>s.startsWith("Cutz "))
+    const rows=t=>t.visible.filter(r=>r.onSelect).map(r=>r.cells[0].title)
     simulate(async t=>{
       if(steps++===0){
         checked(rows(t).length===2,"통합 목록")
-        const cell=t.visible.find(r=>r.cells[0].title===a.name).cells[0]
+        checked(rows(t).includes(a.title)&&rows(t).includes(b.title),"단축어 목록에서만 접두어 생략")
+        const cell=t.visible.find(r=>r.cells[0].title===a.title).cells[0]
         checked(cell.subtitle===a.description,"단축어 이름 아래에는 소개글만 표시")
         checked(cell.subtitleFont?.style==="footnote","소개글은 작은 글씨로 표시")
         const readsBefore=reads.length
         menu.push("미설치")
         await t.edit("상태")
-        checked(rows(t).join()===b.name,"상태 필터")
+        checked(rows(t).join()===b.title,"상태 필터")
         menu.push("게임")
         await t.edit("분류")
         checked(titles(t).includes("일치하는 단축어가 없습니다."),"조건 조합")
         await t.edit("초기화")
         menu.push("가나다순")
         await t.edit("정렬")
-        checked(rows(t)[0]===b.name,"가나다순")
+        checked(rows(t)[0]===b.title,"가나다순")
+        for(const query of [a.name,a.title]){
+          answers.push([query])
+          await t.edit("검색")
+          checked(rows(t).join()===a.title,"전체 이름과 표시 이름으로 검색")
+        }
         answers.push(["랜덤"])
         await t.edit("검색")
-        checked(rows(t).join()===a.name&&reads.length===readsBefore,"태그 검색은 메모리만 사용")
+        checked(rows(t).join()===a.title&&reads.length===readsBefore,"이름과 태그 검색은 메모리만 사용")
         menu.push(-1)
-        const row=t.select(a.name)
+        const row=t.select(a.title)
         row.onSelect()
         checked(t.dismissed,"상세 열기")
       }else if(steps===2){
-        checked(rows(t).join()===a.name&&t.find("초기화"),"취소 후 검색어 유지")
+        checked(events.includes(a.name+" · 연동"),"표에서 연 상세 제목에 원본 이름 유지")
+        checked(rows(t).join()===a.title&&t.find("초기화"),"취소 후 검색어 유지")
         await t.edit("초기화")
         menu.push("단축어 없이 연동")
-        t.select(b.name)
+        t.select(b.title)
       }else{
-        checked(t.visible.find(r=>r.cells[0].title===b.name).cells[1].title==="연동","연동 상태 반영")
+        checked(t.visible.find(r=>r.cells[0].title===b.title).cells[1].title==="연동","연동 상태 반영")
       }
     })
     await manage("단축어")
@@ -179,15 +187,15 @@ test("UITable에서 검색, 조건 초기화, 작업 취소, 개별 갱신과 Ma
         checked(!rows(t).length,"확인 전 빈 목록")
         await t.edit("업데이트 확인")
         checked(rows(t).length===2&&t.find("모두 업데이트"),"새 목록 즉시 표시")
-        checked(t.visible.find(r=>r.cells[0].title===a.name).cells[0].subtitle==="발행 1 → 2","버전 동일 시 발행 번호")
+        checked(t.visible.find(r=>r.cells[0].title===a.title).cells[0].subtitle==="발행 1 → 2","버전 동일 시 발행 번호")
         decisions.push(-1)
-        t.select(a.name)
+        t.select(a.title)
       }else if(step===1){
         checked(rows(t).length===2&&snapshot(a.id)===before,"취소 후 그대로")
-        t.select(a.name)
+        t.select(a.title)
       }else if(step===2){
-        checked(rows(t).join()===b.name&&!t.find("모두 업데이트")&&snapshot(a.id)!==before,"개별 항목만 제거")
-        t.select(b.name)
+        checked(rows(t).join()===b.title&&!t.find("모두 업데이트")&&snapshot(a.id)!==before,"개별 항목만 제거")
+        t.select(b.title)
       }else{
         checked(!rows(t).length&&titles(t).includes("최신 버전입니다."),"전체 갱신 완료")
         const signature=remote+"manager/descriptor.sig"
@@ -205,7 +213,7 @@ test("UITable에서 검색, 조건 초기화, 작업 취소, 개별 갱신과 Ma
     steps=0
     simulate(async t=>{
       await t.edit("업데이트 확인")
-      checked(rows(t).join("|")===a.name+"|Cutz Manager","Manager는 마지막")
+      checked(rows(t).join("|")===a.title+"|Manager","업데이트 목록은 접두어 없이 Manager가 마지막")
       if(steps++===0)decisions.push(-1)
       t.tap("모두 업데이트")
     })

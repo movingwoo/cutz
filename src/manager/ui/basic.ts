@@ -1,4 +1,4 @@
-import type { Action } from "./actions.ts"
+import { listName, type Action } from "./actions.ts"
 import { choose, show } from "../../sdk/ui/dialogs.ts"
 import { current, hint, warning, type Library } from "./library.ts"
 
@@ -6,14 +6,15 @@ export async function basic(root: Action): Promise<Action | undefined> {
   const stack = [root]
   while (stack.length) {
     const current = stack[stack.length - 1]
+    const title = current.title ?? current.label
     const options = current.children!
     if (!options.length) {
-      await show(current.label, "표시할 항목이 없습니다.")
+      await show(title, "표시할 항목이 없습니다.")
       stack.pop()
       continue
     }
     const index = await choose(
-      current.label,
+      title,
       current.detail ?? "",
       options.map((c) => c.label),
     )
@@ -28,7 +29,7 @@ export async function basic(root: Action): Promise<Action | undefined> {
 function updateActions(library: Library): Action[] {
   const updates = library.updates
   const menu: Action[] = updates.map(item => ({
-    label: (item.id === "manager" ? "Manager" : item.name) + " 업데이트",
+    label: listName(item.name) + " 업데이트",
     run: () => library.apply([item]),
   }))
   if (updates.length > 1) menu.unshift({ label: "모두 업데이트", run: () => library.apply(updates) })

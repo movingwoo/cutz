@@ -39,13 +39,15 @@ export async function scenarios(dir = localDir, list?: string[]) {
       }else{
         checked(!!table.find("목록 새로고침"),"단축어 표")
         for(const item of items){
-          const cell=table.visible.find(r=>r.cells[0].title===item.name)?.cells[0]
+          const title=expectedListName(item.name)
+          const cell=table.visible.find(r=>r.cells[0].title===title)?.cells[0]
           checked(cell?.subtitle===item.description,"분류나 태그 없이 소개글만 표시 "+item.id)
         }
         if(items.length){
           answers.push([items[0].name])
           await table.edit("검색")
-          checked(table.visible.some(r=>r.cells[0].title===items[0].name&&r.cells[1].title==="연동"),"검색 결과")
+          const title=expectedListName(items[0].name)
+          checked(table.visible.some(r=>r.cells[0].title===title&&r.cells[1].title==="연동"),"검색 결과")
           await table.edit("초기화")
         }
       }

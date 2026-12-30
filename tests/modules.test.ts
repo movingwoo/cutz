@@ -49,10 +49,11 @@ test("빈 목록, 첫 모듈 추가, 설치 거절, 승인, 실제 독립 번들
         const before=snapshot("manager")
         seed(${JSON.stringify(await exportedFiles(dir, [first], false))})
         await manage("단축어","목록 새로고침")
+        const label=expectedListName(${JSON.stringify(name)})+" · 미설치"
         decisions.push(-1)
-        await manage("단축어",${JSON.stringify(name + " · 미설치")},"단축어 없이 연동")
+        await manage("단축어",label,"단축어 없이 연동")
         checked((await call(request("${first}",{}))).error.code==="NOT_INSTALLED","승인 거절")
-        await manage("단축어",${JSON.stringify(name + " · 미설치")},"단축어 없이 연동")
+        await manage("단축어",label,"단축어 없이 연동")
         checked(before===snapshot("manager"),"관리 설치본 유지")
         return "OK"
       })()`

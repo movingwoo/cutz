@@ -8,7 +8,7 @@ Cutz Manager를 이용해 하위 단축어 모듈을 관리합니다.
   <img src="install/cutz-structure.svg" alt="관리용 단축어와 기능별 단축어는 모두 Scriptable의 Cutz Core를 엽니다. Cutz Manager는 관리 화면을 열고, 기능별 단축어는 연동한 모듈을 직접 실행합니다.">
 </picture>
 
-단축어 모듈은 비정기적으로 추가됩니다.
+[제공하는 기능](FEATURES.md)
 
 ## 설치
 

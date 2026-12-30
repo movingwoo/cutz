@@ -28,7 +28,7 @@ Manager는 iCloud 링크를 열면 **설치**로 표시합니다. 단축어 앱�
 
 전용 링크가 없거나 Apple 단축어가 필요 없으면 **단축어 없이 연동**을 선택하세요. 승인하면 바로 **연동**으로 표시됩니다. **복구 필요**가 보이면 해당 항목에서 **재설치**하거나 **이전 버전 복원**을 선택하세요.
 
-기능별 사용법과 자동화 입력 예시는 [주사위 굴리기](../src/automations/roll-dice/README.md), [제비 뽑기](../src/automations/draw-lots/README.md), [마법의 소라고둥](../src/automations/magic-conch/README.md)에서 확인하세요.
+[제공하는 기능](../FEATURES.md)에서 단축어 이름을 누르면 사용법과 자동화 입력 예시를 볼 수 있습니다.
 
 ## 업데이트와 복원
 

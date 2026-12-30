@@ -38,6 +38,10 @@ export async function scenarios(dir = localDir, list?: string[]) {
         checked(table.visible.some(r=>r.cells[0].title==="최신 버전입니다."),"표에서 최신 버전 안내")
       }else{
         checked(!!table.find("목록 새로고침"),"단축어 표")
+        for(const item of items){
+          const cell=table.visible.find(r=>r.cells[0].title===item.name)?.cells[0]
+          checked(cell?.subtitle===item.description,"분류나 태그 없이 소개글만 표시 "+item.id)
+        }
         if(items.length){
           answers.push([items[0].name])
           await table.edit("검색")

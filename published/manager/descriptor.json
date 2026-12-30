@@ -1,19 +1,19 @@
 {
   "schema": 2,
-  "revision": 7,
+  "revision": 8,
   "manifest": {
     "kind": "manager",
     "id": "manager",
     "name": "Cutz Manager",
-    "description": "단축어를 검색하고 상태와 분류로 좁혀 볼 수 있습니다. 업데이트 목록에서 변경 버전을 확인하고 바로 갱신할 수 있습니다.",
+    "description": "단축어 목록에서 이름 아래에 소개글만 작은 글씨로 표시합니다.",
     "requiredApps": [],
     "permissions": [],
     "networkHosts": [],
     "version": "1.0.0",
-    "changes": "단축어를 검색하고 상태와 분류로 좁혀 볼 수 있습니다. 업데이트 목록에서 변경 버전을 확인하고 바로 갱신할 수 있습니다.",
+    "changes": "단축어 목록에서 이름 아래에 소개글만 작은 글씨로 표시합니다.",
     "hostApi": 2
   },
-  "bytes": 44950,
-  "sha256": "d6eddf6b936d13f26478771f32de79cb36af2a172b940698da6b2c8dc98a9c12",
+  "bytes": 44887,
+  "sha256": "6f5765e97f032f666863f5b1a54045579ded1f20055a21421ae2db7c4efa5179",
   "hasSettings": false
 }

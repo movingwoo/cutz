@@ -105,12 +105,12 @@ function makeTable(library: Library) {
       table.addRow(item)
     }
     if (!rows.length) text("일치하는 단축어가 없습니다.")
+    const subtitleFont = Font.footnote()
     for (const entry of rows) {
       const item = row(70)
-      const description = entry.description && entry.name !== "Cutz " + entry.description
-        ? entry.description
-        : entry.tags.join(" · ")
-      item.addText(entry.name, [entry.category, description].filter(Boolean).join(" · ")).widthWeight = 3
+      const name = item.addText(entry.name, entry.description || undefined)
+      name.widthWeight = 3
+      name.subtitleFont = subtitleFont
       const state = item.addText(entry.stage)
       state.widthWeight = 1
       state.centerAligned()

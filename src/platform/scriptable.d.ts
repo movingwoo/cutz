@@ -48,8 +48,12 @@ declare class UITableRow {
   addText(title: string, subtitle?: string): UITableCell
   addButton(title: string): UITableCell
 }
+declare class Font {
+  static footnote(): Font
+}
 declare class UITableCell {
   widthWeight: number
+  subtitleFont: Font
   dismissOnTap: boolean
   onTap: () => void
   centerAligned(): void

@@ -137,6 +137,9 @@ test("UITable에서 검색, 조건 초기화, 작업 취소, 개별 갱신과 Ma
     simulate(async t=>{
       if(steps++===0){
         checked(rows(t).length===2,"통합 목록")
+        const cell=t.visible.find(r=>r.cells[0].title===a.name).cells[0]
+        checked(cell.subtitle===a.description,"단축어 이름 아래에는 소개글만 표시")
+        checked(cell.subtitleFont?.style==="footnote","소개글은 작은 글씨로 표시")
         const readsBefore=reads.length
         menu.push("미설치")
         await t.edit("상태")

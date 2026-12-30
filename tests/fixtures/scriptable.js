@@ -169,6 +169,8 @@ class WebView {
   }
 }
 
+const Font = { footnote: () => ({ style: "footnote" }) }
+
 // Scriptable 표에서 실제로 표시한 행과 버튼을 눌러 입력부터 닫기까지 확인한다.
 function installTable(present) {
   globalThis.UITableRow = class {

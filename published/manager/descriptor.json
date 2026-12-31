@@ -1,19 +1,19 @@
 {
   "schema": 2,
-  "revision": 12,
+  "revision": 15,
   "manifest": {
     "kind": "manager",
     "id": "manager",
     "name": "Cutz Manager",
-    "description": "서명된 통합 목록을 받아 40개씩 표시합니다. 상세 화면에서 선택한 모듈을 검증하고 설치 상태 점검에서 불필요한 구버전 파일을 정리합니다.",
+    "description": "모듈 목록과 Manager 업데이트를 따로 확인합니다. 한쪽을 확인하지 못해도 다른 쪽의 업데이트를 선택할 수 있습니다.",
     "requiredApps": [],
     "permissions": [],
     "networkHosts": [],
-    "version": "1.1.0",
-    "changes": "서명된 통합 목록을 받아 40개씩 표시합니다. 상세 화면에서 선택한 모듈을 검증하고 설치 상태 점검에서 불필요한 구버전 파일을 정리합니다.",
+    "version": "1.1.1",
+    "changes": "모듈 목록과 Manager 업데이트를 따로 확인합니다. 한쪽을 확인하지 못해도 다른 쪽의 업데이트를 선택할 수 있습니다.",
     "hostApi": 2
   },
-  "bytes": 47794,
-  "sha256": "71cba54a17590288b7f9884117eefa317425d83b02c2780501f9aacf44deac80",
+  "bytes": 48614,
+  "sha256": "130bf6dbc64b8a3bc8e28b64872279c08b48c4a62db775fe028cee64123c94e4",
   "hasSettings": false
 }

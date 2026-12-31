@@ -6,6 +6,7 @@ import {
   compileBase,
   compileModule,
   localDir,
+  localPublicKeyFile,
   ids,
   json,
   publicBase64,
@@ -86,6 +87,8 @@ export async function buildPackages(selected?: string, github = false, modulesOn
     if (github) await deliverPackage(localDir, githubDir, target, p)
     if (sync) await deliverPackage(localDir, sync, target, p)
   }
+  // 로컬 비교는 빌드 당시의 공개 키만 읽는다. 패키지와 동기화 폴더에는 넣지 않는다.
+  await writeFile(localPublicKeyFile, pub + "\n")
   if (github && selected !== "host") await writeCatalog(githubDir, key)
 }
 export function buildArgs(args: string[]) {

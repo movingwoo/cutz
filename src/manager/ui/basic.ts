@@ -71,14 +71,10 @@ export function fallback(library: Library): Action {
     label: "업데이트 확인",
     async run() {
       await library.refresh()
-      if (library.error) {
-        await show("업데이트 확인 실패", library.error)
-        return
-      }
       const items = updateActions(library)
-      const message = library.incomplete ? warning : ""
+      const message = [library.error, library.incomplete && warning].filter(Boolean).join("\n")
       if (!items.length) {
-        await show(label, message || current)
+        await show(library.error ? "업데이트 확인 실패" : label, message || current)
         return
       }
       const selected = await basic({ label, detail: message, children: items, pinned: items.length > 1 ? 1 : 0 })
@@ -86,5 +82,5 @@ export function fallback(library: Library): Action {
     },
   }
   const items = updateActions(library)
-  return { label, detail: hint, children: [check, ...items], pinned: items.length > 1 ? 2 : 1 }
+  return { label, detail: library.error || hint, children: [check, ...items], pinned: items.length > 1 ? 2 : 1 }
 }

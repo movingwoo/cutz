@@ -1,3 +1,4 @@
+import { integerInRange } from "../../sdk/numbers.ts"
 import type { Validation } from "../../contracts/module.ts"
 import type { Dictionary } from "../../contracts/request.ts"
 import { exact } from "../../sdk/validation.ts"
@@ -10,14 +11,8 @@ export function validate(raw: Readonly<Dictionary>): Validation<LotsInput> {
   const { count, winners } = raw
   if (
     !exact(raw, ["count", "winners"]) ||
-    typeof count !== "number" ||
-    !Number.isInteger(count) ||
-    count < 2 ||
-    count > 20 ||
-    typeof winners !== "number" ||
-    !Number.isInteger(winners) ||
-    winners < 1 ||
-    winners >= count
+    !integerInRange(count, 2, 20) ||
+    !integerInRange(winners, 1, count - 1)
   )
     return { ok: false }
   return { ok: true, value: { count, winners } }

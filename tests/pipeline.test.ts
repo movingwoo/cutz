@@ -1,11 +1,13 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { mkdir, mkdtemp, readFile, writeFile, rm } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises"
+import { execFileSync } from "node:child_process"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import {
   compileBase,
   compileModule,
+  localPublicKeyFile,
   publicBase64,
   temporaryKey,
   trust,
@@ -17,6 +19,7 @@ import { checkExports, verify } from "../src/packages/verify.ts"
 import { key, pub, fixture, signed } from "./support.ts"
 import { sample, other, fixtureManifest } from "./fixtures/modules.ts"
 import { MANAGER } from "../src/contracts/package.ts"
+import { sdkImpact } from "../scripts/sdk-impact.ts"
 
 const p = trust(pub),
   v = fixture().candidate
@@ -44,6 +47,10 @@ test("독립 빌드 입력 그래프와 모듈 버전", async () => {
     const b = await compileBase(kind, pub)
     assert.ok(!b.inputs.some((f) => f.includes("automations/") || f.includes("tests/")))
     if (kind === "host") assert.ok(!b.inputs.some((f) => f.startsWith("src/manager/")))
+    if (kind === "manager") {
+      assert.ok(b.inputs.includes("src/sdk/ui/table-available.ts"))
+      assert.ok(!b.inputs.includes("src/sdk/ui/table.ts"))
+    }
     assert.doesNotMatch(Buffer.from(b.code).toString(), /quantityPicker|setImage|standalone\.js|__SAMPLE__/)
   }
   for (const id of await ids()) {
@@ -51,6 +58,44 @@ test("독립 빌드 입력 그래프와 모듈 버전", async () => {
     assert.equal(b.manifest.version, JSON.parse(await readFile("src/automations/" + id + "/manifest.json", "utf8")).version)
     assert.ok(!b.inputs.some((f) => f.includes("/manager/") || f.includes("/host/")))
   }
+})
+test("SDK 영향 검사는 서명된 JS의 변경·유지와 신규 대상을 구분하고 패키지를 쓰지 않는다", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "cutz-impact-"))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const manager = await compileBase("manager", pub)
+  const previous = await writePackage(dir, key, { ...manager, code: Buffer.concat([manager.code, Buffer.from("\n")]) })
+  await writePackage(dir, key, await compileBase("host", pub))
+  const { results, unused } = await sdkImpact(dir, pub)
+  assert.ok(!unused.some(path => path.endsWith(".d.ts")))
+  assert.ok(!unused.some(path => results.some(r => r.inputs.includes("src/sdk/" + path))))
+  const m = results.find(r => r.id === "manager")!
+  assert.equal(m.previous, previous.descriptor.sha256)
+  assert.notEqual(m.previous, m.hash)
+  const host = results.find(r => r.id === "host")!
+  assert.equal(host.previous, host.hash)
+  assert.ok(results.slice(2).every(r => !r.previous))
+  assert.deepEqual(await readFile(join(dir, "manager/descriptor.json")), Buffer.from(previous.bytes))
+})
+test("SDK 로컬 영향 검사는 CI 빌드의 키를 사용하고 배포본에는 설치기 키만 허용한다", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "cutz-impact-cli-"))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  await cp("src", join(dir, "src"), { recursive: true })
+  for (const path of ["scripts", "node_modules", "shortcuts"]) await symlink(resolve(path), join(dir, path), "dir")
+  const env = { ...process.env }
+  delete env.CUTZ_SYNC_DIR
+  delete env.CI
+  const run = (args: string[], ci = false) => execFileSync(process.execPath, args, {
+    cwd: dir, env: ci ? { ...env, CI: "true" } : env, encoding: "utf8", stdio: "pipe",
+  })
+  run([resolve("scripts/build.ts"), "host"], true)
+  const impact = [resolve("scripts/sdk-impact.ts")]
+  await rm(join(dir, ".cutz/ci-private.pem"))
+  assert.match(run([...impact, "--local"]), /^유지 host /m)
+  assert.deepEqual(await readdir(join(dir, ".cutz")), ["local-build-public.txt"])
+  await cp(join(dir, "dist/CutzPackages"), join(dir, "published"), { recursive: true })
+  assert.throws(() => run(impact, true), /VERIFY_FAILED/)
+  await writeFile(join(dir, localPublicKeyFile), pub)
+  assert.throws(() => run([...impact, "--local"]), /VERIFY_FAILED/)
 })
 test("기본 대화형 훅 주입, 잘못된 모듈과 부작용 차단", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "cutz-sdk-"))

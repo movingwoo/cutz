@@ -1,6 +1,9 @@
+import { executionAction } from "../../sdk/action.ts"
+import { isCancelled } from "../../sdk/ui/cancellation.ts"
 import type { InteractiveContext, InteractiveExit } from "../../contracts/module.ts"
 import { choose, confirm, show } from "../../sdk/ui/dialogs.ts"
-import { openImagePage, pickPhoto, savePhoto, exportPNG } from "../../sdk/ui/image-page.ts"
+import { isPNG, pickPhoto, savePhoto, exportPNG } from "../../sdk/ui/photos.ts"
+import { openImagePage, transferImage } from "../../sdk/ui/image-page.ts"
 import { dictionary, exact } from "../../sdk/validation.ts"
 import { editor } from "./editor.ts"
 import type { Plan } from "./overlap.ts"
@@ -19,12 +22,13 @@ async function collectPhotos(page: Page, ui: typeof screen) {
     try {
       data = await ui.pickPhoto()
     } catch (error) {
-      if (!/cancel|취소/i.test(String(error)))
+      if (!isCancelled(error))
         await ui.show(title, "사진을 가져오지 못했습니다. Scriptable의 사진 접근 권한을 확인하세요.")
       return false
     }
     if (!data) return false
-    const result = await page.call("add", "스크린샷 " + (count + 1), data)
+    const result = await transferImage(data, (part, last) => page.call("add", "스크린샷 " + (count + 1), part, last))
+    // 표시 전의 null은 이미지 디코딩 실패다.
     if (typeof result === "string") {
       if (!await ui.confirm(title, result, "다시 선택")) return false
       continue
@@ -49,9 +53,9 @@ async function edit(
     const message = await page.next()
     if (message === null || message === "encode-error") return cancelled
     if (message === "pick-photos" && !native && !sequence) return message
-    if (sequence && typeof message === "string" && message.startsWith("iVBORw0KGgo")) return message
+    if (sequence && isPNG(message)) return message
     if (!dictionary(message)) throw Error("화면 응답 오류")
-    if (sequence && exact(message, ["photo"]) && typeof message.photo === "string" && message.photo.startsWith("iVBORw0KGgo")) {
+    if (sequence && exact(message, ["photo"]) && isPNG(message.photo)) {
       // Photos.save는 저장 완료 여부를 돌려주지 않는다. 요청 후에는 화면 응답이 없어도 다시 저장하지 않는다.
       try {
         await ui.savePhoto(message.photo)
@@ -64,7 +68,7 @@ async function edit(
     }
     if (!exact(message, ["rows"])) throw Error("화면 응답 오류")
     sequence++
-    const result = await ctx.execute(message, sequence === 1 ? { kind: "submit", sequence: 1 } : { kind: "retry", sequence })
+    const result = await ctx.execute(message, executionAction(sequence))
     if (!result.ok) {
       await page.call("stop", result.error.message)
       return { kind: "failed", error: result.error }
@@ -103,7 +107,7 @@ export async function interactive(
       const saved = await ui.exportPNG(output, "Cutz-" + Date.now() + ".png")
       return saved ? { kind: "done" } : cancelled
     } catch (error) {
-      if (!/cancel|취소/i.test(String(error))) await ui.show(title, "PNG 파일을 저장하지 못했습니다.")
+      if (!isCancelled(error)) await ui.show(title, "PNG 파일을 저장하지 못했습니다.")
       return cancelled
     }
   }

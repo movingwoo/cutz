@@ -98,10 +98,25 @@ async function localListing(p: Platform, id: string) {
   }
 }
 
-export async function refresh(admin: Admin, result?: Catalog) {
-  const p = admin.platform
+async function prepareRefresh(p: Platform) {
+  // 커밋 응답을 기다리는 동안 다른 조회가 저장한 목록도 동시 변경 검사에 포함한다.
   const before = cache(p)
   const commit = p.repository ? await githubCommit(p) : undefined
+  return { before, commit }
+}
+
+export async function refresh(admin: Admin) {
+  return refreshCatalog(admin, await prepareRefresh(admin.platform))
+}
+
+export async function checkUpdates(admin: Admin) {
+  // 같은 커밋을 한 번만 조회한다. 한쪽 검증이 실패해도 다른 쪽의 결과를 기다린다.
+  const source = await prepareRefresh(admin.platform)
+  return Promise.allSettled([refreshCatalog(admin, source), checkManager(admin, source.commit)])
+}
+
+async function refreshCatalog(admin: Admin, { before, commit }: { before: Cache; commit?: string }) {
+  const p = admin.platform
   const remote = commit ? parse(p, await read(p, "catalog.json", commit)) : undefined
   const data: Catalog = commit ? verifyCatalog(p, remote) : { available: new Map(), listings: new Map() }
   const { available, listings } = data
@@ -174,11 +189,10 @@ export async function refresh(admin: Admin, result?: Catalog) {
     }
     if (JSON.stringify(before) !== JSON.stringify(next)) putJson(p, cachePath, next)
   })
-  if (result) Object.assign(result, data)
-  return commit
+  return data
 }
 
-export async function checkManager(admin: Admin, commit?: string) {
+async function checkManager(admin: Admin, commit: string | undefined) {
   const p = admin.platform
   let v = verify(p, MANAGER, await fetchSigned(p, MANAGER, commit))
   if (p.repository && localFile("manager/descriptor.json"))

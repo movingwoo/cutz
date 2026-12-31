@@ -1,24 +1,15 @@
 // 긴 결과는 전체 크기의 비트맵을 만들지 않는다. 한 이미지씩 원본을 다시 열어
 // 최대 128행씩 PNG 스캔라인으로 보내고 하나의 zlib 스트림을 IDAT 청크로 나눈다.
 export const png = String.raw`
-function fileBase64(parts){
-  return new Promise((resolve,reject)=>{
-    const reader=new FileReader()
-    reader.onerror=reject
-    reader.onload=()=>resolve(reader.result.split(",")[1])
-    reader.readAsDataURL(new Blob(parts,{type:"image/png"}))
-  })
-}
-
 async function encode(parts,width,height,progress){
   if(typeof CompressionStream==="undefined"){
     if(width*height>16000000||height>8192)throw Error()
-    const c=canvas(width,height),ctx=c.getContext("2d")
+    const c=createCanvas(width,height),ctx=c.getContext("2d")
     let y=0
     try{
       for(const [i,part] of parts.entries()){
         progress(i)
-        const image=await decode(part.image.url)
+        const image=await decodeImage(part.image.url)
         ctx.drawImage(image,0,part.top,width,part.height,0,y,width,part.height)
         y+=part.height
         image.removeAttribute("src")
@@ -55,12 +46,12 @@ async function encode(parts,width,height,progress){
     }
   }
   async function draw(){
-    const c=canvas(width,128),ctx=c.getContext("2d",{willReadFrequently:true})
+    const c=createCanvas(width,128),ctx=c.getContext("2d",{willReadFrequently:true})
     const stride=width*4
     try{
       for(const [i,part] of parts.entries()){
         progress(i)
-        const image=await decode(part.image.url)
+        const image=await decodeImage(part.image.url)
         for(let y=0;y<part.height;y+=128){
           const count=Math.min(128,part.height-y)
           ctx.clearRect(0,0,width,count)
@@ -83,6 +74,6 @@ async function encode(parts,width,height,progress){
   }
   await Promise.all([draw(),collect()])
   chunk("IEND",new Uint8Array())
-  return fileBase64(bytes)
+  return (await readDataURL(new Blob(bytes,{type:"image/png"}))).split(",")[1]
 }
 `

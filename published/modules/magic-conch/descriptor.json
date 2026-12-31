@@ -1,20 +1,20 @@
 {
   "schema": 2,
-  "revision": 3,
+  "revision": 6,
   "manifest": {
     "id": "magic-conch",
     "name": "Cutz 마법의 소라고둥",
     "description": "전지전능한 마법의 소라고둥님이 대답해주신다",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "permissions": [],
     "requiredApps": [],
     "networkHosts": [],
     "kind": "module",
     "hostApi": 2,
-    "changes": "모듈 버전만 변경했습니다. 기존 단축어는 그대로 사용하세요."
+    "changes": "답을 한 번만 선택하고 그림을 열지 못할 때도 같은 답을 기본 창에 표시합니다."
   },
-  "bytes": 284052,
-  "sha256": "aa2501e1bb38ec9b75be46ed3719771ea9f034fd944c18a68c7c5ef93953578c",
+  "bytes": 284835,
+  "sha256": "0d6189cb70eebb9139fd173afa2a7f26a7f107a78ff7fcc985a5d9fd28d99833",
   "hasSettings": false,
   "shortcut": {
     "id": "magic-conch",

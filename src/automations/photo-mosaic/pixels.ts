@@ -1,12 +1,13 @@
+import { canvasSource } from "../../sdk/ui/image-script.ts"
+
 export const blockSizes = { min: 8, max: 256, initial: 24 } as const
 
 // 편집할 때는 화면 크기의 캔버스만 다시 그린다. 원본 크기의 캔버스는 저장할 때 한 번 사용한다.
 export const pixels = String.raw`
+${canvasSource}
 let image, width, height, grid, gridSize, transparent
 function buffer(w,h,read=false){
-  const c=document.createElement("canvas")
-  c.width=w
-  c.height=h
+  const c=createCanvas(w,h)
   const ctx=c.getContext("2d",{willReadFrequently:read})
   if(!ctx)throw Error("캔버스 준비 실패")
   return ctx

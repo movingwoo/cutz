@@ -10,6 +10,7 @@
   "scripts": {
     "create": "node scripts/create.ts",
     "shortcuts:sign": "node scripts/shortcuts.ts",
+    "sdk:impact": "node scripts/sdk-impact.ts",
     "watch": "node scripts/watch.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test src/automations/*/index.test.ts tests/*.test.ts",

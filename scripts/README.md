@@ -44,7 +44,9 @@ URL과 사전 호출은 Manager와 목록을 조회하지 않는다. 정상 설�
 
 ## JS 모듈 작업
 
-`npm run create -- my-module`로 새 ID의 폴더를 만든다. `manifest.json`의 이름은 `Cutz `로 한 번만 시작한다. ID를 바꾸지 않는다. `index.ts`의 기본 내보내기는 `defineModule`로 선언한다. `validate`는 입력 사전을 정규화하고 `run`은 JSON 사전을 반환한다. 난수는 `context.random()`으로만 얻는다. `ui.ts`가 입력과 결과, 취소, 반복을 담당한다. `interactive`를 생략하려면 빈 사전을 허용해야 한다.
+`npm run create -- my-module`로 새 ID의 폴더를 만든다. `manifest.json`의 이름은 `Cutz `로 한 번만 시작한다. ID를 바꾸지 않는다. `index.ts`의 기본 내보내기는 `defineModule`로 선언한다. `validate`는 입력 사전을 정규화하고 `run`은 JSON 사전을 반환한다. 난수는 `context.random()`으로만 얻는다.
+
+생성 직후에는 빈 사전을 허용한다. 빌드할 때 [기본 실행 화면](../src/sdk/default.ts)이 포함되어 실행 여부를 묻고 결과를 보여 준다. 별도 입력이나 반복 실행이 필요하면 `ui.ts`를 추가하고 `interactive`를 연결한다. `interactive`를 생략하려면 빈 사전을 허용해야 한다.
 
 검색에 쓰는 `category`는 분류 하나, `tags`는 검색어 배열이다. 예를 들어 `"category": "게임", "tags": ["랜덤", "추첨"]`으로 지정한다. 각 항목은 1~40자이고 태그는 중복 없이 최대 32개다. 생략하면 분류는 기타, 태그는 빈 배열이 된다. 빌드 시 실행 설명과 별개로 서명한 `modules/<id>/listing.json`을 생성한다. 분류나 태그만 바뀌면 기존 모듈의 발행 번호와 단축어는 유지된다.
 
@@ -60,6 +62,23 @@ env -u CUTZ_SYNC_DIR npm run modules -- "$id"
 
 실행 대상이 달라지면 `id`를 먼저 바꾼다. Core와 Manager를 다시 빌드하지 않고 선택한 모듈의 JS, 설명·서명과 검색 정보를 만든다. `npm run watch`는 시작할 때 전체를 다시 빌드하지 않는다. 공용 소스 변경은 `dist/graphs/`의 기존 빌드 입력을 따라간다.
 
+## SDK 변경 영향 확인
+
+SDK는 각 패키지에 포함된다. [영향 검사](sdk-impact.ts)는 현재 소스로 메모리에서 JS를 만들고 서명된 기존 패키지의 SHA-256과 비교한다. 버전과 발행 번호를 바꾸거나 파일을 쓰지 않는다.
+
+- `npm run sdk:impact`는 설치기의 고정 공개 키로 `published/`를 검증하고 신규·변경·유지 여부와 각 패키지의 SDK 입력 파일을 표시한다. SDK 외의 소스 변경도 JS에 반영되면 함께 표시된다. 현재 빌드에서 빠진 SDK 파일은 따로 표시한다. 삭제를 결정하기 전에 신규 모듈 생성과 시험에서도 사용하는지 확인한다.
+- SDK 작업 직전에 만든 로컬 패키지가 있으면 **다시 빌드하기 전에** `npm run sdk:impact -- --local`로 `dist/CutzPackages/`와 비교한다. 빌드 후 다시 실행하면 JS가 일치하는지 확인할 수 있다.
+- [빌더](build.ts)는 로컬·CI 빌드에 사용한 공개 키를 `.cutz/local-build-public.txt`에 기록한다. `--local`은 이 키로 서명을 검증하고 같은 키로 Core를 컴파일한다. 공개 키 파일이 없는 이전 빌드는 설치기의 고정 키로 검증한다. 영향 검사 중에는 개인 키를 읽거나 생성하지 않는다.
+- 입력 파일이 같아도 출력 JS는 달라질 수 있다. 반대로 사용하지 않는 코드가 제거되면 JS가 유지된다. 설명·버전·검색 정보만 변경한 경우에는 JS 비교와 별도로 해당 패키지를 확인한다.
+
+| 공통 작업 | SDK 사용법 |
+| --- | --- |
+| 숫자와 추첨 | [integerInRange와 randomIndex](../src/sdk/numbers.ts)로 양 끝을 포함하는 정수 범위를 검사하거나 0부터 시작하는 위치를 한 번 뽑는다. 추첨 규칙은 모듈이 정한다. |
+| 입력과 재실행 | [ask](../src/sdk/ui/dialogs.ts)는 취소 시 `null`을 반환한다. 입력칸 수가 고정되면 [응답 타입](../src/sdk/ui/dialogs.types.d.ts)도 그 수를 따른다. [executionAction](../src/sdk/action.ts)에 사용자 제출 순번을 1부터 전달한다. |
+| 표와 기본 메뉴 | 표를 열 수 있는지만 확인할 때는 [tableAvailable](../src/sdk/ui/table-available.ts)을 직접 가져온다. [수량 선택 표](../src/sdk/ui/table.ts)는 필요한 모듈에서만 사용한다. |
+| 결과 화면 | [imageDialog](../src/sdk/ui/animation.ts)는 그림을 열 수 없으면 이미 결정된 결과를 글자로 표시한다. [revealCard](../src/sdk/ui/card.ts)는 현재 배포 모듈에서 쓰지 않는 선택형 카드다. 기존 호출 방식과 WebKit 시험을 유지한다. |
+| 사진과 파일 | [사진 도구](../src/sdk/ui/photos.ts)는 사용자가 고른 사진만 읽는다. [취소 판별](../src/sdk/ui/cancellation.ts)로 취소와 읽기 실패를 구분한다. 사진 저장을 요청한 뒤 응답이 없어도 자동으로 재시도하지 않는다. |
+
 ## WebView 첫 화면
 
 Scriptable에서 검은 화면이 나타나면 **창이 보이는 시점**과 **내용을 처음 그리는 시점**을 따로 확인한다. 주사위는 창을 띄우는 중에 WebView 콜백을 기다리던 방식을 고쳤다(`447a1dd`). 모자이크는 Mac의 WKWebView에서 사진 크기가 정상이고 PNG 생성도 성공했지만 첫 화면의 사진 중앙 픽셀이 투명했다. iPhone에서 보고된 검은 화면 전체의 원인은 실기기에서 추가 확인이 필요하다.
@@ -67,7 +86,7 @@ Scriptable에서 검은 화면이 나타나면 **창이 보이는 시점**과 **
 ### 구현 순서
 
 1. 첫 HTML에 결과나 로딩 문구를 넣는다. `loadHTML()` 완료만으로는 화면이 보이는지 알 수 없다. `present(false)`가 반환한 Promise는 창을 닫을 때 끝난다. 창을 띄우는 동안 `evaluateJavaScript`를 호출하거나 사용자 응답을 기다리는 콜백을 걸어 두지 않는다.
-2. 창을 연 다음 사진을 보내야 한다면 [이미지 화면](../src/sdk/ui/image-page.ts)의 일회용 신호를 사용한다. 모자이크에서는 문서가 보일 때 `send("ready")`를 한 번 보내고, Scriptable 쪽에서 `await page.next()`로 이 신호를 받은 뒤에만 `page.call("load", …)`를 호출한다. 동시에 시작하면 첫 화면과 사진 전달이 겹친다. 창을 닫아 `null`을 받으면 전송과 저장을 중단한다.
+2. 창을 연 다음 사진을 보내야 한다면 [이미지 화면](../src/sdk/ui/image-page.ts)의 일회용 신호를 사용한다. [whenVisible](../src/sdk/ui/image-script.ts)로 문서가 보일 때 `send("ready")`를 한 번 보낸다. Scriptable 쪽은 `await page.next()`로 이 신호를 받은 뒤에만 `transferImage`로 사진을 나눠 보낸다. 화면은 `receiveImage`로 마지막 조각을 모은 뒤 사진을 읽는다. 앞선 요청을 읽기 전에 중복 전송하거나 창을 닫으면 `send`가 `false`로 끝난다. 닫힌 창에서 `null`을 받으면 전송과 저장을 중단한다.
 3. 사진을 받는 함수는 동기 값으로 수신 여부를 반환하고 디코딩은 화면 안에서 끝낸다. WebKit이 반환값으로 받은 `Promise`를 거부하면 편집기가 열리기 전에 종료될 수 있다. Playwright는 이 값을 자동으로 기다려 오류를 놓칠 수 있다.
 4. 첫 캔버스는 크기가 정해지는 즉시 그린 뒤 로딩 문구를 숨긴다. 크기가 0이면 `resize`나 `visibilitychange`에서 다시 확인한다. 준비 신호나 첫 표시가 `requestAnimationFrame`에 의존하면 [주사위 화면](../src/sdk/ui/animation.ts)처럼 타이머로도 진행하되 먼저 성공한 경로만 한 번 처리한다.
 

@@ -29,3 +29,13 @@ export function localPage(view: WebView, actions: string[], select: (index: numb
 export function payload(value: unknown) {
   return JSON.stringify(value).replace(/</g, "\\u003c")
 }
+
+// body와 style, script는 고정된 소스다. 실행 중 받은 값은 payload로 인코딩해 넣는다.
+export function localHTML(page: { style: string; body: string; script: string }, images = true) {
+  return `<!doctype html><html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; ${images ? "img-src data:; " : ""}style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<style>${page.style}</style></head><body>${page.body}
+<script>${page.script}</script></body></html>`
+}

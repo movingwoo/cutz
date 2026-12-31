@@ -14,6 +14,7 @@ import type { Descriptor, Manifest, Target, Trust } from "../src/contracts/packa
 import { signedModuleFile, validateModuleName } from "./shortcuts.ts"
 
 export const localDir = "dist/CutzPackages"
+export const localPublicKeyFile = ".cutz/local-build-public.txt"
 export const readJSON = async (path: string) => JSON.parse(await readFile(path, "utf8"))
 export const json = (value: unknown) => JSON.stringify(value, null, 2) + "\n"
 export function temporaryKey() {

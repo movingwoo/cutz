@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import type { InteractiveContext } from "../../contracts/module.ts"
 import type { Dictionary, RunError } from "../../contracts/request.ts"
 import spec from "./index.ts"
+import manifest from "./manifest.json" with { type: "json" }
 import type { LotsData, Ticket } from "./rules.ts"
 import { interactive, type LotsUI } from "./ui.ts"
 
@@ -79,7 +80,7 @@ async function play(
       assert.deepEqual(raw, initial)
       if (failure) return { ok: false, id, error: failure }
       const data = await spec.run(initial, { id, settings: {}, random: () => [0.9, 0.1][draws++] })
-      return { ok: true, id, version: "1.0.0", data }
+      return { ok: true, id, version: manifest.version, data }
     },
   }
   const exit = await interactive(ctx, {

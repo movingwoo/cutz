@@ -1,7 +1,10 @@
+import { imageReceiver, visibleImagePage } from "../../sdk/ui/image-script.ts"
 import { body, style } from "./layout.ts"
 import { pixels } from "./pixels.ts"
 
 const script = String.raw`
+${imageReceiver}
+${visibleImagePage}
 ${pixels}
 const $=selector=>document.querySelector(selector)
 const stage=$("#stage"),outline=$("#outline"),canvas=$("canvas"),ctx=canvas.getContext("2d")
@@ -15,17 +18,8 @@ let zoom=1,scale=1,left=0,top=0,viewW=0,viewH=0
 let drag,pinch,frame,redrawTimer,loadTimer
 
 // 창이 실제로 보인 뒤 한 번만 사진을 요청한다. WebKit이 프레임 알림을 멈춰도 진행한다.
-let requested=false
-function requestPhoto(){
-  if(requested||document.hidden||!stage.isConnected)return
-  requested=true
-  send("ready")
-}
 function showPage(){
-  if(document.hidden||!stage.isConnected)return
-  if(requested)return layout()
-  requestAnimationFrame(()=>requestAnimationFrame(requestPhoto))
-  setTimeout(requestPhoto,200)
+  if(!document.hidden&&stage.isConnected)layout()
 }
 function loading(text){
   clearTimeout(loadTimer)
@@ -123,7 +117,8 @@ function changeZoom(level,at=center()){
 $("#fit").onclick=()=>changeZoom(1)
 $("#out").onclick=()=>changeZoom(zoom/1.5)
 $("#in").onclick=()=>changeZoom(zoom*1.5)
-new ResizeObserver(layout).observe(stage)
+const observer=new ResizeObserver(layout)
+observer.observe(stage)
 window.addEventListener("resize",layout)
 document.addEventListener("visibilitychange",showPage)
 window.addEventListener("pageshow",showPage)
@@ -380,14 +375,8 @@ function ready(source){
 }
 
 // 네이티브 화면으로 Promise를 돌려보내면 WKWebView가 반환값을 거부한다.
-const chunks=[]
-function load(data,last){
-  if(!chunks.length){
-    busy=true
-    loading("사진 불러오는 중")
-  }
-  chunks.push(data)
-  if(!last)return true
+const load=receiveImage(data=>{
+  busy=true
   loading("사진 표시 중")
   const source=new Image()
   source.onload=()=>{
@@ -397,13 +386,29 @@ function load(data,last){
   source.onerror=()=>{
     if(stage.isConnected)finish("사진을 읽지 못했습니다. 다른 사진을 선택하세요.")
   }
-  const prefix=chunks[0].startsWith("data:")?"":"data:image/png;base64,"
-  source.src=prefix+chunks.join("")
-  chunks.length=0
+  source.src=data.startsWith("data:")?data:"data:image/png;base64,"+data
   return true
-}
+})
+window.addEventListener("pagehide",()=>{
+  clearTimeout(loadTimer)
+  clearTimeout(redrawTimer)
+  if(frame)cancelAnimationFrame(frame)
+  observer.disconnect()
+  document.removeEventListener("visibilitychange",showPage)
+  window.removeEventListener("pageshow",showPage)
+  window.removeEventListener("resize",layout)
+  if(image)image.removeAttribute("src")
+  if(grid)free(grid)
+  free(canvas)
+  image=grid=null
+  history.length=regions.length=0
+  points.clear()
+},{once:true})
 loading("편집 화면 여는 중")
-showPage()
+whenVisible(stage,()=>{
+  loading("사진 불러오는 중")
+  send("ready")
+})
 return {load,encode,finish}
 `
 export const editor = { body, style, script, fullscreen: true }

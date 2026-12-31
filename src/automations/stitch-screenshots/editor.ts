@@ -1,8 +1,10 @@
+import { imageReceiver } from "../../sdk/ui/image-script.ts"
 import { body, style } from "./layout.ts"
 import { pixels } from "./pixels.ts"
 import { png } from "./png.ts"
 
 const script = String.raw`
+${imageReceiver}
 ${pixels}
 ${png}
 
@@ -19,17 +21,10 @@ function status(title,description=""){
   show("progress")
 }
 const picker=$("#picker")
-function readPhoto(file){
-  return new Promise((resolve,reject)=>{
-    const reader=new FileReader()
-    reader.onload=()=>resolve(reader.result.split(",")[1])
-    reader.onerror=reader.onabort=reject
-    reader.readAsDataURL(file)
-  })
-}
 async function add(name,data){
   const label=(images.length+1)+"번 "+name
-  const image=await inspect(name,typeof data==="string"?data:await readPhoto(data))
+  const image=await inspect(name,typeof data==="string"?data:(await readDataURL(data)).split(",")[1])
+  if(!picker.isConnected)return false
   if(image.error)return label+" · "+image.error
   const first=images[0]
   if(first&&(first.width!==image.width||Math.sign(first.height-first.width)!==Math.sign(image.height-image.width)))
@@ -77,7 +72,7 @@ picker.onchange=()=>{
 }
 $("#single").onclick=async()=>{
   status("사진 보관함 준비 중")
-  await send("pick-photos")
+  if(await send("pick-photos")===false||!picker.isConnected)return
   status("이 화면을 닫아 주세요","사진 보관함에서 스크린샷을 한 장씩 선택합니다.")
 }
 function order(){
@@ -221,21 +216,29 @@ async function output(toPhotos){
       if(!sheet.isConnected)throw Error()
       status("PNG 만드는 중",(i+1)+" / "+list.length+"장")
     })
+    if(!sheet.isConnected)return
     if(!data.startsWith("iVBORw0KGgo"))throw Error()
     if(toPhotos){
       status("사진에 저장 중")
       await send({photo:data})
       return
     }
-    await send(data)
+    if(await send(data)===false||!sheet.isConnected)return
     status("PNG 준비 완료","이 화면을 닫고 파일 앱에서 저장 위치를 선택하세요.")
   }catch{
+    if(!sheet.isConnected)return
     status("PNG를 만들지 못했습니다","저장한 이미지가 없습니다. 화면을 닫아 주세요.")
     send("encode-error")
   }
 }
+window.addEventListener("pagehide",()=>{
+  for(const image of images)image.thumb.removeAttribute("src")
+  images.length=0
+  joins=[]
+},{once:true})
+const collect=receiveImage((data,name)=>add(name,data))
 return {
-  add,
+  add(name,part,last){return collect(part,last,name)},
   order(){
     $("#again").hidden=true
     order()

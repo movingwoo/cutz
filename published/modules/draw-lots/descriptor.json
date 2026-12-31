@@ -1,20 +1,20 @@
 {
   "schema": 2,
-  "revision": 5,
+  "revision": 6,
   "manifest": {
     "kind": "module",
     "id": "draw-lots",
     "name": "Cutz 제비 뽑기",
     "description": "제비 뽑기",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "hostApi": 2,
     "requiredApps": [],
     "permissions": [],
     "networkHosts": [],
-    "changes": "모듈 버전만 변경했습니다. 기존 단축어는 그대로 사용하세요."
+    "changes": "인원과 당첨 수의 범위를 검사하고 한 번 정한 추첨 결과를 화면과 기본 메뉴에서 그대로 표시합니다."
   },
-  "bytes": 13820,
-  "sha256": "4edd5c9cf21c81554a0bbb99a7778646628995241b912237ab9e3fd7b9306b3d",
+  "bytes": 14049,
+  "sha256": "f2ff39ab60e37111121085d449071d41eb597c35cd5748ca2cb62f46b85cd773",
   "hasSettings": false,
   "shortcut": {
     "id": "draw-lots",

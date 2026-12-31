@@ -1,3 +1,4 @@
+import { randomIndex } from "../../sdk/numbers.ts"
 import { defineModule } from "../../sdk/define-module.ts"
 import { label, validate, type LotsData, type LotsInput, type Ticket } from "./rules.ts"
 import { interactive } from "./ui.ts"
@@ -7,7 +8,7 @@ export default defineModule<LotsInput, LotsData>({
   run({ count, winners }, context) {
     const bag: Ticket["result"][] = Array.from({ length: count }, (_, i) => (i < winners ? "당첨" : "꽝"))
     for (let i = count - 1; i > 0; i--) {
-      const j = Math.floor(context.random() * (i + 1))
+      const j = randomIndex(context, i + 1)
       const temp = bag[i]
       bag[i] = bag[j]
       bag[j] = temp

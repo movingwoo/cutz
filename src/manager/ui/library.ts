@@ -119,11 +119,9 @@ export class Library {
         this.error = errors.join("\n")
       }
     } catch (error) {
-      if (this.section === "단축어") {
-        this.error = checkFailure("단축어 목록", error)
-        return
-      }
-      this.error = failed
+      // 커밋 조회가 실패하면 두 검증 모두 시작되지 않는다. 직전 화면의 후보만 유지한다.
+      this.error = this.section === "단축어" ? checkFailure("단축어 목록", error) : failed
+      return
     }
     const local = localIds(this.admin.platform)
     this.data = data ?? { available: catalog(this.admin.platform, local), listings: new Map() }

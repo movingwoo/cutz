@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "revision": 14,
+  "revision": 15,
   "manifest": {
     "kind": "manager",
     "id": "manager",
@@ -13,7 +13,7 @@
     "changes": "모듈 목록과 Manager 업데이트를 따로 확인합니다. 한쪽을 확인하지 못해도 다른 쪽의 업데이트를 선택할 수 있습니다.",
     "hostApi": 2
   },
-  "bytes": 48567,
-  "sha256": "a813c7caf85a92c6d0f67e452d27b0dafa7d771d47223e68aa4c39877fe57459",
+  "bytes": 48614,
+  "sha256": "130bf6dbc64b8a3bc8e28b64872279c08b48c4a62db775fe028cee64123c94e4",
   "hasSettings": false
 }

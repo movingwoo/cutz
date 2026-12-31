@@ -1,11 +1,13 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { mkdir, mkdtemp, readFile, writeFile, rm } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises"
+import { execFileSync } from "node:child_process"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import {
   compileBase,
   compileModule,
+  localPublicKeyFile,
   publicBase64,
   temporaryKey,
   trust,
@@ -73,6 +75,27 @@ test("SDK 영향 검사는 서명된 JS의 변경·유지와 신규 대상을 �
   assert.equal(host.previous, host.hash)
   assert.ok(results.slice(2).every(r => !r.previous))
   assert.deepEqual(await readFile(join(dir, "manager/descriptor.json")), Buffer.from(previous.bytes))
+})
+test("SDK 로컬 영향 검사는 CI 빌드의 키를 사용하고 배포본에는 설치기 키만 허용한다", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "cutz-impact-cli-"))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  await cp("src", join(dir, "src"), { recursive: true })
+  for (const path of ["scripts", "node_modules", "shortcuts"]) await symlink(resolve(path), join(dir, path), "dir")
+  const env = { ...process.env }
+  delete env.CUTZ_SYNC_DIR
+  delete env.CI
+  const run = (args: string[], ci = false) => execFileSync(process.execPath, args, {
+    cwd: dir, env: ci ? { ...env, CI: "true" } : env, encoding: "utf8", stdio: "pipe",
+  })
+  run([resolve("scripts/build.ts"), "host"], true)
+  const impact = [resolve("scripts/sdk-impact.ts")]
+  await rm(join(dir, ".cutz/ci-private.pem"))
+  assert.match(run([...impact, "--local"]), /^유지 host /m)
+  assert.deepEqual(await readdir(join(dir, ".cutz")), ["local-build-public.txt"])
+  await cp(join(dir, "dist/CutzPackages"), join(dir, "published"), { recursive: true })
+  assert.throws(() => run(impact, true), /VERIFY_FAILED/)
+  await writeFile(join(dir, localPublicKeyFile), pub)
+  assert.throws(() => run([...impact, "--local"]), /VERIFY_FAILED/)
 })
 test("기본 대화형 훅 주입, 잘못된 모듈과 부작용 차단", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "cutz-sdk-"))

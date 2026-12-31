@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "revision": 5,
+  "revision": 6,
   "manifest": {
     "id": "magic-conch",
     "name": "Cutz 마법의 소라고둥",
@@ -13,8 +13,8 @@
     "hostApi": 2,
     "changes": "답을 한 번만 선택하고 그림을 열지 못할 때도 같은 답을 기본 창에 표시합니다."
   },
-  "bytes": 284833,
-  "sha256": "b2925883f2b121adaa13d3ebfa48f0bb1d6c156500a45ee2969fe7d80e7d51b7",
+  "bytes": 284835,
+  "sha256": "0d6189cb70eebb9139fd173afa2a7f26a7f107a78ff7fcc985a5d9fd28d99833",
   "hasSettings": false,
   "shortcut": {
     "id": "magic-conch",

@@ -145,10 +145,11 @@ export function imageDialog() {
         // 첫 화면을 그리는 동안 evaluateJavaScript를 호출하지 않는다. 내부 링크는 창 밖으로 보내지 않는다.
         url = localPage(page, image.repeat ? [image.repeat.label] : [], () => resolve(true))[0]
       })
-      const load = duringStartup(() => page.loadHTML(imagePage(title, message, image, url)))
-      if (end) await Promise.race([load, end])
+      const load = () => page.loadHTML(imagePage(title, message, image, url))
+      // 열린 창의 loadHTML은 시간 초과로 취소할 수 없다. 실제 완료·실패 또는 닫기까지 기다린다.
+      if (end) await Promise.race([load(), end])
       else {
-        await load
+        await duringStartup(load)
         end = page.present(false).then(() => {
           closed = true
         })

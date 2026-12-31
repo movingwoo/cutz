@@ -7,7 +7,8 @@ import { verifyCatalog } from "../src/manager/sources/catalog.ts"
 import { other, sample } from "./fixtures/modules.ts"
 import type { Admin } from "../src/contracts/manager.ts"
 import { catalog, refresh } from "../src/manager/catalog.ts"
-import { Library } from "../src/manager/ui/library.ts"
+import { failed, Library } from "../src/manager/ui/library.ts"
+import { messages } from "../src/packages/errors.ts"
 import { latest } from "../src/packages/activate.ts"
 import { MANAGER, moduleTarget, type Manifest, type Signed } from "../src/contracts/package.ts"
 import { fetchSigned } from "../src/platform/transport.ts"
@@ -127,6 +128,53 @@ test("GitHub 목록은 한 커밋의 요청 두 번으로 받고 캐시는 서�
   }
 })
 
+for (const section of ["단축어", "업데이트"] as const) {
+  test(section + "에서 커밋 응답이 늦어도 먼저 저장한 최신 분류를 덮어쓰지 않는다", async t => {
+    const d = device()
+    d.p.repository = "example/cutz"
+    const manager = fixture(MANAGER)
+    const session = d.install(manager)
+    const admin = { platform: d.p, session, change: <T>(fn: () => T) => fn() } as Admin
+    const row = catalogRow(fixture(sample).candidate)
+    const older = "a".repeat(40), newer = "b".repeat(40)
+    let release!: () => void
+    const delayed = new Promise<void>(resolve => { release = resolve })
+    let commits = 0
+    const previous = globalThis.Request
+    Object.assign(globalThis, { Request: class {
+      response = { statusCode: 200 }
+      url: string
+      constructor(url: string) { this.url = url }
+      async load() {
+        if (this.url.endsWith("/commits/main")) {
+          const sha = ++commits === 1 ? older : newer
+          if (sha === older) await delayed
+          return { toRawString: () => JSON.stringify({ sha }) }
+        }
+        if (this.url.endsWith("/catalog.json")) {
+          const category = this.url.includes(older) ? "이전" : "최신"
+          const body = signCatalog([{ ...row, listing: { category, tags: [] } }], key)
+          return { getBytes: () => Buffer.from(JSON.stringify(body)) }
+        }
+        return { getBytes: () => this.url.endsWith(".sig") ? manager.candidate.signature : manager.candidate.bytes }
+      }
+    } })
+    t.after(() => { Object.assign(globalThis, { Request: previous }) })
+    const library = new Library(admin, section)
+    const slow = library.refresh()
+    await refresh(admin)
+    const saved = d.snapshot("catalog/")
+    release()
+    await slow
+    assert.ok(library.error.includes(messages.BUSY), library.error)
+    assert.equal(library.partial, section === "업데이트")
+    assert.deepEqual(d.snapshot("catalog/"), saved)
+    const listings = new Map<string, Listing>()
+    catalog(d.p, undefined, listings)
+    assert.equal(listings.get(sample.id)?.category, "최신")
+  })
+}
+
 test("통합 목록은 빈 목록을 허용하고 중복, 종류, 검색 정보와 호환성을 검사한다", () => {
   const { p } = device()
   const row = catalogRow(fixture().candidate)
@@ -152,6 +200,7 @@ test("같은 커밋에서 모듈 목록과 Manager를 각각 검증하고 성공
   let body = signCatalog([catalogRow(first.candidate)], key)
   const next = fixture(MANAGER, 2).candidate
   let manager: Signed = next
+  let commitStatus = 200
   const previous = globalThis.Request
   Object.assign(globalThis, { Request: class {
     response = { statusCode: 200 }
@@ -159,7 +208,10 @@ test("같은 커밋에서 모듈 목록과 Manager를 각각 검증하고 성공
     constructor(url: string) { this.url = url }
     async load() {
       urls.push(this.url)
-      if (this.url.endsWith("/commits/main")) return { toRawString: () => JSON.stringify({ sha }) }
+      if (this.url.endsWith("/commits/main")) {
+        this.response.statusCode = commitStatus
+        return { toRawString: () => JSON.stringify({ sha }) }
+      }
       if (this.url.endsWith("/catalog.json")) return { getBytes: () => Buffer.from(JSON.stringify(body)) }
       return { getBytes: () => this.url.endsWith(".sig") ? manager.signature : manager.bytes }
     }
@@ -213,6 +265,10 @@ test("같은 커밋에서 모듈 목록과 Manager를 각각 검증하고 성공
     assert.equal(await updates.apply([stale]), undefined)
     assert.deepEqual(d.snapshot("seen/manager/"), cached)
   }
+  commitStatus = 403
+  await updates.refresh()
+  assert.deepEqual(updates.updates.map(u => u.id), [sample.id], "검증에 실패한 Manager는 계속 차단한다")
+  commitStatus = 200
   manager = next
   await updates.refresh()
   assert.equal(updates.error, "")
@@ -220,6 +276,14 @@ test("같은 커밋에서 모듈 목록과 Manager를 각각 검증하고 성공
   assert.deepEqual(d.snapshot("manager/"), original)
   assert.deepEqual(d.snapshot("modules/"), installed)
   assert.ok(!urls.some(url => url.includes("/assets/")))
+  commitStatus = 403
+  urls.length = 0
+  await updates.refresh()
+  assert.equal(updates.error, failed)
+  assert.equal(updates.checked, false)
+  assert.deepEqual(updates.updates.map(u => u.id), [sample.id, MANAGER.id])
+  assert.deepEqual(urls, ["https://api.github.com/repos/example/cutz/commits/main"])
+  assert.deepEqual(d.snapshot("seen/manager/"), cached)
 })
 
 test("새로고침 중단 뒤 상세 메뉴와 업데이트는 이미 기록한 최신 후보를 사용한다", async t => {

@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "revision": 5,
+  "revision": 6,
   "manifest": {
     "id": "roll-dice",
     "name": "Cutz 주사위 굴리기",
@@ -13,8 +13,8 @@
     "hostApi": 2,
     "changes": "다시 굴린 뒤 화면을 불러오지 못하면 새로 굴리지 않고 계산한 결과를 기본 창에 표시합니다."
   },
-  "bytes": 16198,
-  "sha256": "0ed8a30e21be1e0630cb18afabfcb99ed7e34ac6c721f46909fa14f7d7cf71be",
+  "bytes": 16200,
+  "sha256": "3c6389f9c6161e509149ba88c8ff6344fcbe907924e68001b12943f322cf41ed",
   "hasSettings": false,
   "shortcut": {
     "id": "roll-dice",

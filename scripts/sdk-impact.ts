@@ -1,9 +1,10 @@
-import { readdir } from "node:fs/promises"
+import { existsSync } from "node:fs"
+import { readFile, readdir } from "node:fs/promises"
 import { pathToFileURL } from "node:url"
 import { installerKey, githubRepository } from "../src/host/installer.ts"
 import { digest } from "../src/packages/crypto.ts"
 import { githubDir, hasPackage } from "./delivery.ts"
-import { compileBase, compileModule, ids, localDir, readPackage, trust } from "./pipeline.ts"
+import { compileBase, compileModule, ids, localDir, localPublicKeyFile, readPackage, trust } from "./pipeline.ts"
 
 // 빌드 입력이 바뀌어도 번들에서 제거될 수 있다. 서명이나 파일 쓰기 없이 실제 JS를 비교한다.
 export async function sdkImpact(directory: string, publicKey: string, repository = "") {
@@ -38,7 +39,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (args.length > 1 || (args.length && args[0] !== "--local")) throw Error("sdk:impact [--local]")
   const local = args.includes("--local")
   const directory = local ? localDir : githubDir
-  const { results, unused } = await sdkImpact(directory, installerKey, local ? "" : githubRepository)
+  const publicKey = local && existsSync(localPublicKeyFile)
+    ? (await readFile(localPublicKeyFile, "utf8")).trim()
+    : installerKey
+  const { results, unused } = await sdkImpact(directory, publicKey, local ? "" : githubRepository)
   console.log("JS 비교 기준", directory)
   for (const { id, version, previous, hash, inputs } of results) {
     const status = !previous ? "신규" : previous === hash ? "유지" : "변경"

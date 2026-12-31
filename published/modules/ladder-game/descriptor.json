@@ -1,0 +1,26 @@
+{
+  "schema": 2,
+  "revision": 3,
+  "manifest": {
+    "kind": "module",
+    "id": "ladder-game",
+    "name": "Cutz 사다리 타기",
+    "description": "최대 10인 사다리 타기",
+    "version": "1.0.0",
+    "hostApi": 2,
+    "requiredApps": [],
+    "permissions": [],
+    "networkHosts": [],
+    "changes": "2~10명의 사다리 경로와 결과를 한 명씩 또는 한꺼번에 확인할 수 있습니다."
+  },
+  "bytes": 26595,
+  "sha256": "9b3ddd077d0e1fbd2ec94781e7ade0a87a3d96a59191855b7e9c8965eb02ff43",
+  "hasSettings": false,
+  "shortcut": {
+    "id": "ladder-game",
+    "name": "Cutz 사다리 타기",
+    "version": "1.0.0",
+    "iCloudURL": "https://www.icloud.com/shortcuts/6b2f51d31b1244248cee038b2731f907",
+    "sha256": "5287119ad926c740b1e33f310ea0af0e6bf392425d60d2cf4a8854285ff1f36d"
+  }
+}
